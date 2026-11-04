@@ -40,7 +40,7 @@ assert deployment.runtime == selectedRuntime;
 assert service.ExecStartPre == "${deployment.initialize}/bin/initialize-declared-flow";
 assert
   service.ExecStart
-  == "${selectedRuntime}/bin/flow-nexus \"{ %t/flow/flow.sock %t/flow/flow-meta.sock %h/.local/state/${flow.stateDirectory}/flow.sema None }\"";
+  == [ "${selectedRuntime}/bin/flow-nexus \"{ %t/flow/flow.sock %t/flow/flow-meta.sock %h/.local/state/${flow.stateDirectory}/flow.sema None }\"" ];
 assert service.ExecStartPost == "${deployment.ready}/bin/wait-declared-flow-ready";
 assert pkgs.lib.hasInfix "${selectedRuntime}/bin/flow-store-check" activation;
 pkgs.runCommand "flow-package-selection" { } ''

@@ -11,7 +11,7 @@ let
 in
 assert deployment.runtime == flow.package;
 assert service.ExecStartPre == "${deployment.initialize}/bin/initialize-declared-flow";
-assert service.ExecStart == expectedStart;
+assert service.ExecStart == [ expectedStart ];
 assert service.ExecStartPost == "${deployment.ready}/bin/wait-declared-flow-ready";
 pkgs.runCommand "flow-service-validation"
   {
