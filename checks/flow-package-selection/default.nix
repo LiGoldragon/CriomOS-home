@@ -1,7 +1,7 @@
 { pkgs, inputs, ... }:
 let
   selectedRuntime = inputs.flow.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (previous: {
-    name = "${previous.name}-selection-check";
+    pname = "${previous.pname}-selector-test";
   });
   configuration = inputs.home-manager.lib.homeManagerConfiguration {
     inherit pkgs;
