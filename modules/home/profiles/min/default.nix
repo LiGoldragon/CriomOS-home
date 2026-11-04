@@ -527,6 +527,7 @@ in
       ghostty = {
         enable = true;
         installVimSyntax = true;
+        settings.keybind = [ "ctrl+enter=unbind" ];
       };
 
       fzf = {
