@@ -1,0 +1,817 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 55ee3d036..58fba5242 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -29,6 +29,8 @@ clap_complete = "4.5"
+ crossterm = "0.29"
+ ctrlc = { version = "3", features = ["termination"] }
+ interprocess = "2.4.2"
++iana-time-zone = "0.1.65"
++jiff = "0.2.37"
+ jsonc-parser = { version = "0.33.1", default-features = false, features = ["cst", "serde_json"] }
+ libc = "0.2"
+ portable-pty = "=0.9.0"
+diff --git a/Cargo.lock b/Cargo.lock
+index 6594bcb6d..8311f3a67 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -23,6 +23,15 @@ version = "0.2.21"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
+ 
++[[package]]
++name = "android_system_properties"
++version = "0.1.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ae221649c9976a6f6c56ae1facf410f3ddb33cc661c4b7b61020a912d4237fbc"
++dependencies = [
++ "libc",
++]
++
+ [[package]]
+ name = "anstyle"
+ version = "1.0.14"
+@@ -148,6 +157,16 @@ dependencies = [
+  "rustversion",
+ ]
+ 
++[[package]]
++name = "cc"
++version = "1.6.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f74872d07caf508b30a21f6836e7d7016a2eaf7d9ff4f48deaa58cd8a0407630"
++dependencies = [
++ "find-msvc-tools",
++ "shlex",
++]
++
+ [[package]]
+ name = "cfg-if"
+ version = "1.0.4"
+@@ -223,6 +242,12 @@ dependencies = [
+  "unicode-segmentation",
+ ]
+ 
++[[package]]
++name = "core-foundation-sys"
++version = "0.8.7"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
++
+ [[package]]
+ name = "cpufeatures"
+ version = "0.2.17"
+@@ -333,6 +358,37 @@ dependencies = [
+  "syn 2.0.117",
+ ]
+ 
++[[package]]
++name = "defmt"
++version = "1.1.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e2953bfe4f93bbd20cc71198842756f77d161884c99ebbabc41d80231ded88d1"
++dependencies = [
++ "bitflags 1.3.2",
++ "defmt-macros",
++]
++
++[[package]]
++name = "defmt-macros"
++version = "1.1.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "bad9c72e7ca2137e0dc3813245a0d282fd6daad32fd800af018306a9169b5fe8"
++dependencies = [
++ "defmt-parser",
++ "proc-macro2",
++ "quote",
++ "syn 2.0.117",
++]
++
++[[package]]
++name = "defmt-parser"
++version = "1.0.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "10d60334b3b2e7c9d91ef8150abfb6fa4c1c39ebbcf4a81c2e346aad939fee3e"
++dependencies = [
++ "thiserror 2.0.18",
++]
++
+ [[package]]
+ name = "deltae"
+ version = "0.3.2"
+@@ -480,6 +536,12 @@ dependencies = [
+  "winapi",
+ ]
+ 
++[[package]]
++name = "find-msvc-tools"
++version = "0.1.14"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "aedcfb3409746eddb02b9e19ebda1c3394f759a152e48ee875a0844d1b955484"
++
+ [[package]]
+ name = "finl_unicode"
+ version = "1.4.0"
+@@ -680,7 +742,9 @@ dependencies = [
+  "clap_complete",
+  "crossterm",
+  "ctrlc",
++ "iana-time-zone",
+  "interprocess",
++ "jiff",
+  "jsonc-parser",
+  "libc",
+  "png",
+@@ -709,6 +773,30 @@ version = "0.4.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
+ 
++[[package]]
++name = "iana-time-zone"
++version = "0.1.65"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e31bc9ad994ba00e440a8aa5c9ef0ec67d5cb5e5cb0cc7f8b744a35b389cc470"
++dependencies = [
++ "android_system_properties",
++ "core-foundation-sys",
++ "iana-time-zone-haiku",
++ "js-sys",
++ "log",
++ "wasm-bindgen",
++ "windows-core",
++]
++
++[[package]]
++name = "iana-time-zone-haiku"
++version = "0.1.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f"
++dependencies = [
++ "cc",
++]
++
+ [[package]]
+ name = "id-arena"
+ version = "2.3.0"
+@@ -783,13 +871,68 @@ version = "1.0.18"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
+ 
++[[package]]
++name = "jiff"
++version = "0.2.37"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0ab1baf72f08796de0260609515130699b890ac25f30e610ad894bc5856cafdb"
++dependencies = [
++ "defmt",
++ "jiff-core",
++ "jiff-static",
++ "jiff-tzdb-platform",
++ "log",
++ "portable-atomic",
++ "portable-atomic-util",
++ "serde_core",
++ "windows-link",
++]
++
++[[package]]
++name = "jiff-core"
++version = "0.1.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "5e52fe76043ccecc9005d2305ebaadf7d7fc0cc89ca6baa10a94d6bc68c7128c"
++dependencies = [
++ "defmt",
++ "log",
++]
++
++[[package]]
++name = "jiff-static"
++version = "0.2.37"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "378268a1116ad67ae6228701118ac9f491d78fda38a40a1f1a9e1348de6f7212"
++dependencies = [
++ "jiff-core",
++ "proc-macro2",
++ "quote",
++ "syn 2.0.117",
++]
++
++[[package]]
++name = "jiff-tzdb"
++version = "0.1.8"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "142bd39932ad231f10513df9ab62661fead8719872150b7ad02a2df79f4e141e"
++
++[[package]]
++name = "jiff-tzdb-platform"
++version = "0.1.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "875a5a69ac2bab1a891711cf5eccbec1ce0341ea805560dcd90b7a2e925132e8"
++dependencies = [
++ "jiff-tzdb",
++]
++
+ [[package]]
+ name = "js-sys"
+-version = "0.3.91"
++version = "0.3.106"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "b49715b7073f385ba4bc528e5747d02e66cb39c6146efb66b781f131f0fb399c"
++checksum = "7883d941dae510fb2d978fc3fe018c71c9e2892fd38854de3e8b92c2e5ad9cc5"
+ dependencies = [
+- "once_cell",
++ "cfg-if",
++ "futures-util",
+  "wasm-bindgen",
+ ]
+ 
+@@ -1214,6 +1357,15 @@ version = "1.13.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "c33a9471896f1c69cecef8d20cbe2f7accd12527ce60845ff44c153bb2a21b49"
+ 
++[[package]]
++name = "portable-atomic-util"
++version = "0.2.8"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "10ab3eb7f3becc3a1cbc4f2c6f20267996cfc1a6467a873763411b136a122715"
++dependencies = [
++ "portable-atomic",
++]
++
+ [[package]]
+ name = "portable-pty"
+ version = "0.9.0"
+@@ -1624,6 +1776,12 @@ version = "1.1.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "dc6fe69c597f9c37bfeeeeeb33da3530379845f10be461a66d16d03eca2ded77"
+ 
++[[package]]
++name = "shlex"
++version = "2.0.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
++
+ [[package]]
+ name = "signal-hook"
+ version = "0.3.18"
+@@ -1734,6 +1892,17 @@ dependencies = [
+  "unicode-ident",
+ ]
+ 
++[[package]]
++name = "syn"
++version = "3.0.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8593e8e72159ed2257d083c7a454a85cbf854f37a0966d8d483aff8c8a3ebcee"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "unicode-ident",
++]
++
+ [[package]]
+ name = "terminfo"
+ version = "0.9.0"
+@@ -2113,11 +2282,11 @@ checksum = "ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b"
+ 
+ [[package]]
+ name = "wasip2"
+-version = "1.0.2+wasi-0.2.9"
++version = "1.0.4+wasi-0.2.12"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "9517f9239f02c069db75e65f174b3da828fe5f5b945c4dd26bd25d89c03ebcf5"
++checksum = "b67efb37e106e55ce722a510d6b5f9c17f083e5fc79afc2badeb12cc313d9487"
+ dependencies = [
+- "wit-bindgen",
++ "wit-bindgen 0.57.1",
+ ]
+ 
+ [[package]]
+@@ -2126,14 +2295,14 @@ version = "0.4.0+wasi-0.3.0-rc-2026-01-06"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "5428f8bf88ea5ddc08faddef2ac4a67e390b88186c703ce6dbd955e1c145aca5"
+ dependencies = [
+- "wit-bindgen",
++ "wit-bindgen 0.51.0",
+ ]
+ 
+ [[package]]
+ name = "wasm-bindgen"
+-version = "0.2.114"
++version = "0.2.129"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "6532f9a5c1ece3798cb1c2cfdba640b9b3ba884f5db45973a6f442510a87d38e"
++checksum = "9bb54f33acc68fd454578d9820b0bde1a1a3d17aa17bb7b6595806d02886d409"
+ dependencies = [
+  "cfg-if",
+  "once_cell",
+@@ -2144,9 +2313,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "wasm-bindgen-macro"
+-version = "0.2.114"
++version = "0.2.129"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "18a2d50fcf105fb33bb15f00e7a77b772945a2ee45dcf454961fd843e74c18e6"
++checksum = "2e29d0c35b16e224a7eeb5cd2d25e3e1968fbd65604117b44d3b789d00ee8535"
+ dependencies = [
+  "quote",
+  "wasm-bindgen-macro-support",
+@@ -2154,22 +2323,22 @@ dependencies = [
+ 
+ [[package]]
+ name = "wasm-bindgen-macro-support"
+-version = "0.2.114"
++version = "0.2.129"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "03ce4caeaac547cdf713d280eda22a730824dd11e6b8c3ca9e42247b25c631e3"
++checksum = "6f501a8bc3719dba86ef8ae4728879c08001bea749eb1333ac5b91e040e2a6b7"
+ dependencies = [
+  "bumpalo",
+  "proc-macro2",
+  "quote",
+- "syn 2.0.117",
++ "syn 3.0.6",
+  "wasm-bindgen-shared",
+ ]
+ 
+ [[package]]
+ name = "wasm-bindgen-shared"
+-version = "0.2.114"
++version = "0.2.129"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "75a326b8c223ee17883a4251907455a2431acc2791c98c26279376490c378c16"
++checksum = "23f0c9c52aa7cd7d77769a4cfe2a9adb1b331f489a41d912ce14513d5ab995c6"
+ dependencies = [
+  "unicode-ident",
+ ]
+@@ -2454,6 +2623,12 @@ dependencies = [
+  "wit-bindgen-rust-macro",
+ ]
+ 
++[[package]]
++name = "wit-bindgen"
++version = "0.57.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
++
+ [[package]]
+ name = "wit-bindgen-core"
+ version = "0.51.0"
+diff --git a/src/config.rs b/src/config.rs
+index 0595ae2f7..82ef2f04e 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -11,9 +11,9 @@ mod window_title;
+ 
+ pub use self::{
+     io::{
+-        config_diagnostic_summary, config_dir, config_path, load_live_config,
++        config_diagnostic_summary, config_dir, config_path, load_live_config, read_sound_override,
+         remove_keybinding_config_sections, remove_section_key, state_dir, upsert_section_bool,
+-        upsert_section_value,
++        upsert_section_value, write_sound_override,
+     },
+     keybinds::{
+         format_key_combo, normalize_key_combo, terminal_key_matches_combo, ActionKeybinds,
+diff --git a/src/config/io.rs b/src/config/io.rs
+index 898cf0771..95982ca7a 100644
+--- a/src/config/io.rs
++++ b/src/config/io.rs
+@@ -41,6 +41,34 @@ pub fn state_dir() -> PathBuf {
+     platform_state_dir()
+ }
+ 
++pub fn sound_override_path() -> PathBuf {
++    state_dir().join("sound-mode")
++}
++
++pub fn read_sound_override() -> Result<Option<String>, String> {
++    match std::fs::read_to_string(sound_override_path()) {
++        Ok(value) => Ok(Some(value.trim().to_owned())),
++        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
++        Err(err) => Err(format!("could not read sound mode: {err}")),
++    }
++}
++
++pub fn write_sound_override(mode: &str) -> Result<(), String> {
++    let target = sound_override_path();
++    let parent = target
++        .parent()
++        .ok_or_else(|| "sound mode state path has no parent".to_owned())?;
++    std::fs::create_dir_all(parent)
++        .map_err(|err| format!("could not create sound state directory: {err}"))?;
++    let temporary = target.with_extension(format!("{}.tmp", std::process::id()));
++    std::fs::write(&temporary, format!("{mode}\n"))
++        .map_err(|err| format!("could not write sound mode: {err}"))?;
++    std::fs::rename(&temporary, &target).map_err(|err| {
++        let _ = std::fs::remove_file(&temporary);
++        format!("could not persist sound mode: {err}")
++    })
++}
++
+ #[cfg(windows)]
+ fn platform_config_dir() -> PathBuf {
+     if let Ok(dir) = std::env::var("APPDATA") {
+diff --git a/src/config/sound.rs b/src/config/sound.rs
+index c84f0d59c..82ffc40ed 100644
+--- a/src/config/sound.rs
++++ b/src/config/sound.rs
+@@ -19,9 +19,50 @@ pub struct SoundConfig {
+     /// Optional mp3 file path for "request" notifications.
+     /// Relative paths are resolved from the config file's directory.
+     pub request_path: Option<PathBuf>,
++    pub quiet_hours: Option<QuietHours>,
+     pub agents: AgentSoundOverrides,
+ }
+ 
++#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
++pub struct QuietHours {
++    pub start: String,
++    pub end: String,
++}
++
++impl QuietHours {
++    pub fn minutes(&self) -> Result<(u16, u16), String> {
++        let start = parse_hhmm(&self.start)?;
++        let end = parse_hhmm(&self.end)?;
++        if start == end {
++            return Err("ui.sound.quiet_hours start and end must differ".into());
++        }
++        Ok((start, end))
++    }
++}
++
++fn parse_hhmm(value: &str) -> Result<u16, String> {
++    let bytes = value.as_bytes();
++    if bytes.len() != 5
++        || bytes[2] != b':'
++        || !bytes
++            .iter()
++            .enumerate()
++            .all(|(i, byte)| i == 2 || byte.is_ascii_digit())
++    {
++        return Err(format!(
++            "ui.sound.quiet_hours time must use strict HH:MM: {value:?}"
++        ));
++    }
++    let hour = (bytes[0] - b'0') * 10 + bytes[1] - b'0';
++    let minute = (bytes[3] - b'0') * 10 + bytes[4] - b'0';
++    if hour > 23 || minute > 59 {
++        return Err(format!(
++            "ui.sound.quiet_hours time is out of range: {value:?}"
++        ));
++    }
++    Ok(u16::from(hour) * 60 + u16::from(minute))
++}
++
+ #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+ #[serde(default)]
+ pub struct AgentSoundOverrides {
+@@ -113,6 +154,11 @@ impl SoundConfig {
+                 ));
+             }
+         }
++        if let Some(quiet_hours) = &self.quiet_hours {
++            if let Err(err) = quiet_hours.minutes() {
++                diagnostics.push(err);
++            }
++        }
+         diagnostics
+     }
+ }
+@@ -154,6 +200,7 @@ impl Default for SoundConfig {
+             path: None,
+             done_path: None,
+             request_path: None,
++            quiet_hours: None,
+             agents: AgentSoundOverrides::default(),
+         }
+     }
+@@ -193,6 +240,36 @@ mod tests {
+     use super::*;
+     use crate::config::{config_path, Config};
+ 
++    #[test]
++    fn quiet_hours_requires_strict_distinct_times() {
++        assert_eq!(
++            QuietHours {
++                start: "21:00".into(),
++                end: "06:00".into()
++            }
++            .minutes(),
++            Ok((1260, 360))
++        );
++        assert!(QuietHours {
++            start: "9:00".into(),
++            end: "06:00".into()
++        }
++        .minutes()
++        .is_err());
++        assert!(QuietHours {
++            start: "21:00".into(),
++            end: "21:00".into()
++        }
++        .minutes()
++        .is_err());
++        assert!(QuietHours {
++            start: "24:00".into(),
++            end: "06:00".into()
++        }
++        .minutes()
++        .is_err());
++    }
++
+     #[test]
+     fn sound_table_config_parses() {
+         let toml = r#"
+diff --git a/src/sound.rs b/src/sound.rs
+index d1b4fc90d..c113de509 100644
+--- a/src/sound.rs
++++ b/src/sound.rs
+@@ -36,16 +36,57 @@ pub enum Sound {
+     Request,
+ }
+ 
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum SoundMode {
++    Auto,
++    On,
++    Off,
++}
++
++impl SoundMode {
++    pub fn parse(value: &str) -> Option<Self> {
++        match value {
++            "auto" => Some(Self::Auto),
++            "on" => Some(Self::On),
++            "off" => Some(Self::Off),
++            _ => None,
++        }
++    }
++
++    pub fn as_str(self) -> &'static str {
++        match self {
++            Self::Auto => "auto",
++            Self::On => "on",
++            Self::Off => "off",
++        }
++    }
++}
++
++pub fn sound_mode() -> Result<SoundMode, String> {
++    crate::config::read_sound_override()?
++        .map(|value| {
++            SoundMode::parse(&value).ok_or_else(|| format!("invalid sound mode state: {value:?}"))
++        })
++        .unwrap_or(Ok(SoundMode::Auto))
++}
++
++pub fn set_sound_mode(mode: SoundMode) -> Result<(), String> {
++    crate::config::write_sound_override(mode.as_str())
++}
++
+ /// Play a notification sound in a background thread.
+ /// Silently does nothing if no audio player is available.
+ pub fn play(sound: Sound, config: &crate::config::SoundConfig) {
+-    if sound_playback_disabled_by_env() {
+-        return;
+-    }
+-
+-    let custom_path = config.path_for(sound);
++    let config = config.clone();
+     std::thread::spawn(move || {
++        if !sound_playback_allowed(&config) {
++            return;
++        }
++        let custom_path = config.path_for(sound);
+         if let Some(path) = custom_path {
++            if !sound_playback_allowed(&config) {
++                return;
++            }
+             match play_file(&path) {
+                 Ok(()) => return,
+                 Err(err) => {
+@@ -59,12 +100,75 @@ pub fn play(sound: Sound, config: &crate::config::SoundConfig) {
+             Sound::Request => SOUND_REQUEST,
+         };
+ 
++        if !sound_playback_allowed(&config) {
++            return;
++        }
+         if let Err(err) = play_bytes(data) {
+             warn!(sound = ?sound, err = %err, "sound playback failed");
+         }
+     });
+ }
+ 
++fn sound_playback_allowed(config: &crate::config::SoundConfig) -> bool {
++    let mode = match sound_mode() {
++        Ok(mode) => mode,
++        Err(err) => {
++            warn!(err = %err, "sound playback suppressed because sound mode state is invalid");
++            return false;
++        }
++    };
++    let quiet = quiet_hours_active(config);
++    if let Err(err) = &quiet {
++        warn!(err = %err, "sound playback suppressed because quiet-hours time is unavailable");
++    }
++    playback_allowed_at(
++        config.enabled,
++        mode,
++        quiet,
++        sound_playback_disabled_by_env(),
++    )
++}
++
++fn quiet_hours_active(config: &crate::config::SoundConfig) -> Result<bool, String> {
++    let Some(quiet_hours) = &config.quiet_hours else {
++        return Ok(false);
++    };
++    let (start, end) = quiet_hours.minutes()?;
++    jiff::tz::db().reset();
++    let zone_name = iana_time_zone::get_timezone()
++        .map_err(|err| format!("could not determine system time zone: {err}"))?;
++    let zone = jiff::tz::TimeZone::get(&zone_name)
++        .map_err(|err| format!("could not load system time zone {zone_name:?}: {err}"))?;
++    let now = jiff::Timestamp::now().to_zoned(zone);
++    let minute = u16::try_from(now.hour()).map_err(|_| "invalid system hour".to_owned())? * 60
++        + u16::try_from(now.minute()).map_err(|_| "invalid system minute".to_owned())?;
++    Ok(quiet_hours_contains(start, end, minute))
++}
++
++fn quiet_hours_contains(start: u16, end: u16, minute: u16) -> bool {
++    if start < end {
++        minute >= start && minute < end
++    } else {
++        minute >= start || minute < end
++    }
++}
++
++fn playback_allowed_at(
++    enabled: bool,
++    mode: SoundMode,
++    quiet: Result<bool, String>,
++    hard_veto: bool,
++) -> bool {
++    if hard_veto || !enabled {
++        return false;
++    }
++    match mode {
++        SoundMode::Off => false,
++        SoundMode::On => true,
++        SoundMode::Auto => quiet.map(|active| !active).unwrap_or(false),
++    }
++}
++
+ fn sound_playback_disabled_by_env() -> bool {
+     std::env::var_os(DISABLE_SOUND_ENV).is_some() || std::env::var_os("NEXTEST").is_some()
+ }
+@@ -361,6 +465,45 @@ mod tests {
+         assert_ne!(temp_sound_path(), temp_sound_path());
+     }
+ 
++    #[test]
++    fn quiet_hours_boundaries_cover_same_day_and_overnight_windows() {
++        assert!(quiet_hours_contains(9 * 60, 17 * 60, 9 * 60));
++        assert!(!quiet_hours_contains(9 * 60, 17 * 60, 17 * 60));
++        assert!(quiet_hours_contains(21 * 60, 6 * 60, 21 * 60));
++        assert!(quiet_hours_contains(21 * 60, 6 * 60, 5 * 60 + 59));
++        assert!(!quiet_hours_contains(21 * 60, 6 * 60, 6 * 60));
++    }
++
++    #[test]
++    fn playback_precedence_is_fail_closed_and_hard_veto_wins() {
++        assert!(!playback_allowed_at(true, SoundMode::Auto, Ok(true), false));
++        assert!(playback_allowed_at(true, SoundMode::Auto, Ok(false), false));
++        assert!(!playback_allowed_at(
++            true,
++            SoundMode::Auto,
++            Err("no time".into()),
++            false
++        ));
++        assert!(!playback_allowed_at(true, SoundMode::Off, Ok(false), false));
++        assert!(playback_allowed_at(
++            true,
++            SoundMode::On,
++            Err("no time".into()),
++            false
++        ));
++        assert!(!playback_allowed_at(false, SoundMode::On, Ok(false), false));
++        assert!(!playback_allowed_at(true, SoundMode::On, Ok(false), true));
++    }
++
++    #[test]
++    fn sound_mode_parser_rejects_malformed_persisted_values() {
++        assert_eq!(SoundMode::parse("auto"), Some(SoundMode::Auto));
++        assert_eq!(SoundMode::parse("on"), Some(SoundMode::On));
++        assert_eq!(SoundMode::parse("off"), Some(SoundMode::Off));
++        assert_eq!(SoundMode::parse("ON"), None);
++        assert_eq!(SoundMode::parse("on\nother"), None);
++    }
++
+     #[cfg(not(any(windows, target_os = "macos")))]
+     #[test]
+     fn linux_audio_players_are_mp3_capable() {
+diff --git a/src/cli.rs b/src/cli.rs
+index b432528de..46edbdbd8 100644
+--- a/src/cli.rs
++++ b/src/cli.rs
+@@ -110,6 +110,7 @@ pub fn maybe_run(args: &[String]) -> std::io::Result<CommandOutcome> {
+         }
+         "api" => api::run_api_command(&args[2..])?,
+         "status" => status::run_status_command(&args[2..])?,
++        "sound" => run_sound_command(&args[2..])?,
+         "completion" | "completions" => completion::run_completion_command(&args[2..])?,
+         "config" => run_config_command(&args[2..])?,
+         "channel" => run_channel_command(&args[2..])?,
+@@ -129,6 +130,41 @@ pub fn maybe_run(args: &[String]) -> std::io::Result<CommandOutcome> {
+     Ok(CommandOutcome::Handled(exit_code))
+ }
+ 
++fn run_sound_command(args: &[String]) -> std::io::Result<i32> {
++    match args {
++        [] => match crate::sound::sound_mode() {
++            Ok(mode) => {
++                println!("{}", mode.as_str());
++                Ok(0)
++            }
++            Err(err) => {
++                eprintln!("sound mode: {err}");
++                Ok(1)
++            }
++        },
++        [mode] => match crate::sound::SoundMode::parse(mode) {
++            Some(mode) => match crate::sound::set_sound_mode(mode) {
++                Ok(()) => {
++                    println!("{}", mode.as_str());
++                    Ok(0)
++                }
++                Err(err) => {
++                    eprintln!("sound mode: {err}");
++                    Ok(1)
++                }
++            },
++            None => {
++                eprintln!("usage: herdr sound [auto|on|off]");
++                Ok(2)
++            }
++        },
++        _ => {
++            eprintln!("usage: herdr sound [auto|on|off]");
++            Ok(2)
++        }
++    }
++}
++
+ fn run_channel_command(args: &[String]) -> std::io::Result<i32> {
+     match args.first().map(|arg| arg.as_str()) {
+         Some("set") => channel_set(&args[1..]),
+diff --git a/src/cli/spec.rs b/src/cli/spec.rs
+index 134bf0bf9..9ad97c50f 100644
+--- a/src/cli/spec.rs
++++ b/src/cli/spec.rs
+@@ -29,6 +29,11 @@ pub(super) fn command() -> Command {
+         .subcommand(completion_command())
+         .subcommand(update_command())
+         .subcommand(status_command())
++        .subcommand(
++            Command::new("sound")
++                .about("Show or set the persisted sound mode; on persists until auto")
++                .arg(Arg::new("mode").value_parser(["auto", "on", "off"])),
++        )
+         .subcommand(config_command())
+         .subcommand(channel_command())
+         .subcommand(server_command())
+diff --git a/src/main.rs b/src/main.rs
+index 56dbb8df2..e043b604b 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -626,6 +626,7 @@ fn main() -> io::Result<()> {
+         println!("       herdr channel set <stable|preview>");
+         println!("       herdr server stop");
+         println!("       herdr server reload-config");
++        println!("       herdr sound [auto|on|off]");
+         println!("       herdr api <subcommand> ...");
+         println!("       herdr completion <shell>");
+         println!("       herdr config <subcommand> ...");
+@@ -646,6 +647,10 @@ fn main() -> io::Result<()> {
+                 "herdr status [server|client]",
+                 "Show local client and running server status",
+             ),
++            (
++                "herdr sound [auto|on|off]",
++                "Show or persist global sound mode",
++            ),
+             ("herdr update", "Download and install the latest version"),
+             ("herdr completion zsh", "Generate shell completions for zsh"),
+             (
+@@ -774,6 +779,7 @@ fn main() -> io::Result<()> {
+                 "remote-client-bridge",
+                 "update",
+                 "status",
++                "sound",
+                 "config",
+                 "channel",
+                 "workspace",

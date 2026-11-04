@@ -85,6 +85,13 @@ let
     [ui.toast]
     delivery = "terminal"
 
+    [ui.sound]
+    enabled = ${lib.boolToString cfg.sound.enabled}
+
+    [ui.sound.quiet_hours]
+    start = "${cfg.sound.quietHours.start}"
+    end = "${cfg.sound.quietHours.end}"
+
     [ui]
     agent_panel_sort = "spaces"
   '';
@@ -116,6 +123,25 @@ in
       readOnly = true;
       default = herdrVersionPin;
       description = "Herdr version the flake input pins (herdrdev/herdr/v${herdrVersionPin}); the declared server refuses any other package version.";
+    };
+    sound = {
+      enabled = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether Herdr notification sound is enabled outside quiet hours.";
+      };
+      quietHours = {
+        start = lib.mkOption {
+          type = lib.types.strMatching "([01][0-9]|2[0-3]):[0-5][0-9]";
+          default = "21:00";
+          description = "Start of Herdr quiet hours in the system's local time zone, inclusive.";
+        };
+        end = lib.mkOption {
+          type = lib.types.strMatching "([01][0-9]|2[0-3]):[0-5][0-9]";
+          default = "06:00";
+          description = "End of Herdr quiet hours in the system's local time zone, exclusive.";
+        };
+      };
     };
     predecessorGeneration = lib.mkOption {
       type = lib.types.nullOr (lib.types.submodule {
@@ -192,6 +218,12 @@ in
       '';
     })
     {
+    assertions = [
+      {
+        assertion = cfg.sound.quietHours.start != cfg.sound.quietHours.end;
+        message = "Herdr quiet-hours start and end must differ.";
+      }
+    ];
     xdg.configFile."herdr/config.toml".source = herdrConfig;
 
   home.file.".codex-next/herdr-agent-state.sh" = {
