@@ -590,6 +590,9 @@
           };
           message-service-path = checkPkgs.callPackage ./checks/message-service-path { inherit inputs; };
           flow-service-path = checkPkgs.callPackage ./checks/flow-service-path { inherit inputs; };
+          flow-package-selection = checkPkgs.callPackage ./checks/flow-package-selection {
+            inherit inputs;
+          };
           remote-build-command-guard = checkPkgs.callPackage ./checks/remote-build-command-guard {
             inherit inputs;
           };

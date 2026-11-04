@@ -1,33 +1,11 @@
 { pkgs, inputs, ... }:
 let
-  deployment = pkgs.callPackage ../../packages/flow-deployment { inherit inputs; };
-  runtime = inputs.flow.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  module = import ../../modules/home/profiles/min/flow.nix {
-    inherit inputs pkgs;
-    lib = pkgs.lib;
-    user = {
-      name = "li";
-      size = "Min";
-    };
-    config = {
-      home.username = "li";
-      criomosHome.flow = {
-        enable = true;
-        package = runtime;
-        stateDirectory = "flow-03521";
-        solModel = "gpt-6.1-sol";
-        landingRepository = null;
-        landingDeployRequest = null;
-      };
-      criomosHome.remoteBuildCommandGuard = {
-        enable = false;
-        directory = "/home/li/.local/libexec/remote-build-command-guard";
-      };
-    };
-  };
-  service = module.config.content.systemd.user.services.flow-nexus.Service;
+  home = inputs.self.homeConfigurations.li.config;
+  flow = home.criomosHome.flow;
+  deployment = flow.deploymentPackage;
+  runtime = flow.package;
+  service = home.systemd.user.services.flow-nexus.Service;
   homeStart = service.ExecStart;
-  contextDeploy = pkgs.callPackage ../../packages/context-deploy { };
 in
 # The service resolves its tools through the declared profiles only.
 assert !(builtins.any (entry: pkgs.lib.hasInfix ".local/bin" entry) service.Environment);
@@ -35,8 +13,7 @@ assert service.ExecStartPre == "${deployment.initialize}/bin/initialize-declared
 assert inputs.flow.sourceInfo.rev == "b878b1b1aa622bb884ba3498a099f1c772716ea7";
 assert !(inputs ? flow-next);
 assert
-  module.config.content.systemd.user.services.flow-nexus.Service.ExecStartPost
-  == "${deployment.ready}/bin/wait-declared-flow-ready";
+  service.ExecStartPost == "${deployment.ready}/bin/wait-declared-flow-ready";
 assert
   homeStart
   == "${runtime}/bin/flow-nexus \"{ %t/flow/flow.sock %t/flow/flow-meta.sock %h/.local/state/flow-03521/flow.sema None }\"";
