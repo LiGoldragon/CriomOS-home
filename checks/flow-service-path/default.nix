@@ -1,6 +1,29 @@
 { pkgs, inputs, ... }:
 let
-  home = inputs.self.homeConfigurations.li.config;
+  configuration = inputs.home-manager.lib.homeManagerConfiguration {
+    inherit pkgs;
+    extraSpecialArgs = {
+      inherit inputs;
+      user = {
+        name = "li";
+        size = "Min";
+      };
+    };
+    modules = [
+      ../../modules/home/profiles/min/default-opener.nix
+      ../../modules/home/profiles/min/flow.nix
+      {
+        home = {
+          username = "li";
+          homeDirectory = "/home/li";
+          stateVersion = "26.05";
+        };
+        criomosHome.flow.enable = true;
+      }
+    ];
+  };
+  validation = inputs.self.lib.flowServiceValidation { inherit pkgs configuration; };
+  home = configuration.config;
   flow = home.criomosHome.flow;
   deployment = flow.deploymentPackage;
   runtime = flow.package;
@@ -27,6 +50,7 @@ pkgs.runCommand "flow-service-path"
     ];
   }
   ''
+    test -e ${validation}
     # One family declaration is atomic; accept only the two typed successes.
     # Zero-exit refusals and empty/transport replies must fail.
     cat > fake-flow-meta <<'SH'

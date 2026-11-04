@@ -705,6 +705,10 @@
       horizonUsersByName = horizonUser.usersByName;
       apps = builtins.mapAttrs (system: _: bp.apps.${system} or { }) projectPackages;
 
+      lib = (bp.lib or { }) // {
+        flowServiceValidation = import ./lib/flow-service-validation.nix;
+      };
+
       # Consumers need the exact overlay-applied package set without forcing a
       # standalone Home configuration.  A concrete user projection can supply
       # required per-user policy that the generic Home output deliberately

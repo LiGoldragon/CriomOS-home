@@ -59,6 +59,12 @@ in
       };
       description = "Deployment helpers derived from the selected Flow runtime and declared store policy.";
     };
+    nexusArguments = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = "{ %t/flow/flow.sock %t/flow/flow-meta.sock %h/.local/state/${cfg.stateDirectory}/flow.sema ${landingWatch} }";
+      description = "Complete serialized legacy Flow Nexus start argument.";
+    };
     landingRepository = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -95,7 +101,7 @@ in
     # Nexus that cannot open it fails at every start. The check opens a
     # private copy, before anything of this generation is linked.
     home.activation.flowOpensItsStore = lib.hm.dag.entryBefore [ "writeBoundary" ] ''
-      ${cfg.package}/bin/flow-store-check '{ ${config.home.homeDirectory}/.local/state/${cfg.stateDirectory}/flow.sema }'
+      ${deployment.runtime}/bin/flow-store-check '{ ${config.home.homeDirectory}/.local/state/${cfg.stateDirectory}/flow.sema }'
     '';
     systemd.user.services.flow-nexus = {
       Unit = {
@@ -113,7 +119,7 @@ in
           "PATH=${lib.optionalString buildGuard.enable "${buildGuard.directory}:"}%h/.nix-profile/bin:/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin"
         ];
         ExecStartPre = "${deployment.initialize}/bin/initialize-declared-flow";
-        ExecStart = "${cfg.package}/bin/flow-nexus \"{ %t/flow/flow.sock %t/flow/flow-meta.sock %h/.local/state/${cfg.stateDirectory}/flow.sema ${landingWatch} }\"";
+        ExecStart = "${deployment.runtime}/bin/flow-nexus \"${cfg.nexusArguments}\"";
         ExecStartPost = "${deployment.ready}/bin/wait-declared-flow-ready";
         Restart = "on-failure";
         RestartSec = 2;
