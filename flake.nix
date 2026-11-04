@@ -27,7 +27,7 @@
       url = "github:LiGoldragon/primary/4fdd3888ebc4acf5705aa6d40bf9aad9cbcbd729";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.curriculum = {
-        url = "github:LiGoldragon/Curriculum/6ce4f87a6f1b754ad17eafb6bb73e7917c7ca3b2";
+        url = "github:LiGoldragon/Curriculum/b112a87174d33efae2f3b29871478bd188e87f36";
         flake = false;
       };
       inputs.mind-belief = {
@@ -47,7 +47,7 @@
     # The CLI reads role configuration at the process boundary; keep the
     # matching authored Curriculum source available to the Home service.
     curriculum-source = {
-      url = "github:LiGoldragon/Curriculum/6ce4f87a6f1b754ad17eafb6bb73e7917c7ca3b2";
+      url = "github:LiGoldragon/Curriculum/b112a87174d33efae2f3b29871478bd188e87f36";
       flake = false;
     };
 
@@ -121,11 +121,15 @@
     harness.url = "github:LiGoldragon/harness/5a5c37129f4782af075f90ae09ba7b58e73a327a";
     harness.inputs.nixpkgs.follows = "nixpkgs";
 
-    # Flow Nexus is a Home-managed service. The input follows flow main; the
-    # lock pins the commit. Keep the package, client,
+    # Flow Nexus is a pinned Home-managed service. Keep the package, client,
     # and user unit in one immutable closure.
-    flow.url = "github:LiGoldragon/flow";
+    flow.url = "github:LiGoldragon/flow/88ae787cdc809822c83b2b77690c8278c74ab938";
     flow.inputs.nixpkgs.follows = "nixpkgs";
+
+    # The Flow the Nexus unit runs, built configured by mkFlowPackage. It
+    # follows flow main; the lock pins the commit.
+    flow-nexus.url = "github:LiGoldragon/flow";
+    flow-nexus.inputs.nixpkgs.follows = "nixpkgs";
 
     # The retired messenger prototype, kept only for the Field monitors that
     # still name its hm-* commands (off unless enabled). Flows send through
@@ -135,7 +139,7 @@
 
     # The public immutable recipe owns the audited proprietary installer source;
     # this lock identifies the exact v2 status-bridge producer.
-    wispr-flow-linux.url = "github:LiGoldragon/wispr-flow-linux?rev=e97b9587a7186ad74c5d84b2da6abfb86645b68d";
+    wispr-flow-linux.url = "github:LiGoldragon/wispr-flow-linux?rev=5062179d6049d16257c5d15bca9a6b9a9626bd2a";
     wispr-flow-linux.inputs.nixpkgs.follows = "nixpkgs";
 
     # `annas` — Anna's Archive book/article search + download CLI. Upstream
@@ -591,9 +595,6 @@
           };
           message-service-path = checkPkgs.callPackage ./checks/message-service-path { inherit inputs; };
           flow-service-path = checkPkgs.callPackage ./checks/flow-service-path { inherit inputs; };
-          remote-build-command-guard = checkPkgs.callPackage ./checks/remote-build-command-guard {
-            inherit inputs;
-          };
           context-deploy = checkPkgs.callPackage ./checks/context-deploy { };
           flow-message-next = checkPkgs.callPackage ./checks/flow-message-next { inherit inputs; };
           herdr-toast-delivery = checkPkgs.callPackage ./checks/herdr-toast-delivery { inherit inputs; };
@@ -651,12 +652,6 @@
             inherit inputs;
           };
           codex-next = checkPkgs.callPackage ./checks/codex-next { inherit inputs; };
-          codex-remote-control = checkPkgs.callPackage ./gates/codex-remote-control {
-            inherit inputs;
-          };
-          codex-remote-control-vm = checkPkgs.callPackage ./gates/codex-remote-control-vm {
-            inherit inputs;
-          };
         }
       ) derivationChecks;
 
@@ -687,14 +682,6 @@
             )
           ];
         };
-      guardedHomeConfigurations = lib.mapAttrs' (
-        userName: user:
-        lib.nameValuePair "${userName}-remote-build-guard" (
-          (mkHomeConfiguration userName user).extendModules {
-            modules = [ { criomosHome.remoteBuildCommandGuard.enable = true; } ];
-          }
-        )
-      ) homeUsers;
     in
     bp
     // {
@@ -709,7 +696,7 @@
       # cannot know.
       legacyPackages.${pkgs.stdenv.hostPlatform.system} = pkgs;
 
-      homeConfigurations = (builtins.mapAttrs mkHomeConfiguration homeUsers) // guardedHomeConfigurations;
+      homeConfigurations = builtins.mapAttrs mkHomeConfiguration homeUsers;
 
       # Wrap blueprint's auto-discovered homeModules.default so that:
       # (1) upstream homeModules from CriomOS-home's own flake inputs

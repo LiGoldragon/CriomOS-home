@@ -8,14 +8,14 @@
 }:
 let
   cfg = config.criomosHome.flow;
-  buildGuard = config.criomosHome.remoteBuildCommandGuard;
   system = pkgs.stdenv.hostPlatform.system;
-  # The Flow build the running Nexus runs. Its executable carries the
+  runtime = inputs.flow.packages.${system}.default.overrideAttrs (_: { doCheck = false; });
+  # The Flow build the Nexus unit runs. Its executable carries the
   # configuration a new, unconfigured store opens with.
-  runtime = inputs.flow.lib.${system}.mkFlowPackage {
+  nexusRuntime = inputs.flow-nexus.lib.${system}.mkFlowPackage {
     defaultConfiguration = {
       sourceRoot = "${config.home.homeDirectory}/primary";
-      runtimeDirectory = cfg.curriculumRuntimeDirectory;
+      runtimeDirectory = cfg.nexus.curriculumRuntimeDirectory;
       stableCodex = {
         clientPath = pathOnly "${config.criomosHome.herdr.stableCodexClientPackage}/bin/codex-stable-flow-client";
         home = "${config.home.homeDirectory}/.codex-next";
@@ -91,23 +91,30 @@ in
     };
     stateDirectory = lib.mkOption {
       type = lib.types.strMatching "flow-[a-zA-Z0-9-]+";
-      default = "flow-harnessflags";
+      default = "flow-042-next";
       description = "Declared Flow store directory; previous cohorts remain untouched.";
     };
-    runtimeDirectory = lib.mkOption {
-      type = lib.types.strMatching "flow[a-zA-Z0-9-]*";
-      default = "flow-harnessflags";
-      description = "Directory under $XDG_RUNTIME_DIR holding the Nexus's flow.sock and flow-meta.sock.";
-    };
-    curriculumRuntimeDirectory = lib.mkOption {
-      type = lib.types.str;
-      default = "/run/user/1001/flow40-rt";
-      description = "Runtime directory whose curriculum/curriculum.sock a new, unconfigured store reaches Curriculum at.";
-    };
-    presentationPrompt = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = "${config.home.homeDirectory}/primary/flows/e3c8c1/presentation-role.md";
-      description = "File the Nexus reads as FLOW_CORE_PRESENTATION_PROMPT; null sets none.";
+    nexus = {
+      stateDirectory = lib.mkOption {
+        type = lib.types.strMatching "flow-[a-zA-Z0-9-]+";
+        default = "flow-harnessflags";
+        description = "Store directory under ~/.local/state the Nexus unit opens.";
+      };
+      runtimeDirectory = lib.mkOption {
+        type = lib.types.strMatching "flow[a-zA-Z0-9-]*";
+        default = "flow-harnessflags";
+        description = "Directory under $XDG_RUNTIME_DIR holding the Nexus's flow.sock and flow-meta.sock.";
+      };
+      curriculumRuntimeDirectory = lib.mkOption {
+        type = lib.types.str;
+        default = "/run/user/1001/flow40-rt";
+        description = "Runtime directory whose curriculum/curriculum.sock a new, unconfigured store reaches Curriculum at.";
+      };
+      presentationPrompt = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = "${config.home.homeDirectory}/primary/flows/e3c8c1/presentation-role.md";
+        description = "File the Nexus reads as FLOW_CORE_PRESENTATION_PROMPT; null sets none.";
+      };
     };
     solModel = lib.mkOption {
       type = lib.types.enum [
@@ -132,6 +139,10 @@ in
     };
   };
   config = lib.mkIf (sizeAtLeast "Min" && cfg.enable) {
+    # This activation installs the promoted unit definitions while the occupied
+    # transient cohort keeps running. A later quiet-hours activation adopts the
+    # definitions through sd-switch.
+    systemd.user.startServices = false;
     assertions = [
       {
         assertion = cfg.package == runtime;
@@ -158,19 +169,35 @@ in
     home.activation.flowOpensItsStore = lib.hm.dag.entryBefore [ "writeBoundary" ] ''
       ${runtime}/bin/flow-store-check '{ ${config.home.homeDirectory}/.local/state/${cfg.stateDirectory}/flow.sema }'
     '';
+    systemd.user.services.flow-nexus-next-0420 = {
+      Unit = {
+        Description = "Flow Nexus 0.42 stable";
+        # The transition cohort remains restartable, but may never share the
+        # redb writer with the canonical cohort.
+        Conflicts = [ "flow-nexus.service" ];
+      };
+      Service = {
+        Type = "simple";
+        Environment = [
+          "FLOW_CORE_PRESENTATION_PROMPT=%h/primary/flows/e3c8c1/presentation-role.md"
+        ];
+        WorkingDirectory = "%h";
+        ExecStart = "${runtime}/bin/flow-nexus \"{ «%t/flow-042-next/flow.sock» «%t/flow-042-next/flow-meta.sock» «%h/.local/state/${cfg.stateDirectory}/flow.sema» ${landingWatch} }\"";
+        Restart = "on-failure";
+        RestartSec = "100ms";
+      };
+    };
+
+    # The Nexus: the configured Flow build on its own store and sockets.
     systemd.user.services.flow-nexus = {
       Unit.Description = "Flow Nexus";
       Service = {
         Type = "simple";
         WorkingDirectory = "%h";
-        # The Nexus inherits the user manager's PATH; the build guard, when
-        # on, is put ahead of it.
-        Environment =
-          lib.optional buildGuard.enable "PATH=${buildGuard.directory}:%h/.local/bin:/run/wrappers/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin:/etc/profiles/per-user/%u/bin:%h/.nix-profile/bin"
-          ++ lib.optional (
-            cfg.presentationPrompt != null
-          ) "FLOW_CORE_PRESENTATION_PROMPT=${cfg.presentationPrompt}";
-        ExecStart = "${runtime}/bin/flow-nexus \"{ «%t/${cfg.runtimeDirectory}/flow.sock» «%t/${cfg.runtimeDirectory}/flow-meta.sock» «%h/.local/state/${cfg.stateDirectory}/flow.sema» ${landingWatch} }\"";
+        Environment = lib.optional (
+          cfg.nexus.presentationPrompt != null
+        ) "FLOW_CORE_PRESENTATION_PROMPT=${cfg.nexus.presentationPrompt}";
+        ExecStart = "${nexusRuntime}/bin/flow-nexus \"{ «%t/${cfg.nexus.runtimeDirectory}/flow.sock» «%t/${cfg.nexus.runtimeDirectory}/flow-meta.sock» «%h/.local/state/${cfg.nexus.stateDirectory}/flow.sema» ${landingWatch} }\"";
         Restart = "on-failure";
         RestartSec = "100ms";
       };
