@@ -22,10 +22,10 @@ in
     };
     vendorHash = "sha256-mnQo3S7JLrx0nY5EIP3qQVqWLTlisYhjJFzqgPD/xu8=";
     postPatch = (previousAttrs.postPatch or "") + ''
-      test "$(grep -Fc 'newContent = \"#!/usr/bin/env sh\n\" + section' cmd/bd/hooks.go)" -eq 2
-      test "$(grep -Fc 'replacement = \"#!/usr/bin/env sh\n\" + replacement' cmd/bd/hooks.go)" -eq 1
-      test "$(grep -Fc 'remaining == \"\" || remaining == \"#!/usr/bin/env sh\" || remaining == \"#!/bin/sh\"' cmd/bd/hooks.go)" -eq 1
-      test "$(grep -Fc 'strings.HasPrefix(contentStr, \"#!/usr/bin/env sh\n\")' cmd/bd/init_hooks_test.go)" -eq 1
+      test "$(grep -Fc 'newContent = "#!/usr/bin/env sh\n" + section' cmd/bd/hooks.go)" -eq 2
+      test "$(grep -Fc 'replacement = "#!/usr/bin/env sh\n" + replacement' cmd/bd/hooks.go)" -eq 1
+      test "$(grep -Fc 'remaining == "" || remaining == "#!/usr/bin/env sh" || remaining == "#!/bin/sh"' cmd/bd/hooks.go)" -eq 1
+      test "$(grep -Fc 'strings.HasPrefix(contentStr, "#!/usr/bin/env sh\n")' cmd/bd/init_hooks_test.go)" -eq 1
       substituteInPlace cmd/bd/hooks.go \
         --replace-fail 'newContent = "#!/usr/bin/env sh\n" + section' 'newContent = "#!${final.runtimeShell}\n" + section' \
         --replace-fail 'replacement = "#!/usr/bin/env sh\n" + replacement' 'replacement = "#!${final.runtimeShell}\n" + replacement' \
