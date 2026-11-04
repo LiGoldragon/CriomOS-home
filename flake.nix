@@ -121,9 +121,10 @@
     harness.url = "github:LiGoldragon/harness/5a5c37129f4782af075f90ae09ba7b58e73a327a";
     harness.inputs.nixpkgs.follows = "nixpkgs";
 
-    # Flow Nexus is a pinned Home-managed service. Keep the package, client,
+    # Flow Nexus is a Home-managed service. The input follows flow main; the
+    # lock pins the commit. Keep the package, client,
     # and user unit in one immutable closure.
-    flow.url = "github:LiGoldragon/flow/b878b1b1aa622bb884ba3498a099f1c772716ea7";
+    flow.url = "github:LiGoldragon/flow";
     flow.inputs.nixpkgs.follows = "nixpkgs";
 
     # The retired messenger prototype, kept only for the Field monitors that

@@ -10,9 +10,63 @@ let
   cfg = config.criomosHome.flow;
   buildGuard = config.criomosHome.remoteBuildCommandGuard;
   system = pkgs.stdenv.hostPlatform.system;
-  runtime = inputs.flow.packages.${system}.default.overrideAttrs (_: {
-    doCheck = false;
-  });
+  # The Flow build the running Nexus runs. Its executable carries the
+  # configuration a new, unconfigured store opens with.
+  runtime = inputs.flow.lib.${system}.mkFlowPackage {
+    defaultConfiguration = {
+      sourceRoot = "${config.home.homeDirectory}/primary";
+      runtimeDirectory = cfg.curriculumRuntimeDirectory;
+      stableCodex = {
+        clientPath = pathOnly "${config.criomosHome.herdr.stableCodexClientPackage}/bin/codex-stable-flow-client";
+        home = "${config.home.homeDirectory}/.codex-next";
+        controlSocketPath = "${config.home.homeDirectory}/.codex-next/app-server-control/app-server-control.sock";
+        roster = [
+          "gpt-5.6-sol"
+          "gpt-5.6-luna"
+        ];
+      };
+      nextCodex = {
+        clientPath = pathOnly "${config.criomosHome.codexNextCandidate.clientPackage}/bin/codex-next-flow-client";
+        home = nextCodexHome;
+        controlSocketPath = "${nextCodexHome}/app-server-control/app-server-control.sock";
+        roster = [
+          "gpt-6.1-sol"
+          "gpt-6-sol"
+          "gpt-6-luna"
+          "gpt-6-astra"
+        ];
+      };
+      harnessProfiles = [
+        {
+          harnessKind = "Claude";
+          commandSigils = [
+            "/"
+            "!"
+            "#"
+          ];
+          interruptKeys = [
+            "esc"
+            "esc"
+          ];
+          submitKeys = [ "enter" ];
+        }
+        {
+          harnessKind = "Codex";
+          commandSigils = [
+            "/"
+            "!"
+          ];
+          interruptKeys = [ "esc" ];
+          submitKeys = [ ];
+        }
+      ];
+      metaAspects = [ "Psyche" ];
+    };
+  };
+  # The clients are named as paths, not build inputs: Home keeps them alive
+  # through Herdr, and the Flow build stays the one the witness built.
+  pathOnly = builtins.unsafeDiscardStringContext;
+  nextCodexHome = "${config.home.homeDirectory}/.codex-next-${config.criomosHome.codexNextCandidate.hash}";
   deployment = pkgs.callPackage ../../../../packages/flow-deployment {
     inherit inputs runtime;
     inherit (cfg) stateDirectory solModel;
@@ -37,8 +91,23 @@ in
     };
     stateDirectory = lib.mkOption {
       type = lib.types.strMatching "flow-[a-zA-Z0-9-]+";
-      default = "flow-03521";
+      default = "flow-harnessflags";
       description = "Declared Flow store directory; previous cohorts remain untouched.";
+    };
+    runtimeDirectory = lib.mkOption {
+      type = lib.types.strMatching "flow[a-zA-Z0-9-]*";
+      default = "flow-harnessflags";
+      description = "Directory under $XDG_RUNTIME_DIR holding the Nexus's flow.sock and flow-meta.sock.";
+    };
+    curriculumRuntimeDirectory = lib.mkOption {
+      type = lib.types.str;
+      default = "/run/user/1001/flow40-rt";
+      description = "Runtime directory whose curriculum/curriculum.sock a new, unconfigured store reaches Curriculum at.";
+    };
+    presentationPrompt = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = "${config.home.homeDirectory}/primary/flows/e3c8c1/presentation-role.md";
+      description = "File the Nexus reads as FLOW_CORE_PRESENTATION_PROMPT; null sets none.";
     };
     solModel = lib.mkOption {
       type = lib.types.enum [
@@ -90,25 +159,20 @@ in
       ${runtime}/bin/flow-store-check '{ ${config.home.homeDirectory}/.local/state/${cfg.stateDirectory}/flow.sema }'
     '';
     systemd.user.services.flow-nexus = {
-      Unit = {
-        Description = "Flow Nexus";
-        Wants = [ "codex-remote-control.service" ];
-        Requires = [ "curriculum-nexus.service" ];
-        After = [
-          "codex-remote-control.service"
-          "curriculum-nexus.service"
-        ];
-      };
+      Unit.Description = "Flow Nexus";
       Service = {
         Type = "simple";
-        Environment = [
-          "PATH=${lib.optionalString buildGuard.enable "${buildGuard.directory}:"}%h/.nix-profile/bin:/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin"
-        ];
-        ExecStartPre = "${deployment.initialize}/bin/initialize-declared-flow";
-        ExecStart = "${runtime}/bin/flow-nexus \"{ %t/flow/flow.sock %t/flow/flow-meta.sock %h/.local/state/${cfg.stateDirectory}/flow.sema ${landingWatch} }\"";
-        ExecStartPost = "${deployment.ready}/bin/wait-declared-flow-ready";
+        WorkingDirectory = "%h";
+        # The Nexus inherits the user manager's PATH; the build guard, when
+        # on, is put ahead of it.
+        Environment =
+          lib.optional buildGuard.enable "PATH=${buildGuard.directory}:%h/.local/bin:/run/wrappers/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin:/etc/profiles/per-user/%u/bin:%h/.nix-profile/bin"
+          ++ lib.optional (
+            cfg.presentationPrompt != null
+          ) "FLOW_CORE_PRESENTATION_PROMPT=${cfg.presentationPrompt}";
+        ExecStart = "${runtime}/bin/flow-nexus \"{ «%t/${cfg.runtimeDirectory}/flow.sock» «%t/${cfg.runtimeDirectory}/flow-meta.sock» «%h/.local/state/${cfg.stateDirectory}/flow.sema» ${landingWatch} }\"";
         Restart = "on-failure";
-        RestartSec = 2;
+        RestartSec = "100ms";
       };
       Install.WantedBy = [ "default.target" ];
     };
