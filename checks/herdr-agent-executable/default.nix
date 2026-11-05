@@ -13,6 +13,7 @@ let
         ../../modules/home/profiles/min/codex-next.nix
         ../../modules/home/profiles/min/codex-next-candidate.nix
         ../../modules/home/profiles/min/herdr.nix
+        ../../modules/home/profiles/min/default-opener.nix
         ../../modules/home/profiles/min/flow.nix
         {
           home.username = user.name;
@@ -26,15 +27,15 @@ let
   nextRaw = configuration.criomosHome.codexNextCandidate.package;
   nextClient = configuration.criomosHome.codexNextCandidate.clientPackage;
   nextRemoteClient = configuration.criomosHome.codexNextCandidate.remoteClientPackage;
-  flowEnvironment = configuration.systemd.user.services.flow-nexus.Service.Environment;
+  flow = configuration.criomosHome.flow;
+  service = configuration.systemd.user.services.flow-nexus.Service;
+  flowEnvironment = service.Environment;
   configToml = builtins.readFile configuration.xdg.configFile."herdr/config.toml".source;
 in
 assert
   builtins.match ".*codex_executables.*codex-stable-flow-client.*codex-next-flow-client.*" configToml
   != null;
-assert pkgs.lib.hasPrefix "${
-  inputs.flow.packages.${pkgs.stdenv.hostPlatform.system}.default
-}/bin/flow-nexus " (builtins.head configuration.systemd.user.services.flow-nexus.Service.ExecStart);
+assert service.ExecStart == [ "${flow.package}/bin/flow-nexus \"${flow.nexusArguments}\"" ];
 assert builtins.all (
   entry:
   !(pkgs.lib.hasPrefix "FLOW_" entry)

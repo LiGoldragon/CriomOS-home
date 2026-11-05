@@ -7,12 +7,23 @@ let
     inputs.home-manager.lib.homeManagerConfiguration {
       inherit pkgs;
       extraSpecialArgs = {
-        user.size = "Min";
+        inherit inputs;
+        user = {
+          name = "remote-build-command-guard-check";
+          size = "Min";
+          hasPublicKey = false;
+        };
+        horizon = import ../../fixtures/horizon.nix;
+        hexis = inputs.hexis.packages.${pkgs.stdenv.hostPlatform.system}.default;
       };
       modules = [
+        ../../modules/home/core-packages.nix
+        ../../modules/home/profiles/min/codex-remote-control.nix
+        ../../modules/home/profiles/min/flow.nix
         guardModule
         {
           criomosHome.remoteBuildCommandGuard.enable = guardEnabled;
+          criomosHome.flow.enable = true;
           home = {
             username = "remote-build-command-guard-check";
             homeDirectory = home;
@@ -61,8 +72,8 @@ let
     module.config.content.systemd.user.services.flow-nexus.Service;
   enabledFlow = flowService true;
   disabledFlow = flowService false;
-  ordinaryOutput = inputs.self.homeConfigurations.li.config;
-  guardedOutput = inputs.self.homeConfigurations."li-remote-build-guard".config;
+  ordinaryOutput = disabled.config;
+  guardedOutput = enabled.config;
 in
 assert enabled.config.criomosHome.remoteBuildCommandGuard.enable;
 assert !disabled.config.criomosHome.remoteBuildCommandGuard.enable;
@@ -79,10 +90,14 @@ assert !(disabled.config.home.file ? ".local/libexec/remote-build-command-guard/
 assert
   enabledFlow.Environment == [
     "PATH=${guardDirectory}:%h/.nix-profile/bin:/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin"
+    "FLOW_CORE_PRESENTATION_PROMPT=/home/li/primary/flows/9ef2c5/prompts/presentation-maker.md"
   ];
 assert
   disabledFlow.Environment
-  == [ "PATH=%h/.nix-profile/bin:/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin" ];
+  == [
+    "PATH=%h/.nix-profile/bin:/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin"
+    "FLOW_CORE_PRESENTATION_PROMPT=/home/li/primary/flows/9ef2c5/prompts/presentation-maker.md"
+  ];
 pkgs.runCommand "remote-build-command-guard" { nativeBuildInputs = [ pkgs.coreutils ]; } ''
   set -eu
   home=${home}

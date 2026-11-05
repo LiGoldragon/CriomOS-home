@@ -128,6 +128,19 @@
     flow.url = "github:LiGoldragon/flow/b878b1b1aa622bb884ba3498a099f1c772716ea7";
     flow.inputs.nixpkgs.follows = "nixpkgs";
 
+    # Flow Nexus 0.48, a versioned unit beside 0.44 (profiles/min/flow-048.nix).
+    # Its exact revision lives only in flake.lock, locked once flow main
+    # carries f9afa22 (the contracts this module declares against).
+    flow-048.url = "github:LiGoldragon/flow";
+    flow-048.inputs.nixpkgs.follows = "nixpkgs";
+
+    # Flow Nexus 0.49, 0.48 plus an Adopt input, a unit beside 0.48
+    # (profiles/min/flow-049.nix). Stand-in lock: the 0.48 commit cfcbf5c until
+    # the 0.49 commit is pushed; then
+    #   nix flake lock --override-input flow-049 github:LiGoldragon/flow/<rev>
+    flow-049.url = "github:LiGoldragon/flow";
+    flow-049.inputs.nixpkgs.follows = "nixpkgs";
+
     # The retired messenger prototype, kept only for the Field monitors that
     # still name its hm-* commands (off unless enabled). Flows send through
     # the Flow CLI; Home installs no hm-* command.
@@ -593,6 +606,8 @@
           };
           message-service-path = checkPkgs.callPackage ./checks/message-service-path { inherit inputs; };
           flow-service-path = checkPkgs.callPackage ./checks/flow-service-path { inherit inputs; };
+          flow-049-service-path = checkPkgs.callPackage ./checks/flow-049-service-path { inherit inputs; };
+          flow-package-selection = checkPkgs.callPackage ./checks/flow-package-selection { inherit inputs; };
           remote-build-command-guard = checkPkgs.callPackage ./checks/remote-build-command-guard {
             inherit inputs;
           };
@@ -704,6 +719,10 @@
       checks = projectChecks;
       horizonUsersByName = horizonUser.usersByName;
       apps = builtins.mapAttrs (system: _: bp.apps.${system} or { }) projectPackages;
+
+      lib = (bp.lib or { }) // {
+        flowServiceValidation = import ./lib/flow-service-validation.nix;
+      };
 
       # Consumers need the exact overlay-applied package set without forcing a
       # standalone Home configuration.  A concrete user projection can supply

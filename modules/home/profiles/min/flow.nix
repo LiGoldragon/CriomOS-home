@@ -10,13 +10,10 @@ let
   cfg = config.criomosHome.flow;
   buildGuard = config.criomosHome.remoteBuildCommandGuard;
   system = pkgs.stdenv.hostPlatform.system;
-  runtime = inputs.flow.packages.${system}.default.overrideAttrs (_: {
+  defaultRuntime = inputs.flow.packages.${system}.default.overrideAttrs (_: {
     doCheck = false;
   });
-  deployment = pkgs.callPackage ../../../../packages/flow-deployment {
-    inherit inputs runtime;
-    inherit (cfg) stateDirectory solModel;
-  };
+  deployment = cfg.deploymentPackage;
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   contextDeploy = pkgs.callPackage ../../../../packages/context-deploy {
     hostDeploy = cfg.landingDeployRequest;
@@ -48,8 +45,25 @@ in
       default = "gpt-6.1-sol";
     };
     package = lib.mkOption {
-      type = lib.types.nullOr lib.types.package;
-      default = runtime;
+      type = lib.types.package;
+      default = defaultRuntime;
+      description = "The single Flow runtime used by the CLI, Nexus, activation, and deployment helpers.";
+    };
+    deploymentPackage = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      default = pkgs.callPackage ../../../../packages/flow-deployment {
+        inherit inputs;
+        runtime = cfg.package;
+        inherit (cfg) stateDirectory solModel;
+      };
+      description = "Deployment helpers derived from the selected Flow runtime and declared store policy.";
+    };
+    nexusArguments = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = "{ %t/flow/flow.sock %t/flow/flow-meta.sock %h/.local/state/${cfg.stateDirectory}/flow.sema ${landingWatch} }";
+      description = "Complete serialized legacy Flow Nexus start argument.";
     };
     landingRepository = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
@@ -65,8 +79,8 @@ in
   config = lib.mkIf (sizeAtLeast "Min" && cfg.enable) {
     assertions = [
       {
-        assertion = cfg.package == runtime;
-        message = "Flow CLI and Nexus must use the single declared Flow package";
+        assertion = deployment.runtime == cfg.package;
+        message = "Flow deployment helpers and service must use the single declared Flow package";
       }
     ];
     home.packages = [ deployment ];
@@ -87,7 +101,7 @@ in
     # Nexus that cannot open it fails at every start. The check opens a
     # private copy, before anything of this generation is linked.
     home.activation.flowOpensItsStore = lib.hm.dag.entryBefore [ "writeBoundary" ] ''
-      ${runtime}/bin/flow-store-check '{ ${config.home.homeDirectory}/.local/state/${cfg.stateDirectory}/flow.sema }'
+      ${deployment.runtime}/bin/flow-store-check '{ ${config.home.homeDirectory}/.local/state/${cfg.stateDirectory}/flow.sema }'
     '';
     systemd.user.services.flow-nexus = {
       Unit = {
@@ -106,7 +120,7 @@ in
           "FLOW_CORE_PRESENTATION_PROMPT=/home/li/primary/flows/9ef2c5/prompts/presentation-maker.md"
         ];
         ExecStartPre = "${deployment.initialize}/bin/initialize-declared-flow";
-        ExecStart = "${runtime}/bin/flow-nexus \"{ %t/flow/flow.sock %t/flow/flow-meta.sock %h/.local/state/${cfg.stateDirectory}/flow.sema ${landingWatch} }\"";
+        ExecStart = "${deployment.runtime}/bin/flow-nexus \"${cfg.nexusArguments}\"";
         ExecStartPost = "${deployment.ready}/bin/wait-declared-flow-ready";
         Restart = "on-failure";
         RestartSec = 2;
