@@ -429,6 +429,7 @@ in
   imports = [
     ./default-opener.nix
     ./herdr.nix
+    ./pi-models.nix
   ];
 
   config = mkIf (sizeAtLeast "Min") {
