@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import shutil
+import socket
 import stat
 import subprocess
 import sys
@@ -33,10 +34,33 @@ def stopped(systemctl, units, runtime):
         require(record.get("ActiveState") == "inactive" and record.get("MainPID") == "0",
                 f"Writer {unit} has not stopped.")
         owner[unit] = record
-    paths = {str(runtime / name) for name in ("flow.sock", "flow-meta.sock")}
+    names = ("flow.sock", "flow-meta.sock")
+    for name in names:
+        path = runtime / name
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            continue
+        require(stat.S_ISSOCK(mode), f"Expected a Flow socket at {path}.")
+        with socket.socket(socket.AF_UNIX) as connection:
+            connection.setblocking(False)
+            try:
+                connection.connect(str(path))
+            except (FileNotFoundError, ConnectionRefusedError):
+                continue
+        raise SystemExit("A socket owner still serves the Flow place.")
+    # Linux retains the original bind address even after Flow renames its
+    # listening socket. Recognize an owner before or after that rename.
     for line in Path("/proc/net/unix").read_text().splitlines()[1:]:
         fields = line.split(maxsplit=7)
-        require(len(fields) < 8 or fields[7] not in paths, "A socket owner still serves the Flow place.")
+        if len(fields) == 8:
+            path = Path(fields[7])
+            require(path.parent != runtime or not any(
+                path.name == name or (
+                    path.name.startswith(f".{name}.")
+                    and path.name.removeprefix(f".{name}.").isdecimal()
+                ) for name in names
+            ), "A socket owner still serves the Flow place.")
     return owner
 
 
