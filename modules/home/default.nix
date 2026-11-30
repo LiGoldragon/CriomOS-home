@@ -77,7 +77,7 @@
     # Curriculum — serves the live skill registry and rebuilds projections
     # after each Nexus start.
     ./profiles/min/curriculum.nix
-    # Every belief module of the Curriculum cohort, as harness skills.
+    # The belief modules marked as skills, as harness skills.
     ./profiles/min/context-skills.nix
     # Harness — the user's own harness-daemon (systemd --user unit) and its
     # clients, from the same package revision as flow-id.
@@ -124,5 +124,16 @@
     ./neovim/neovim
   ];
 
-  config = { };
+  config = {
+    # The writer keeps the ownership record the source cutover began, and
+    # accepts its hand-cut preimage once, by the approved receipt. Where no
+    # record exists the writer starts an empty one and the receipt is unused.
+    criomosHome.contextSkills = {
+      ownership = "${config.xdg.stateHome}/context-skills-source-cutover/owned.json";
+      preimageMigration = {
+        receipt = ../../lib/context-skills/preimage-receipt.json;
+        sha256 = "161fe1f392da63bc2375a7867903d2387620154a3c6ea584aff82c337b4db718";
+      };
+    };
+  };
 }

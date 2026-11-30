@@ -438,17 +438,6 @@ in
       autoStart = lib.mkDefault true;
     };
 
-    # The writer keeps the ownership record the source cutover began, and
-    # accepts its hand-cut preimage once, by the approved receipt. Where no
-    # record exists the writer starts an empty one and the receipt is unused.
-    criomosHome.contextSkills = {
-      ownership = "${config.xdg.stateHome}/context-skills-source-cutover/owned.json";
-      preimageMigration = {
-        receipt = ../../../../lib/context-skills/preimage-receipt.json;
-        sha256 = "161fe1f392da63bc2375a7867903d2387620154a3c6ea584aff82c337b4db718";
-      };
-    };
-
     criomosHome.codexContextWatch = {
       # Held: these watchers act on running Codex threads and start only
       # on the living's word.
