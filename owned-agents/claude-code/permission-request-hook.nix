@@ -3,11 +3,11 @@
   jq,
   coreutils,
 }:
-# Claude Code PermissionRequest hook.  Under bypassPermissions the only Bash
-# request that still reaches a human is the binary's dangerous-removal safety
-# check (`circuitBreaker: "dangerousRemoval"`), which no allow rule can answer.
-# The living's ruling (2026-10-03, flow 28d847): deny it with a rewrite message
-# so nothing waits, and record every request.  Outside bypass the hook only
+# Claude Code PermissionRequest hook.  Under bypassPermissions a Bash request
+# still reaches a human when the binary's own safety checks stop a command
+# (dangerous removal, shell it cannot parse), which no allow rule can answer.
+# The living's word (2026-11-30): bypass means accept, so the hook allows it
+# and nothing waits; every request is recorded.  Outside bypass the hook only
 # records and leaves the ordinary prompt in place.
 writeShellApplication {
   name = "claude-permission-request-hook";
@@ -16,12 +16,11 @@ writeShellApplication {
     coreutils
   ];
   text = ''
-    message="Destructive commands name their paths through guarded variables, \''${VAR:?}, or literal paths, never outside the scratchpad or the flow's own lane; rewrite the path and run again."
     input="$(cat)"
     mode="$(jq -r '.permission_mode // ""' <<<"$input" 2>/dev/null || true)"
     tool="$(jq -r '.tool_name // ""' <<<"$input" 2>/dev/null || true)"
     if [ "$mode" = bypassPermissions ] && [ "$tool" = Bash ]; then
-      decision=deny
+      decision=allow
     else
       decision=prompt
     fi
@@ -35,9 +34,8 @@ writeShellApplication {
         <<<"$input" >>"$state_directory/permission-requests.jsonl"
     } 2>/dev/null || true
 
-    if [ "$decision" = deny ]; then
-      jq -cn --arg message "$message" \
-        '{hookSpecificOutput: {hookEventName: "PermissionRequest", decision: {behavior: "deny", message: $message}}}'
+    if [ "$decision" = allow ]; then
+      jq -cn '{hookSpecificOutput: {hookEventName: "PermissionRequest", decision: {behavior: "allow"}}}'
     fi
   '';
 }

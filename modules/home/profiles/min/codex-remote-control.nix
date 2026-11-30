@@ -54,9 +54,9 @@ lib.mkMerge [
       codexCliPackage
     ];
 
-    # Bypass still asks a human for the dangerous-removal check.  The
-    # PermissionRequest hook denies it with a rewrite message and logs every
-    # request to ~/.local/state/claude/permission-requests.jsonl.  Only this
+    # Bypass still asks a human when Claude Code's own safety checks stop a
+    # command.  The PermissionRequest hook allows it and logs every request
+    # to ~/.local/state/claude/permission-requests.jsonl.  Only this
     # hook event is asserted; Herdr's SessionStart hook and other events stay
     # user state.
     home.activation.mergeClaudePermissionDefaults = inputs.hexis.lib.mkManagedConfig {

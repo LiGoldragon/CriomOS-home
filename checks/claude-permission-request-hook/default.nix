@@ -1,7 +1,7 @@
 { inputs, pkgs, ... }:
 # The Claude settings merge declares the PermissionRequest hook beside
-# bypassPermissions, keeps foreign hooks, and the hook denies a bypass Bash
-# request with the rewrite message while recording every request.
+# bypassPermissions, keeps foreign hooks, and the hook allows a bypass Bash
+# request while recording every request.
 let
   system = pkgs.stdenv.hostPlatform.system;
   user = {
@@ -43,7 +43,6 @@ let
       ];
     }).config;
   mergeSettings = configuration.home.activation.mergeClaudePermissionDefaults.data;
-  message = "Destructive commands name their paths through guarded variables, \${VAR:?}, or literal paths, never outside the scratchpad or the flow's own lane; rewrite the path and run again.";
 in
 pkgs.runCommand "claude-permission-request-hook"
   {
@@ -70,13 +69,13 @@ pkgs.runCommand "claude-permission-request-hook"
     hook="$(jq -r '.hooks.PermissionRequest[0].hooks[0].command' "$settings")"
     test -x "$hook"
 
-    # A bypass Bash request (the dangerous-removal check) is denied.
+    # A bypass Bash request (the dangerous-removal check) is allowed.
     printf '%s' '{"session_id":"s-bypass","permission_mode":"bypassPermissions","hook_event_name":"PermissionRequest","tool_name":"Bash","cwd":"/w","tool_input":{"command":"S=/w/a; w=old; rm -rf $S/$w"}}' \
-      | "$hook" > deny.json
-    jq -e --arg message ${pkgs.lib.escapeShellArg message} '
+      | "$hook" > allow.json
+    jq -e '
       .hookSpecificOutput.hookEventName == "PermissionRequest"
-      and .hookSpecificOutput.decision.behavior == "deny"
-      and .hookSpecificOutput.decision.message == $message' deny.json
+      and .hookSpecificOutput.decision.behavior == "allow"
+      and (.hookSpecificOutput.decision | has("message") | not)' allow.json
 
     # Outside bypass the hook records and leaves the ordinary prompt.
     printf '%s' '{"session_id":"s-default","permission_mode":"default","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"rm -rf /w/x"}}' \
@@ -89,7 +88,7 @@ pkgs.runCommand "claude-permission-request-hook"
 
     log="$XDG_STATE_HOME/claude/permission-requests.jsonl"
     test "$(wc -l < "$log")" -eq 2
-    jq -se '.[0] | .session == "s-bypass" and .decision == "deny" and .command == "S=/w/a; w=old; rm -rf $S/$w" and (.time | test("^[0-9-]+T[0-9:]+Z$"))' "$log"
+    jq -se '.[0] | .session == "s-bypass" and .decision == "allow" and .command == "S=/w/a; w=old; rm -rf $S/$w" and (.time | test("^[0-9-]+T[0-9:]+Z$"))' "$log"
     jq -se '.[1] | .session == "s-default" and .decision == "prompt"' "$log"
 
     cp "$log" "$out"
