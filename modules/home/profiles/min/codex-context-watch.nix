@@ -28,6 +28,11 @@ let
 in
 {
   options.criomosHome.codexContextWatch = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Run a Codex rollout watcher for each address.";
+    };
     addresses = lib.mkOption {
       type = lib.types.listOf (lib.types.strMatching addressPattern);
       default = [ ];
@@ -55,7 +60,7 @@ in
     };
   };
 
-  config = lib.mkIf (config.criomosHome.flow.enable && config.criomosHome.codexPlain.enable) {
+  config = lib.mkIf (cfg.enable && config.criomosHome.flow.enable && config.criomosHome.codexPlain.enable) {
     systemd.user.services = builtins.listToAttrs (map (address:
       let policy = cfg.modelPolicies.${addressModel address};
       in assert policy.refreshInputTokens < policy.escalationInputTokens;

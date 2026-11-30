@@ -1,13 +1,28 @@
-{ pkgs, ... }:
+{ pkgs, inputs, ... }:
 
 let
   inherit (pkgs) lib;
   homeDirectory = "/build/context-skills-home";
+  stateHome = "${homeDirectory}/.local/state";
   moduleResult = import ../../modules/home/profiles/min/context-skills.nix {
-    inherit lib pkgs;
+    inherit lib pkgs inputs;
     config = {
       home.homeDirectory = homeDirectory;
-      criomosHome.contextSkills.enable = true;
+      xdg.stateHome = stateHome;
+      criomosHome.curriculum.enable = true;
+      criomosHome.contextSkills = {
+        enable = true;
+        output = "${homeDirectory}/primary";
+        sources = map (name: {
+          inherit name;
+          repository = "${stateHome}/curriculum-context/${name}";
+          ref = "refs/remotes/origin/main";
+        }) [ "psyche-belief" "mind-belief" "field-belief" ];
+        ownership = "${stateHome}/context-skills/owned.json";
+        lock = "${stateHome}/context-skills/lock";
+        executor = "context-skills";
+        preimageMigration = null;
+      };
     };
   };
   moduleConfiguration =
@@ -19,24 +34,20 @@ let
       moduleResult;
   service = moduleConfiguration.systemd.user.services.context-skills;
   path = moduleConfiguration.systemd.user.paths.context-skills;
-  regenerate = pkgs.callPackage ../../packages/context-skills { };
-  refs = map (name: "${homeDirectory}/primary/repos/${name}/.git/refs") [
+  writer = builtins.head moduleConfiguration.home.packages;
+  expectedPaths = map (name: "${stateHome}/curriculum-context/${name}/.git/refs/remotes/origin/main") [
     "psyche-belief"
     "mind-belief"
     "field-belief"
   ];
-  expectedPaths = lib.concatMap (repositoryRefs: [
-    "${repositoryRefs}/heads/main"
-    "${repositoryRefs}/remotes/origin/main"
-  ]) refs;
   assertions = [
     {
       condition = service.Service.Type == "oneshot";
       message = "Context skills generation must remain one oneshot effect.";
     }
     {
-      condition = service.Service.ExecStart == "${regenerate}/bin/context-skills-regenerate";
-      message = "The activation event must run the package-bound current generator.";
+      condition = service.Service.ExecStart == "${writer}/bin/context-skills-regenerate";
+      message = "The service and the installed command must run the same configured writer.";
     }
     {
       condition = service.Install.WantedBy == [ "default.target" ];
@@ -56,7 +67,7 @@ let
     }
     {
       condition = path.Path.PathChanged == expectedPaths;
-      message = "Every local and remote main ref must remain an input event.";
+      message = "Every projected source ref must be an input event.";
     }
   ];
   failures = builtins.filter (assertion: !assertion.condition) assertions;
@@ -65,6 +76,13 @@ if failures != [ ] then
   throw (lib.concatMapStringsSep "\n" (assertion: assertion.message) failures)
 else
   pkgs.runCommand "context-skills-activation" { } ''
-    test -x ${regenerate}/bin/context-skills-regenerate
+    test -x ${writer}/bin/context-skills-regenerate
+    configuration=$(grep -o '/nix/store/[^ ]*-context-skills.json' ${writer}/bin/context-skills-regenerate)
+    ${pkgs.jq}/bin/jq -e '
+      (.surfaces | sort) == [".agents/skills", ".claude/skills", ".opencode/skills", ".pi/skills"]
+      and (.sources | map(.ref) | unique) == ["refs/remotes/origin/main"]
+      and .executor == "context-skills"
+      and (has("preimageMigration") | not)
+    ' "$configuration"
     touch "$out"
   ''

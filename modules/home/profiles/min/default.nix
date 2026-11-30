@@ -439,6 +439,9 @@ in
     };
 
     criomosHome.codexContextWatch = {
+      # Held: these watchers act on running Codex threads and start only
+      # on the living's word.
+      enable = false;
       modelPolicies = {
         Astra = { effectiveContextWindow = 258400; refreshInputTokens = 163200; escalationInputTokens = 190400; };
         Luna = { effectiveContextWindow = 258400; refreshInputTokens = 163200; escalationInputTokens = 190400; };

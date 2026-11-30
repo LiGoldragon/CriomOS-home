@@ -87,7 +87,7 @@ let
 in
 pkgs.runCommand "curriculum-resolver-deployment" {
   passthru = {
-    inherit runtime environment unit refresh;
+    inherit runtime environment unit refresh sourceRoot;
     inherit (inputs.primary.inputs) psyche-belief mind-belief field-belief;
   };
 } ''
