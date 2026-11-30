@@ -80,6 +80,30 @@ let
       mv -T -- "$temporary" "$destination"
     '';
   };
+  review = ../../../../lib/codex-reviewed-hooks;
+  approval = import (review + "/approval.nix");
+  reviewedHome = cfg.hookHome == approval.home
+    && config.criomosHome.codexPlain.enable
+    && config.criomosHome.codexPlain.homeDirectory == approval.home;
+  reviewedPlan = pkgs.writeText "codex-reviewed-hook-plan.json" (builtins.toJSON (approval // {
+    requestTimeout = cfg.hookApprovalRequestTimeoutSeconds;
+    hookTimeout = cfg.hookTimeoutSeconds;
+    hookTarget = toString hook;
+    marker = markerPath;
+    socket = config.criomosHome.codexPlain.socket;
+    codex = "${config.criomosHome.codexPlain.package}/bin/codex";
+    commands = {
+      legacy = hookCommand;
+      immutable = "if [ -x ${lib.escapeShellArg markerPath} ]; then exec ${lib.escapeShellArg (toString hook)} ${lib.escapeShellArg cfg.hookHome}; fi";
+    };
+  }));
+  reviewPython = pkgs.python3.withPackages (packages: [ packages.websockets ]);
+  reviewedUnit = "codex-reviewed-hook-approval";
+  reviewedCommand = pkgs.writeShellScript "codex-reviewed-hook-approval" ''
+    set -euo pipefail
+    ${reviewPython}/bin/python3 -EsB ${review}/preflight.py ${reviewedPlan} |
+      ${reviewPython}/bin/python3 -EsB ${review}/writer.py ${reviewedPlan}
+  '';
   serviceDefaults = {
     Type = "exec";
     UMask = "0077";
@@ -136,6 +160,11 @@ in
       default = [ "SessionStart" "PermissionRequest" "PostToolUse" "PostCompact" ];
       description = "Codex events sent to the Harness Nexus hook.";
     };
+    hookApprovalRequestTimeoutSeconds = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 5;
+      description = "Deadline in seconds for each request to the plain Codex hook approval endpoint.";
+    };
     hookTimeoutSeconds = lib.mkOption {
       type = lib.types.ints.positive;
       default = 5;
@@ -185,29 +214,63 @@ in
           ExecStopPost = [ removeReady "${readiness} clear ${translatorSockets}" ];
         };
       };
+    } // lib.optionalAttrs reviewedHome {
+      ${reviewedUnit} = {
+        Unit.Description = "Apply the four reviewed plain Codex hook approvals";
+        Service = {
+          Type = "oneshot";
+          ExecStart = toString reviewedCommand;
+          PrivateTmp = false;
+          UMask = "0077";
+          NoNewPrivileges = true;
+          RestrictAddressFamilies = [ "AF_UNIX" ];
+        };
+      };
     };
     home.file = lib.mkIf (cfg.hookHome != null) {
       ${marker}.source = hook;
     };
-    home.activation = lib.mkIf (cfg.hookHome != null) {
-      codexHarnessHookFeature = inputs.hexis.lib.mkManagedConfig {
-        inherit lib pkgs;
-        hexis = inputs.hexis.packages.${system}.default;
-        file = "${cfg.hookHome}/config.toml";
-        declared.features = {
-          hooks = true;
-        } // lib.optionalAttrs sharedPlain {
-          multi_agent_v2.multi_agent_mode_hint_text = multiAgentModeHint;
+    home.activation = lib.mkMerge [
+      (lib.mkIf (cfg.hookHome != null && !reviewedHome) {
+        codexHarnessHookFeature = inputs.hexis.lib.mkManagedConfig {
+          inherit lib pkgs;
+          hexis = inputs.hexis.packages.${system}.default;
+          file = "${cfg.hookHome}/config.toml";
+          declared.features = {
+            hooks = true;
+          } // lib.optionalAttrs sharedPlain {
+            multi_agent_v2.multi_agent_mode_hint_text = multiAgentModeHint;
+          };
+          modes = {
+            "/features/hooks" = "always";
+          } // lib.optionalAttrs sharedPlain {
+            "/features/multi_agent_v2/multi_agent_mode_hint_text" = "always";
+          };
         };
-        modes = {
-          "/features/hooks" = "always";
-        } // lib.optionalAttrs sharedPlain {
-          "/features/multi_agent_v2/multi_agent_mode_hint_text" = "always";
+        codexHarnessHooks = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          run ${hookMerge}/bin/merge-codex-harness-hooks ${lib.escapeShellArg cfg.hookHome}
+        '';
+      })
+      (lib.mkIf (reviewedHome && sharedPlain) {
+        # The reviewed home keeps its hooks under the approval writer; only
+        # the shared plain guidance is declared here.
+        codexHarnessModeHint = inputs.hexis.lib.mkManagedConfig {
+          inherit lib pkgs;
+          hexis = inputs.hexis.packages.${system}.default;
+          file = "${cfg.hookHome}/config.toml";
+          declared.features.multi_agent_v2.multi_agent_mode_hint_text = multiAgentModeHint;
+          modes."/features/multi_agent_v2/multi_agent_mode_hint_text" = "always";
         };
-      };
-      codexHarnessHooks = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        run ${hookMerge}/bin/merge-codex-harness-hooks ${lib.escapeShellArg cfg.hookHome}
-      '';
-    };
+      })
+      (lib.mkIf reviewedHome {
+        codexHarnessReviewedHooks = lib.hm.dag.entryAfter [ "linkGeneration" "reloadSystemd" ] ''
+          (
+            unset DBUS_SESSION_BUS_ADDRESS
+            export XDG_RUNTIME_DIR="/run/user/$(${pkgs.coreutils}/bin/id -u)"
+            run ${pkgs.systemd}/bin/systemctl --user start ${reviewedUnit}.service
+          )
+        '';
+      })
+    ];
   };
 }

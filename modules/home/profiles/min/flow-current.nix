@@ -1,5 +1,5 @@
 # Where the bare flow and flow-meta reach: the clients of the current Nexus,
-# kept outside Home in the directory named here. flow-0606.nix links
+# kept outside Home in the directory named here. flow-0607.nix links
 # ~/.local/bin/flow and flow-meta to them and keeps its own clients as
 # flow-old and flow-meta-old.
 { config, lib, ... }:
