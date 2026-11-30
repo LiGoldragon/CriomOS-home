@@ -21,7 +21,7 @@ let
   # The one configuration the writer runs with, here and from the command.
   configuration = pkgs.writeText "context-skills.json" (builtins.toJSON ({
     babashka = "${pkgs.babashka}/bin/bb";
-    generator = toString regenerate.generator;
+    generator = "${regenerate.generator}";
     git = "${pkgs.git}/bin/git";
     lock = cfg.lock;
     output = cfg.output;
@@ -33,7 +33,7 @@ let
     operatorLocks = [ ];
   } // lib.optionalAttrs (cfg.preimageMigration != null) {
     preimageMigration = {
-      receipt = toString cfg.preimageMigration.receipt;
+      receipt = "${cfg.preimageMigration.receipt}";
       inherit (cfg.preimageMigration) sha256;
     };
   }));
