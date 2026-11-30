@@ -173,6 +173,9 @@
     # VSIX inputs versioned separately from those package derivations.
     # Herdr supplies its official tagged flake; Orca uses official Linux artifacts.
     herdr.url = "github:herdrdev/herdr";
+    # Definition-only NEXT incumbent pair; independent of the standard profiles.
+    herdr-next-incumbent.url = "github:herdrdev/herdr/9eb521456ac0d19d3ab3d9d7cea3cca10baa8a4c";
+    flow-next-incumbent.url = "github:LiGoldragon/flow/8e358af026c3c75c0679004a9247817039bdf8a8";
 
     # Google Workspace CLI for no-MCP assistant access to Gmail, Drive,
     # Calendar, Docs, Sheets, Slides, Tasks, and People/Contacts.
