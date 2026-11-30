@@ -132,7 +132,7 @@
       ownership = "${config.xdg.stateHome}/context-skills-source-cutover/owned.json";
       preimageMigration = {
         receipt = ../../lib/context-skills/preimage-receipt.json;
-        sha256 = "161fe1f392da63bc2375a7867903d2387620154a3c6ea584aff82c337b4db718";
+        sha256 = "030825e17110aa3d61ababdc222f770cef34a5de06b80cd32b1adb50af8e4b1b";
       };
     };
   };
