@@ -41,7 +41,7 @@ let
       }
 
       for directory in "$claude" "$skills"; do
-        mkdir -p -m 0700 -- "$directory"
+        test -d "$directory" || mkdir -m 0700 -- "$directory"
         verify_directory "$directory"
       done
 
