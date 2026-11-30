@@ -1,4 +1,4 @@
-;; Projects every belief module of the pinned cohort into the skill
+;; Projects each explicitly visible skill of the pinned cohort into the skill
 ;; directory each harness reads: <out>/<surface>/skills/<module>/SKILL.md.
 ;; Arguments: out, then one "<root>=<revision>" per context repository.
 (require '[clojure.java.io :as io]
@@ -6,14 +6,13 @@
 (import '[java.nio.file Files])
 
 (def module-types
-  ["vision" "intent" "spirit" "knowledge" "compensation" "role" "raw" "inquiry"])
+  ["vision" "intent" "spirit" "knowledge" "compensation" "role" "raw" "inquiry" "state"])
 
 ;; Every surface a harness reads, the harness its text is rendered for,
 ;; and whether it carries Codex's invocation policy file.
 (def surfaces
   [{:directory ".claude/skills" :harness :claude}
    {:directory ".agents/skills" :harness :codex :codex-policy true}
-   {:directory ".codex/skills" :harness :codex :codex-policy true}
    {:directory ".pi/skills" :harness :pi}
    {:directory ".opencode/skills" :harness :opencode}])
 
@@ -24,6 +23,14 @@
 (defn header [body]
   (when (str/starts-with? body "---\n")
     (first (str/split (subs body 4) #"\n---\n" 2))))
+
+(defn visible-skill? [{:keys [name body]}]
+  (let [values (->> (some-> (header body) str/split-lines)
+                    (keep #(some-> (re-matches #"visibility:(.*)" %) second str/trim)))
+        kind (first (str/split name #":" 2))]
+    (when-not (or (empty? values) (= ["start"] values) (= ["skill"] values))
+      (fail "invalid visibility in " name ": " (pr-str values)))
+    (and (= ["skill"] values) (#{"knowledge" "vision" "role" "state"} kind))))
 
 (defn user-only? [body]
   (boolean (some #(= "user-only: true" (str/trim %))
@@ -134,18 +141,20 @@
 
 (let [[out & sources] *command-line-args*
       all (mapcat #(apply modules (str/split % #"=" 2)) sources)
+      skills (filterv visible-skill? all)
       duplicates (->> all (map :name) frequencies (filter #(> (val %) 1)) keys)]
   (when (empty? sources) (fail "no context repository given"))
   (when (seq duplicates) (fail "duplicate module ids: " (str/join " " duplicates)))
   (doseq [surface surfaces
-          module all
+          module skills
           :let [dir (io/file out (:directory surface) (:name module))]]
     (.mkdirs dir)
     (spit (io/file dir "SKILL.md") (render surface module))
     (when (and (:codex-policy surface) (user-only? (:body module)))
       (.mkdirs (io/file dir "agents"))
       (spit (io/file dir "agents" "openai.yaml") "policy:\n  allow_implicit_invocation: false\n")))
-  ;; One line per module: id, repository revision, source path.
+  ;; One line per projected skill: id, repository revision, source path.
+  (.mkdirs (io/file out))
   (spit (io/file out "modules")
-        (str/join (for [{:keys [name revision source]} (sort-by :name all)]
+        (str/join (for [{:keys [name revision source]} (sort-by :name skills)]
                     (str name " " revision " " source "\n")))))

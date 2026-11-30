@@ -11,35 +11,40 @@ pkgs.runCommand "context-skills-singleton-layout" {
   cat > "$valid/vision/nexus/0.md" <<'MODULE'
 ---
 description: First Nexus account
+visibility: skill
 ---
 zero body
 MODULE
   cat > "$valid/vision/nexus/1.md" <<'MODULE'
 ---
 description: Current Nexus account
+visibility: start
 ---
 one body
 MODULE
-  printf '%s\n' 'span body' > "$valid/vision/nexus/0-1.md"
+  printf '%s\n' --- 'visibility: skill' --- 'span body' > "$valid/vision/nexus/0-1.md"
   printf '%s\n' 'all body' > "$valid/vision/nexus/all.md"
   printf '%s\n' 'question body' > "$valid/inquiry/question/12.md"
-  printf '%s\n' 'procedure body' > "$valid/role/book-reader-procedure.md"
+  mkdir -p "$valid/role/book-reader-procedure" "$valid/state/hosts" "$valid/intent/never"
+  printf '%s\n' --- 'visibility: skill' --- 'procedure body' > "$valid/role/book-reader-procedure/0.md"
+  printf '%s\n' --- 'visibility: skill' --- 'hosts body' > "$valid/state/hosts/0.md"
+  printf '%s\n' --- 'visibility: skill' --- 'intent body' > "$valid/intent/never/0.md"
 
   bb "$generator" "$TMPDIR/out" "$valid=revision-one"
   cat > "$TMPDIR/expected-modules" <<'EXPECTED'
-inquiry:question:12 revision-one inquiry/question/12.md
-role:book-reader-procedure revision-one role/book-reader-procedure.md
+role:book-reader-procedure:0 revision-one role/book-reader-procedure/0.md
+state:hosts:0 revision-one state/hosts/0.md
 vision:nexus:0 revision-one vision/nexus/0.md
 vision:nexus:0-1 revision-one vision/nexus/0-1.md
-vision:nexus:1 revision-one vision/nexus/1.md
-vision:nexus:all revision-one vision/nexus/all.md
 EXPECTED
   diff -u "$TMPDIR/expected-modules" "$TMPDIR/out/modules"
   grep -F 'description: First Nexus account' "$TMPDIR/out/.claude/skills/vision:nexus:0/SKILL.md"
   grep -F 'zero body' "$TMPDIR/out/.claude/skills/vision:nexus:0/SKILL.md"
-  grep -F 'one body' "$TMPDIR/out/.agents/skills/vision:nexus:1/SKILL.md"
-  grep -F 'question body' "$TMPDIR/out/.opencode/skills/inquiry:question:12/SKILL.md"
-  grep -F 'procedure body' "$TMPDIR/out/.pi/skills/role:book-reader-procedure/SKILL.md"
+  test ! -e "$TMPDIR/out/.agents/skills/vision:nexus:1"
+  test ! -e "$TMPDIR/out/.agents/skills/intent:never:0"
+  test ! -e "$TMPDIR/out/.codex/skills"
+  grep -F 'hosts body' "$TMPDIR/out/.opencode/skills/state:hosts:0/SKILL.md"
+  grep -F 'procedure body' "$TMPDIR/out/.pi/skills/role:book-reader-procedure:0/SKILL.md"
 
   expect_failure() {
     name="$1"
@@ -107,6 +112,11 @@ EXPECTED
   ln -s "$symlinked/source/0.md" "$symlinked/vision/nexus/0.md"
   expect_failure symlinked "$symlinked" 'not a module source:'
 
+  bad_visibility="$TMPDIR/bad-visibility"
+  mkdir -p "$bad_visibility/knowledge/invalid"
+  printf '%s\n' --- 'visibility: skill' 'visibility: start' --- body > "$bad_visibility/knowledge/invalid/0.md"
+  expect_failure bad-visibility "$bad_visibility" 'invalid visibility in knowledge:invalid:0:'
+
   duplicate="$TMPDIR/duplicate"
   mkdir -p "$duplicate/vision/nexus"
   printf '%s\n' duplicate > "$duplicate/vision/nexus/0.md"
@@ -117,6 +127,8 @@ EXPECTED
   fi
   grep -F 'duplicate module ids: vision:nexus:0' "$TMPDIR/duplicate.err"
 
+  # Preserve rejection of duplicate legacy flat role identities too.
+  printf '%s\n' 'procedure body' > "$valid/role/book-reader-procedure.md"
   duplicate_role="$TMPDIR/duplicate-role"
   mkdir -p "$duplicate_role/role"
   printf '%s\n' duplicate > "$duplicate_role/role/book-reader-procedure.md"
