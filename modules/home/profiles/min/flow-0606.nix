@@ -31,6 +31,7 @@
       version = "0.60.6";
       slug = "0606";
     })
+    ./flow-current.nix
   ];
 
   criomosHome.flow0606 = {
@@ -53,8 +54,14 @@
 
   home.packages = [ config.criomosHome.flow0606.clients ];
 
-  home.file.".local/bin/flow".source = "${config.criomosHome.flow0606.package}/bin/flow";
-  home.file.".local/bin/flow-meta".source = "${config.criomosHome.flow0606.package}/bin/flow-meta";
+  # The bare flow and flow-meta reach the current Nexus (flow-current.nix);
+  # this version's own clients stay as flow-old and flow-meta-old.
+  home.file.".local/bin/flow".source = config.lib.file.mkOutOfStoreSymlink
+    "${config.criomosHome.flowCurrent.directory}/${config.criomosHome.flowCurrent.flow}";
+  home.file.".local/bin/flow-meta".source = config.lib.file.mkOutOfStoreSymlink
+    "${config.criomosHome.flowCurrent.directory}/${config.criomosHome.flowCurrent.flowMeta}";
+  home.file.".local/bin/flow-old".source = "${config.criomosHome.flow0606.package}/bin/flow";
+  home.file.".local/bin/flow-meta-old".source = "${config.criomosHome.flow0606.package}/bin/flow-meta";
 
   xdg.configFile."nexus/flow-nexus.datom" = lib.mkIf (config.criomosHome.flow0606.place == "main") {
     source = "${config.criomosHome.flow0606.placeConfiguration}/nexus/flow-nexus.datom";
