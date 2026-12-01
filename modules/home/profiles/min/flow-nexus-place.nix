@@ -42,6 +42,11 @@
 # and the units it wants (dependencies) are its own Herdr server and
 # Curriculum. Its hook is its own flow-hook (hook): the sibling of its
 # daemon while its Memory names none.
+#
+# A version may give its place a State of its own (stateDirectory), a fresh
+# Store apart from its roots' state root, and a native prompt-receipt wait
+# (nativePromptReceiptWaitMilliseconds), written beside its place file by the
+# same activation step. Left at their defaults, nothing rendered changes.
 { version, slug }:
 {
   config,
@@ -75,9 +80,13 @@ let
   # The place file of this version's place, where the Nexus reads it: under
   # the user's configuration home, written at activation (it holds the user's
   # runtime directory).
-  placeFile = "${
-    if isolated then roots.configHome else config.xdg.configHome
-  }/nexus/${cfg.place}/flow-nexus.signal";
+  placeDirectory = "${if isolated then roots.configHome else config.xdg.configHome}/nexus/${cfg.place}";
+  placeFile = "${placeDirectory}/flow-nexus.signal";
+  # The native prompt-receipt wait, beside the place file: one positive
+  # integer Datom, the milliseconds a launch observes for the native receipt
+  # of its prompt after the transport accepts it. A daemon that requires it
+  # refuses to start without it; one that does not read it ignores it.
+  receiptWaitFile = "${placeDirectory}/flow-nexus-native-prompt-receipt-wait-ms.datom";
   # The configuration home of this version's clients: its
   # nexus/flow-nexus.datom names this version's place, and the place file it
   # names is the one Home wrote, reached through a link that is read at run
@@ -124,8 +133,39 @@ let
   # roots.
   placeRuntime =
     if isolated then "\${runtimeRoot}/${roots.runtimeHome}" else "\${runtimeRoot}/nexus/${cfg.place}";
-  placeState = if isolated then roots.stateHome else "${config.xdg.stateHome}/nexus/${cfg.place}";
-  placeText = "{ ${text cfg.place} ${text placeRuntime} ${text placeState} }";
+  # The place's State by default: an isolated version's state root, else the
+  # shared place's state directory. A version may name another
+  # (stateDirectory), a Store of its own, its directory made elsewhere.
+  defaultPlaceState = if isolated then roots.stateHome else "${config.xdg.stateHome}/nexus/${cfg.place}";
+  placeText = "{ ${text cfg.place} ${text placeRuntime} ${text cfg.stateDirectory} }";
+  # Written as a regular file, never through a symbolic link, and atomically:
+  # a temporary file in the same directory, renamed over the target. In a dry
+  # run it is only announced.
+  receiptWaitStep = lib.optionalString (cfg.nativePromptReceiptWaitMilliseconds != null) ''
+    receiptWaitFile=${lib.escapeShellArg receiptWaitFile}
+    receiptWaitDirectory=''${receiptWaitFile%/*}
+    if [[ -L $receiptWaitFile || ( -e $receiptWaitFile && ! -f $receiptWaitFile ) ]]; then
+      errorEcho "flowPlace${slug}: $receiptWaitFile is a symbolic link or not a regular file"
+      exit 1
+    fi
+    if [[ -v DRY_RUN ]]; then
+      echo "write ${toString cfg.nativePromptReceiptWaitMilliseconds} to $receiptWaitFile"
+    elif [[ -L $receiptWaitDirectory || ! -d $receiptWaitDirectory || ! -O $receiptWaitDirectory ]]; then
+      errorEcho "flowPlace${slug}: $receiptWaitDirectory is not a directory owned by uid $(id -u), or is a symbolic link"
+      exit 1
+    else
+      receiptWaitTemporary="$(mktemp -p "$receiptWaitDirectory" .flow-nexus-native-prompt-receipt-wait-ms.datom.XXXXXX)"
+      if ! { printf '%s\n' ${toString cfg.nativePromptReceiptWaitMilliseconds} > "$receiptWaitTemporary" \
+          && chmod 0644 "$receiptWaitTemporary" \
+          && mv -fT "$receiptWaitTemporary" "$receiptWaitFile"; }; then
+        rm -f "$receiptWaitTemporary"
+        errorEcho "flowPlace${slug}: could not write $receiptWaitFile"
+        exit 1
+      fi
+      unset receiptWaitTemporary
+    fi
+    unset receiptWaitFile receiptWaitDirectory
+  '';
   allocatorVariables = lib.optionalAttrs (cfg.glibcAllocator != null) {
     MALLOC_ARENA_MAX = toString cfg.glibcAllocator.arenaMaximum;
     MALLOC_MMAP_THRESHOLD_ = toString cfg.glibcAllocator.mmapThreshold;
@@ -157,6 +197,17 @@ in
       type = lib.types.nullOr lib.types.str;
       default = null;
       description = "The isolated root set (criomosHome.isolatedRoots) this version runs under, alone, at a place of its own; null runs it in the user manager's environment at a shared place.";
+    };
+    stateDirectory = lib.mkOption {
+      type = lib.types.strMatching "/.+";
+      default = defaultPlaceState;
+      defaultText = lib.literalExpression ''if isolation != null then isolatedRoots.<isolation>.stateHome else "''${config.xdg.stateHome}/nexus/<place>"'';
+      description = "The place's State, where the Nexus opens its Store (flow.sema), as the place file names it. By default an isolated version's state root, else the shared place's state directory. Another directory is made elsewhere (criomosHome.ownedDirectories) before the place file is written.";
+    };
+    nativePromptReceiptWaitMilliseconds = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.positive;
+      default = null;
+      description = "The native prompt-receipt wait in milliseconds, written beside the place file as nexus/<place>/flow-nexus-native-prompt-receipt-wait-ms.datom, a regular file holding the one integer, at the same activation step; null writes nothing.";
     };
     stableHook = lib.mkOption {
       type = lib.types.bool;
@@ -267,13 +318,16 @@ in
     home.activation.${"flowPlace${slug}"} =
       lib.hm.dag.entryBetween [ "reloadSystemd" ]
         ([ "writeBoundary" ] ++ lib.optional isolated config.criomosHome.ownedDirectories.step)
-        ''
+        (
+          ''
           runtimeRoot="/run/user/$(id -u)"
           placeDatom="$(mktemp)"
           printf '%s\n' "${placeText}" > "$placeDatom"
           run ${nexusConfigure}/bin/nexus-configure "Compile.{ «$placeDatom» «${placeFile}» }"
           rm -f "$placeDatom"
-        '';
+          ''
+          + receiptWaitStep
+        );
     home.file = lib.mkIf cfg.stableHook {
       ${stableHookPath}.source = "${runtime}/bin/flow-hook";
     };

@@ -43,6 +43,12 @@ let
   flow = config.criomosHome.flow0609;
   selection = flow.nexusConfiguration;
   stateRoot = "${config.xdg.stateHome}/nexus/${place}";
+  # The Flow place's State, its Store's directory: fresh for each pinned
+  # Flow revision, named by the revision's first eight characters, under the
+  # roots' state root, which stays XDG_STATE_HOME and Herdr's state. The
+  # Store at the state root itself (flow.sema) is never opened, moved or
+  # replayed from here.
+  storeDirectory = "${stateRoot}/store-${builtins.substring 0 8 inputs.flow-0609.rev}";
   configHome = "${config.xdg.configHome}/nexus-${place}";
   # Where the request and its helper lie: read by no daemon.
   bootstrapDirectory = "${config.xdg.configHome}/nexus-${place}-bootstrap";
@@ -112,7 +118,10 @@ let
   # The runtime root is the user manager's %t, /run/user/<uid>: named at
   # activation, since a Lojix activation runs without XDG_RUNTIME_DIR.
   runtimeRootMark = "@runtimeRoot@";
-  # Configure.Nexus's twelve fields, in order.
+  # Configure.Nexus's twelve fields, in order: the d7a8514 shape. The Meta
+  # of the package that reads the 60000 receipt wait may take another; when
+  # its exact field list is given, this text, the request it renders and the
+  # bootstrap's read-back match below change with it, and nothing else.
   nexusText = lib.concatStringsSep " " [
     (datomString selection.sourceRoot)
     (endpointText selection.codexEndpoints.stable)
@@ -329,6 +338,12 @@ in
       inherit place;
       isolation = place;
       stableHook = false;
+      # A Store of its own, made empty by the ownedDirectories step before
+      # the place file names it.
+      stateDirectory = storeDirectory;
+      # The native prompt-receipt wait, the production value for Claude and
+      # Codex alike, beside the place file.
+      nativePromptReceiptWaitMilliseconds = 60000;
       # Its own Curriculum and Herdr server, and nothing of the incumbent's.
       dependencies = [
         "${config.criomosHome.curriculumInstances.${place}.unit}.service"
@@ -369,6 +384,11 @@ in
         ];
       };
     };
+
+    # The Store's directory, after its parent, the roots' state root
+    # (parent-first), so it stands before the place file names it and before
+    # any unit starts.
+    criomosHome.ownedDirectories.absolute = lib.mkIf flow.enable [ storeDirectory ];
 
     # The stock Herdr 0.8.2 (9eb5214), unpatched, at the configuration root
     # the datom names.
