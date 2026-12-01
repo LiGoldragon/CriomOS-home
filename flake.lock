@@ -232,11 +232,11 @@
         "nixpkgs": "nixpkgs_8"
       },
       "locked": {
-        "lastModified": 1796098325,
-        "narHash": "sha256-jCp7HVGSleU8uDRKeBmWYe9yk0hJrvgHAjdvP4eRC6M=",
-        "ref": "refs/heads/candidate/9lmo-herdr-root-registry-0108-06bb2e",
-        "rev": "87d85dc1871a7807a0bd1097c6154fb71c220e3d",
-        "revCount": 137,
+        "lastModified": 1796108142,
+        "narHash": "sha256-gt65VRQH+ARcoQM4hxg3JHSSafa1s1uD9WdTJv4SLgU=",
+        "ref": "refs/heads/candidate/wako-prompt-effort-registry-0109-9fccfb",
+        "rev": "ff9fddbc70cdad09bfa50aa4be73640378a240e5",
+        "revCount": 138,
         "type": "git",
         "url": "https://github.com/LiGoldragon/build-base.git"
       },
@@ -1913,11 +1913,11 @@
         "translator": "translator_2"
       },
       "locked": {
-        "lastModified": 1796099374,
-        "narHash": "sha256-EHM5vTL7MNH9TjTh/kzM/Oe6HUmYdVI+dPVBxOiiKMY=",
+        "lastModified": 1796111261,
+        "narHash": "sha256-yNZb4V0XuZUnFVPKWfD++zbEYi5iqQTbd+1wY7A/QBY=",
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "d7a851443b50f4871131bc3d9f4be83a376e4b99",
+        "rev": "a8481a1153626a3bc8e3242b9ca949fcdc98db4b",
         "type": "github"
       },
       "original": {
