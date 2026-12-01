@@ -4,7 +4,8 @@
 # directory of its own under the user's runtime directory, and the
 # `curriculum` directory in it is made before it starts. It runs under env -i
 # with exactly the variables below: the context it composes from, the
-# refresh program, the roles file and the flow records. A Flow Nexus reaches
+# refresh program, the roles file, the flow records and, for a tracking
+# refresh program, its declaration. A Flow Nexus reaches
 # it only by the socket its own configuration names; nothing derives the
 # path or falls back to the shared Curriculum.
 #
@@ -67,6 +68,11 @@ let
           type = absolute;
           description = "CURRICULUM_RECORDS_DIR: the flow records startup composition reads.";
         };
+        trackingConfig = lib.mkOption {
+          type = lib.types.nullOr absolute;
+          default = null;
+          description = "CURRICULUM_TRACKING_CONFIG: the declaration a tracking refresh program reads; null names none.";
+        };
         unit = lib.mkOption {
           type = lib.types.str;
           readOnly = true;
@@ -123,6 +129,9 @@ in
             }
             // lib.optionalAttrs (curriculum.rolesFile != null) {
               CURRICULUM_ROLES_FILE = curriculum.rolesFile;
+            }
+            // lib.optionalAttrs (curriculum.trackingConfig != null) {
+              CURRICULUM_TRACKING_CONFIG = curriculum.trackingConfig;
             };
             argv = [ "${curriculum.package}/bin/curriculum-nexus" ];
           };

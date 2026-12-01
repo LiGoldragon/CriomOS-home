@@ -216,6 +216,7 @@ in
     ./isolated-roots.nix
     ./herdr-sessions.nix
     ./curriculum-instances.nix
+    ./flow-0609-tracked-curriculum.nix
     (import ./flow-nexus-place.nix {
       inherit version;
       slug = "0609";

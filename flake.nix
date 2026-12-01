@@ -133,6 +133,25 @@
     # (modules/home/profiles/min/flow-0609.nix). It follows no Home input.
     flow-0609.url = "github:LiGoldragon/flow";
 
+    # v0609's tracked Curriculum (modules/home/profiles/min/flow-0609-tracked-curriculum.nix):
+    # the Curriculum revision of the verified tracked-cache design, whose
+    # Nexus, CLI, cohort refresh program and roles it runs on its own build
+    # base, and the three belief heads its first cohort is sealed from. They
+    # follow no Home input.
+    curriculum-tracked-0609.url = "github:LiGoldragon/Curriculum/682ba44a885ae28de8bcf4bf5cc3286f5aa11117";
+    curriculum-tracked-0609-psyche = {
+      url = "github:LiGoldragon/psyche-belief/b2313babc38a74b4f1b3a3e027564f35bece3ba5";
+      flake = false;
+    };
+    curriculum-tracked-0609-mind = {
+      url = "github:LiGoldragon/mind-belief/19d5acd45c8debbb555f9637b023eb7aec357117";
+      flake = false;
+    };
+    curriculum-tracked-0609-field = {
+      url = "github:LiGoldragon/field-belief/f813f68f51a0dc60562678052c5b098525b97453";
+      flake = false;
+    };
+
     # The build base: its Rust toolchain is the real Cargo a host carries for
     # iteration (modules/home/profiles/min/rust-iteration.nix), the one the
     # Nix builds compile with. Home overrides none of its inputs.
