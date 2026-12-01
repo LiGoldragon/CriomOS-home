@@ -1,7 +1,10 @@
 # Flow 0.60.9 beside the writer at main, at a place of its own, v0609, alone.
-# It runs under its own roots: HOME, XDG configuration, state and runtime
-# roots and PATH, under env -i. It drives its own Herdr server, session
-# v0609, and composes through its own Curriculum, the one its flake pins.
+# It runs in the user manager's environment: the user's HOME and XDG roots,
+# its place file at $XDG_CONFIG_HOME/nexus/v0609, its Runtime and State
+# declared with the other places, and a PATH of its own (toolPath). It
+# drives its own Herdr server, session v0609, also in the user manager's
+# environment, and composes through its own Curriculum, the one its flake
+# pins.
 # It reaches no unit, socket, directory or link of the incumbent, and falls
 # back to none. The bare flow and flow-meta are its own place clients
 # (flowCurrent, below); flow-hook, flow-old and flow-meta-old stay where
@@ -12,8 +15,9 @@
 # the stable and next Codex endpoints, the harness profiles, the meta
 # aspects, the Message path and binary, CurriculumNexusPath (this
 # Curriculum's socket), Lease, the presentation prompt, HerdrSessionName
-# (v0609) and HerdrConfigRoot (the Herdr server's own configuration root, a
-# directory beside the place's configuration home and not it). Flow sets
+# (v0609) and HerdrConfigRoot (the user's configuration home, where the
+# session's server places its sockets). A Memory configured earlier with
+# another root is given this one by the same request, sent again whole. Flow sets
 # XDG_CONFIG_HOME from HerdrConfigRoot on its Herdr child commands only; the
 # daemon's own environment names no Herdr root, so the session is found from
 # the request or not at all.
@@ -34,6 +38,7 @@
   config,
   inputs,
   lib,
+  options,
   pkgs,
   ...
 }:
@@ -44,13 +49,11 @@ let
   flow = config.criomosHome.flow0609;
   selection = flow.nexusConfiguration;
   stateRoot = "${config.xdg.stateHome}/nexus/${place}";
-  # The Flow place's State, its Store's directory: fresh for each pinned
-  # Flow revision, named by the revision's first eight characters, under the
-  # roots' state root, which stays XDG_STATE_HOME and Herdr's state. The
-  # Store at the state root itself (flow.sema) is never opened, moved or
-  # replayed from here.
-  storeDirectory = "${stateRoot}/store-${builtins.substring 0 8 inputs.flow-0609.rev}";
-  configHome = "${config.xdg.configHome}/nexus-${place}";
+  # The Flow place's State, its Store's directory (storeName), under the
+  # place's state directory. A later Flow revision opens the same Store in
+  # place. The Store at the state directory itself (flow.sema) is an older,
+  # different one, never opened, moved or replayed from here.
+  storeDirectory = "${stateRoot}/${flow.storeName}";
   # Where the request and its helper lie: read by no daemon.
   bootstrapDirectory = "${config.xdg.configHome}/nexus-${place}-bootstrap";
   beliefs = inputs.primary.inputs;
@@ -211,10 +214,25 @@ let
     };
   };
   under = directory: path: lib.hasPrefix "${directory}/" path;
+  # The patched Claude 2.1.333 (packages.claude-code-v0609, the paste
+  # formatter patch), which the place's panes run before any other Claude.
+  claudeV0609 = inputs.self.packages.${system}.claude-code-v0609;
+  # The PATH the daemon and the shared app-server's tool commands run on:
+  # v0609's place clients first, so a bare flow and flow-meta reach v0609,
+  # then the pinned Herdr client, then the reviewed utility directories,
+  # with no ~/.local/bin. It is the PATH they ran on under the isolated
+  # roots, unchanged, so the app-server keeps its unit.
+  toolPath = [
+    "${flow.placeClients}/bin"
+    "${config.criomosHome.herdrSessions.${selection.herdrSessionName}.package}/bin"
+    "${config.home.profileDirectory}/bin"
+    "/run/wrappers/bin"
+    "/run/current-system/sw/bin"
+  ];
 
   # The Herdr 0.8.2 (9eb5214) the NEXT place runs, patched to launch Codex
   # from an exact executable its configuration allows: the one package of
-  # the session's server and of the Flow PATH (the isolated roots below).
+  # the session's server and of the Flow PATH (toolPath).
   herdr = inputs.herdr-0609.packages.${system}.herdr.overrideAttrs (previous: {
     patches = (previous.patches or [ ]) ++ [
       ../../../../patches/herdr/next-9eb5/codex-executable-selection.patch
@@ -247,6 +265,12 @@ in
       slug = "0609";
     })
   ];
+
+  options.criomosHome.flow0609.storeName = lib.mkOption {
+    type = lib.types.strMatching "[A-Za-z0-9._-]+";
+    default = "store-a8481a11";
+    description = "The directory of the place's Store under its state root: the Memory the place runs on, kept across Flow revisions, which open it in place. It was named by the first eight characters of the Flow revision that made it.";
+  };
 
   options.criomosHome.flow0609.codexExecutable = lib.mkOption {
     type = absolute;
@@ -328,8 +352,8 @@ in
     };
     herdrConfigRoot = lib.mkOption {
       type = absolute;
-      default = "${configHome}-herdr";
-      description = "HerdrConfigRoot: the dedicated Herdr server's XDG_CONFIG_HOME, which Flow sets on its Herdr child commands only.";
+      default = config.xdg.configHome;
+      description = "HerdrConfigRoot: the user's configuration home, where the session's Herdr server, run in the user manager's environment, places its sockets; Flow sets it as XDG_CONFIG_HOME on its Herdr child commands only.";
     };
     file = lib.mkOption {
       type = absolute;
@@ -359,9 +383,9 @@ in
       }
       {
         assertion = !(lib.any (directory: under directory selection.file) [
-          configHome
+          "${config.xdg.configHome}/nexus/${place}"
           stateRoot
-          selection.herdrConfigRoot
+          "${selection.herdrConfigRoot}/herdr"
         ]);
         message = "criomosHome.flow0609.nexusConfiguration.file lies where a daemon of ${place} reads.";
       }
@@ -369,7 +393,11 @@ in
 
     criomosHome.flow0609 = {
       inherit place;
-      isolation = place;
+      # The user manager's environment: HOME, XDG roots and runtime
+      # directory as the user's own; its place file at
+      # $XDG_CONFIG_HOME/nexus/v0609, and its Runtime and State as before.
+      isolation = null;
+      path = toolPath;
       stableHook = false;
       # A Store of its own, made empty by the ownedDirectories step before
       # the place file names it.
@@ -393,37 +421,18 @@ in
       };
     };
 
-    # HOME is not chosen here: the units pass the user manager's own HOME
-    # through, so Claude's login and transcripts stay where they always have.
-    # Place, configuration, state and runtime stay v0609's own.
-    # The Nexus's own roots, which its Herdr server shares but for its
-    # configuration root. XDG_CONFIG_HOME holds the place file,
-    # nexus/v0609/flow-nexus.signal, which the daemon reads at start. PATH
-    # holds this version's bare clients first, then the pinned Herdr client
-    # Flow runs its Herdr commands with, and no ~/.local/bin, where the bare
-    # links are.
-    criomosHome.isolatedRoots = lib.mkIf flow.enable {
-      ${place} = {
-        home = null;
-        inherit configHome;
-        stateHome = stateRoot;
-        runtimeHome = "nexus/${place}";
-        path = [
-          "${flow.placeClients}/bin"
-          "${config.criomosHome.herdrSessions.${selection.herdrSessionName}.package}/bin"
-          "${config.home.profileDirectory}/bin"
-          "/run/wrappers/bin"
-          "/run/current-system/sw/bin"
-        ];
-      };
-    };
+    # v0609 is a place of the user manager's environment: its runtime and
+    # state directories are declared with the other places.
+    criomosHome.nexusPlaces.places = lib.mkIf flow.enable (
+      options.criomosHome.nexusPlaces.places.default ++ [ place ]
+    );
 
     # The shared app-server's tool commands run on v0609's own PATH, the
     # roots' list above: v0609's place clients first, so a bare flow and
     # flow-meta in its threads reach v0609, then the same Herdr, then the
     # reviewed utility directories, with no ~/.local/bin and no NEXT
     # directory. Its home, listener and Codex stay as they are.
-    criomosHome.codexNextCandidate.path = lib.mkIf flow.enable config.criomosHome.isolatedRoots.${place}.path;
+    criomosHome.codexNextCandidate.path = lib.mkIf flow.enable toolPath;
 
     # The app-server uses the auth.json already in its home, and its start
     # copies none in: it starts only when that home and its auth.json are
@@ -443,18 +452,14 @@ in
     # any unit starts.
     criomosHome.ownedDirectories.absolute = lib.mkIf flow.enable [ storeDirectory ];
 
-    # The patched Herdr 0.8.2 (9eb5214), at the configuration root the
-    # datom names.
+    # The patched Herdr 0.8.2 (9eb5214), in the user manager's environment:
+    # its sockets under the user's configuration home, and its panes on the
+    # user's own PATH with the patched Claude first. The Flow Nexus, the
+    # shared app-server and every other profile keep the stock claude-code.
     criomosHome.herdrSessions = lib.mkIf flow.enable {
       ${selection.herdrSessionName} = {
         package = herdr;
-        roots = place;
-        configRoot = selection.herdrConfigRoot;
-        # The session's panes run the patched Claude 2.1.333
-        # (packages.claude-code-v0609, the paste formatter patch) first on
-        # their PATH. The Flow Nexus, the shared app-server and every other
-        # profile keep the stock claude-code.
-        pathPrefix = [ "${inputs.self.packages.${system}.claude-code-v0609}/bin" ];
+        pathPrefix = [ "${claudeV0609}/bin" ];
       };
     };
 
@@ -486,23 +491,9 @@ in
         rm -f "$request"
       ''
     );
-    # The Herdr server's configuration accepts one Codex executable, v0609's
-    # wrapper, and no other. The server writes this file itself (onboarding,
-    # theme), so it is kept mutable: hexis asserts the one key at every
-    # activation, before the units are reloaded, and leaves the rest as the
-    # server wrote it. The server reads it when it starts.
-    home.activation.herdrCodexExecutables0609 = lib.mkIf flow.enable (
-      (inputs.hexis.lib.mkManagedConfig {
-        inherit lib pkgs;
-        hexis = inputs.hexis.packages.${system}.default;
-        file = "${selection.herdrConfigRoot}/herdr/config.toml";
-        declared.agents.codex_executables = [ codexExecutable ];
-        modes."/agents/codex_executables" = "always";
-      })
-      // {
-        before = [ "reloadSystemd" ];
-      }
-    );
+    # The shared Herdr configuration accepts v0609's Codex wrapper beside the
+    # Flow clients it already holds; the session's server reads it at start.
+    criomosHome.herdr.extraCodexExecutables = lib.mkIf flow.enable [ codexExecutable ];
 
     home.file = lib.mkIf flow.enable {
       "${lib.removePrefix "${config.home.homeDirectory}/" bootstrapDirectory}/flow-nexus-bootstrap-${place}".source =

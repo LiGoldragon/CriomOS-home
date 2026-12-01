@@ -204,6 +204,11 @@ in
       defaultText = lib.literalExpression ''if isolation != null then isolatedRoots.<isolation>.stateHome else "''${config.xdg.stateHome}/nexus/<place>"'';
       description = "The place's State, where the Nexus opens its Store (flow.sema), as the place file names it. By default an isolated version's state root, else the shared place's state directory. Another directory is made elsewhere (criomosHome.ownedDirectories) before the place file is written.";
     };
+    path = lib.mkOption {
+      type = lib.types.nullOr (lib.types.listOf (lib.types.strMatching "/.+"));
+      default = null;
+      description = "The daemon's PATH, in order, when it runs in the user manager's environment: the Herdr client and the clients it runs, named. Null leaves the user manager's PATH; an isolated version takes its roots' PATH.";
+    };
     nativePromptReceiptWaitMilliseconds = lib.mkOption {
       type = lib.types.nullOr lib.types.ints.positive;
       default = null;
@@ -299,6 +304,10 @@ in
             assertion = !cfg.stableHook;
             message = "criomosHome.${optionName}: an isolated version holds no bare flow-hook link.";
           }
+          {
+            assertion = cfg.path == null;
+            message = "criomosHome.${optionName}.path: an isolated version takes its roots' PATH.";
+          }
         ]
       else
         [
@@ -360,8 +369,10 @@ in
         Restart = "on-failure";
         RestartSec = "100ms";
       }
-      // lib.optionalAttrs (cfg.glibcAllocator != null && !isolated) {
-        Environment = lib.mapAttrsToList (name: value: "${name}=${value}") allocatorVariables;
+      // lib.optionalAttrs ((cfg.glibcAllocator != null || cfg.path != null) && !isolated) {
+        Environment = lib.mapAttrsToList (name: value: "${name}=${value}") (
+          allocatorVariables // lib.optionalAttrs (cfg.path != null) { PATH = lib.concatStringsSep ":" cfg.path; }
+        );
       }
       // lib.optionalAttrs (cfg.memoryLimit != null) {
         MemoryMax = cfg.memoryLimit.maximum;

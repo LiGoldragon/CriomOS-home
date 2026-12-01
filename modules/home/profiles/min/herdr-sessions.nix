@@ -29,6 +29,8 @@
 }:
 let
   cfg = config.criomosHome.herdrSessions;
+  userConfigHome = config.xdg.configHome;
+  isolatedSessions = lib.filter (server: server.configRoot != null) (lib.attrValues cfg);
   rootSets = config.criomosHome.isolatedRoots;
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   isolatedCommand = import ../../../../lib/isolated-command.nix { inherit lib pkgs; };
@@ -42,17 +44,19 @@ let
           description = "The Herdr whose bin/herdr serves the session, and which its Flow Nexus finds first on PATH.";
         };
         roots = lib.mkOption {
-          type = lib.types.str;
-          description = "The isolated root set (criomosHome.isolatedRoots) whose HOME, state and runtime roots and PATH the server runs under: those of the Flow Nexus driving it, so its panes share them.";
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+          description = "The isolated root set (criomosHome.isolatedRoots) whose HOME, state and runtime roots and PATH the server runs under: those of the Flow Nexus driving it, so its panes share them. Null runs it in the user manager's own environment, with the PATH criomosHome.herdr.servicePath.";
         };
         pathPrefix = lib.mkOption {
           type = lib.types.listOf absolute;
           default = [ ];
-          description = "Directories put before the root set's PATH on this server alone, and so on its panes: a harness executable the session selects. The root set, and every other unit under it, keeps its own PATH.";
+          description = "Directories put before the server's PATH (its root set's, or criomosHome.herdr.servicePath), on this server alone and so on its panes: a harness executable the session selects. Every other unit keeps its own PATH.";
         };
         configRoot = lib.mkOption {
-          type = absolute;
-          description = "The server's XDG_CONFIG_HOME, where its session's sockets lie: the HerdrConfigRoot of the Flow Nexus driving it, and no root set's configuration home.";
+          type = lib.types.nullOr absolute;
+          default = null;
+          description = "The server's XDG_CONFIG_HOME, where its session's sockets lie: the HerdrConfigRoot of the Flow Nexus driving it, and no root set's configuration home. Null sets none: the server reads the user's own configuration home, and the shared herdr/config.toml Home declares (herdr.nix).";
         };
         unit = lib.mkOption {
           type = lib.types.str;
@@ -63,7 +67,9 @@ let
         socket = lib.mkOption {
           type = lib.types.str;
           readOnly = true;
-          default = "${config.configRoot}/herdr/sessions/${name}/herdr.sock";
+          default = "${
+            if config.configRoot == null then userConfigHome else config.configRoot
+          }/herdr/sessions/${name}/herdr.sock";
           description = "The session's API socket, where the stock Herdr places it.";
         };
       };
@@ -87,8 +93,12 @@ in
           message = "criomosHome.herdrSessions.${name}: a session is named by ASCII letters, digits, '.', '_' and '-', and is not the default session.";
         }
         {
-          assertion = rootSets ? ${server.roots};
-          message = "criomosHome.herdrSessions.${name}.roots ${server.roots} is not one of criomosHome.isolatedRoots.";
+          assertion = server.roots == null || rootSets ? ${server.roots};
+          message = "criomosHome.herdrSessions.${name}.roots ${toString server.roots} is not one of criomosHome.isolatedRoots.";
+        }
+        {
+          assertion = (server.roots == null) == (server.configRoot == null);
+          message = "criomosHome.herdrSessions.${name}: a session in an isolated root set has a configuration root of its own, and one in the user manager's environment has none.";
         }
         {
           assertion = lib.all (set: set.configHome != server.configRoot) (lib.attrValues rootSets);
@@ -97,18 +107,24 @@ in
       ]) cfg
     );
 
-    criomosHome.ownedDirectories.absolute = map (server: server.configRoot) (lib.attrValues cfg);
+    criomosHome.ownedDirectories.absolute = map (server: server.configRoot) isolatedSessions;
     xdg.configFile = lib.mapAttrs' (
       name: server:
       lib.nameValuePair "user-tmpfiles.d/herdr-session-${name}.conf" {
         text = "d ${server.configRoot} 0700 - - -\n";
       }
-    ) cfg;
+    ) (lib.filterAttrs (name: server: server.configRoot != null) cfg);
 
     systemd.user.services = lib.mapAttrs' (
       name: server:
       let
         roots = rootSets.${server.roots};
+        argv = [
+          "${server.package}/bin/herdr"
+          "--session"
+          name
+          "server"
+        ];
       in
       lib.nameValuePair server.unit {
         Unit = {
@@ -117,28 +133,36 @@ in
         };
         Service = {
           Type = "exec";
-          WorkingDirectory = roots.workingDirectory;
-          ExecStart = isolatedCommand {
-            variables =
-              roots.environment
-              // {
-                XDG_CONFIG_HOME = server.configRoot;
-              }
-              // lib.optionalAttrs (server.pathPrefix != [ ]) {
-                PATH = lib.concatStringsSep ":" (server.pathPrefix ++ roots.path);
-              };
-            passed = roots.passed;
-            argv = [
-              "${server.package}/bin/herdr"
-              "--session"
-              name
-              "server"
-            ];
-          };
           Restart = "no";
           KillMode = "control-group";
           Slice = "app.slice";
-        };
+        }
+        // (
+          if server.roots == null then
+            {
+              WorkingDirectory = "%h";
+              Environment = [
+                "PATH=${lib.concatStringsSep ":" (server.pathPrefix ++ [ config.criomosHome.herdr.servicePath ])}"
+              ];
+              ExecStart = lib.escapeShellArgs argv;
+            }
+          else
+            {
+              WorkingDirectory = roots.workingDirectory;
+              ExecStart = isolatedCommand {
+                variables =
+                  roots.environment
+                  // {
+                    XDG_CONFIG_HOME = server.configRoot;
+                  }
+                  // lib.optionalAttrs (server.pathPrefix != [ ]) {
+                    PATH = lib.concatStringsSep ":" (server.pathPrefix ++ roots.path);
+                  };
+                passed = roots.passed;
+                inherit argv;
+              };
+            }
+        );
         Install.WantedBy = [ "default.target" ];
       }
     ) cfg;

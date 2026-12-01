@@ -33,6 +33,7 @@ let
       "${stableCodexClientPackage}/bin/codex-stable-flow-client",
       "${nextCodexClientPackage}/bin/codex-next-flow-client",
       ${lib.optionalString (config.criomosHome.codexPlain.enable or false) ''"${config.criomosHome.codexPlain.clientPackage}/bin/codex-plain-flow-client",''}
+      ${lib.concatMapStrings (executable: ''"${executable}",'') cfg.extraCodexExecutables}
     ]
 
     [theme]
@@ -75,6 +76,19 @@ in
     # that handover closes every pane, so it is a window the living opens.
     # The activation guard below refuses while any other server runs.
     server.enable = lib.mkEnableOption "the declared Herdr server user service (herdr-server.service)";
+    extraCodexExecutables = lib.mkOption {
+      type = lib.types.listOf (lib.types.strMatching "/.+");
+      default = [ ];
+      description = "Further exact Codex executables the shared configuration (herdr/config.toml) accepts, after the stable, next and plain Flow clients: those of a session that runs at the user's own configuration root.";
+    };
+    servicePath = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = lib.concatStringsSep ":" (
+        lib.optional buildGuard.enable buildGuard.directory ++ [ inheritedServicePath ]
+      );
+      description = "The PATH a Herdr server in the user manager's environment runs with, and so its panes: the remote-build guard when it is on, then the user manager's own PATH, written with systemd specifiers.";
+    };
   };
 
   config = lib.mkMerge [
@@ -93,7 +107,7 @@ in
         Service = {
           Type = "exec";
           Environment = lib.optionals buildGuard.enable [
-            "PATH=${buildGuard.directory}:${inheritedServicePath}"
+            "PATH=${config.criomosHome.herdr.servicePath}"
           ];
           ExecStart = "${config.criomosHome.herdr.package}/bin/herdr server";
           WorkingDirectory = "%h";
