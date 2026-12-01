@@ -46,7 +46,6 @@ let
   configHome = "${config.xdg.configHome}/nexus-${place}";
   # Where the request and its helper lie: read by no daemon.
   bootstrapDirectory = "${config.xdg.configHome}/nexus-${place}-bootstrap";
-  codexCandidate = config.criomosHome.codexNextCandidate;
   beliefs = inputs.primary.inputs;
   absolute = lib.types.strMatching "/.+";
   # A path, or the empty string an unused Codex endpoint carries.
@@ -203,18 +202,8 @@ in
       };
       next = lib.mkOption {
         type = codexEndpoint;
-        default = {
-          clientPath = "${codexCandidate.clientPackage}/bin/codex-next-flow-client";
-          home = codexCandidate.homeDirectory;
-          controlSocketPath = codexCandidate.socket;
-          models = [
-            "gpt-6-luna"
-            "gpt-6.2-sol"
-            "gpt-6.2-astra"
-            "gpt-6.1-terra"
-          ];
-        };
-        description = "The next CodexEndpoint: by default the Codex app-server Home declares as the next candidate (codex-next-candidate.nix), serving the Codex models the running places' model table names.";
+        default = unusedEndpoint;
+        description = "The next CodexEndpoint: unused at v0609 (the stand-up runs Haiku only), with no models and no path, so it reaches no production app-server.";
       };
     };
     harnessProfiles = lib.mkOption {
