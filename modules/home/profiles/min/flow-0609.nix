@@ -47,6 +47,31 @@ let
   # Where the request and its helper lie: read by no daemon.
   bootstrapDirectory = "${config.xdg.configHome}/nexus-${place}-bootstrap";
   beliefs = inputs.primary.inputs;
+  curriculumSource = inputs.flow-0609.inputs.curriculum;
+  # The Curriculum's sealed content: the roles its revision declares, and
+  # each belief source Home's lock holds, copied whole with .git/HEAD
+  # holding that source's locked revision, which is the form the
+  # Curriculum reads a context root's revision in.
+  curriculumContent = pkgs.runCommand "curriculum-content-${place}" { } (
+    ''
+      mkdir -p "$out"
+      cp "${curriculumSource}/roles.datom" "$out/roles.datom"
+    ''
+    + lib.concatStrings (
+      lib.mapAttrsToList
+        (name: source: ''
+          mkdir -p "$out/${name}"
+          cp -R "${source}/." "$out/${name}/"
+          mkdir "$out/${name}/.git"
+          printf '%s\n' "${source.rev}" > "$out/${name}/.git/HEAD"
+        '')
+        {
+          psyche = beliefs.psyche-belief;
+          mind = beliefs.mind-belief;
+          field = beliefs.field-belief;
+        }
+    )
+  );
   absolute = lib.types.strMatching "/.+";
   # A path, or the empty string an unused Codex endpoint carries.
   pathOrEmpty = lib.types.strMatching "(/.+)?";
@@ -352,18 +377,18 @@ in
       };
     };
 
-    # The Curriculum this Flow's flake pins, on immutable context: the belief
+    # The Curriculum this Flow's flake pins, on its sealed content: the belief
     # sources Home's lock holds, with nothing to refresh, and the roles that
     # Curriculum revision declares. It reads the flow records in the workspace.
     criomosHome.curriculumInstances = lib.mkIf flow.enable {
       ${place} = {
         package = inputs.flow-0609.packages.${system}.curriculum;
         runtimeHome = "nexus/${place}/curriculum-runtime";
-        psychesRepository = "${beliefs.psyche-belief}";
-        mindContext = "${beliefs.mind-belief}";
-        fieldContext = "${beliefs.field-belief}";
+        psychesRepository = "${curriculumContent}/psyche";
+        mindContext = "${curriculumContent}/mind";
+        fieldContext = "${curriculumContent}/field";
         refreshProgram = "${pkgs.coreutils}/bin/true";
-        rolesFile = "${inputs.flow-0609.inputs.curriculum}/roles.datom";
+        rolesFile = "${curriculumContent}/roles.datom";
         recordsDirectory = "${config.home.homeDirectory}/primary/flows";
       };
     };
