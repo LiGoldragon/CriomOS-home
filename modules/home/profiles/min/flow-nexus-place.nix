@@ -103,7 +103,7 @@ let
   versionedCli =
     name: raw:
     pkgs.writeShellScript name ''
-      XDG_CONFIG_HOME=${placeConfiguration} exec ${runtime}/bin/${raw} "$*"
+      XDG_CONFIG_HOME=${placeConfiguration} exec ${cfg.clientRuntime}/bin/${raw} "$*"
     '';
   clients = pkgs.runCommand "flow-${slug}-clients" { } ''
     mkdir -p $out/bin
@@ -116,7 +116,7 @@ let
   placeCli =
     name: raw:
     pkgs.writeShellScript name ''
-      XDG_CONFIG_HOME=${placeConfiguration} exec ${runtime}/bin/${raw} "$@"
+      XDG_CONFIG_HOME=${placeConfiguration} exec ${cfg.clientRuntime}/bin/${raw} "$@"
     '';
   placeClients = pkgs.runCommand "flow-${slug}-place-clients" { } ''
     mkdir -p $out/bin
@@ -270,6 +270,11 @@ in
       readOnly = true;
       default = runtime;
     };
+    clientRuntime = lib.mkOption {
+      type = lib.types.package;
+      default = runtime;
+      description = "The Flow build whose flow and flow-meta this version's clients run. By default the daemon's own; an earlier build whose clients are byte-identical keeps the clients' store paths, and every PATH that names them, across a daemon-only revision.";
+    };
     clients = lib.mkOption {
       type = lib.types.package;
       readOnly = true;
@@ -290,7 +295,7 @@ in
     hook = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
-      default = "${runtime}/bin/flow-hook";
+      default = "${cfg.clientRuntime}/bin/flow-hook";
       description = "This version's own flow-hook, the sibling of its daemon: the hook its Memory's HarnessHook names, or the one it uses while that names none.";
     };
   };

@@ -133,6 +133,13 @@
     # (modules/home/profiles/min/flow-0609.nix). It follows no Home input.
     flow-0609.url = "github:LiGoldragon/flow";
 
+    # v0609's clients and flow-hook: the Flow revision they were first built
+    # from, while a later daemon-only revision runs the Nexus
+    # (criomosHome.flow0609.clientRuntime). Its flow, flow-meta and flow-hook
+    # are byte-identical to the daemon revision's, so the clients' store paths
+    # and the shared app-server's PATH stay as they are. It follows no input.
+    flow-0609-clients.url = "github:LiGoldragon/flow";
+
     # v0609's tracked Curriculum (modules/home/profiles/min/flow-0609-tracked-curriculum.nix):
     # the Curriculum revision of the verified tracked-cache design, whose
     # Nexus, CLI, cohort refresh program and roles it runs on its own build

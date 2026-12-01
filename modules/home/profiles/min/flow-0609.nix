@@ -404,6 +404,9 @@ in
       # app-server's PATH stay as they are.
       clientPlaceFile = "${config.xdg.configHome}/nexus-${place}/nexus/${place}/flow-nexus.signal";
       stableHook = false;
+      # The clients of the revision v0609 was first deployed at (flake.nix,
+      # flow-0609-clients): byte-identical to the daemon revision's.
+      clientRuntime = inputs.flow-0609-clients.packages.${system}.default;
       # A Store of its own, made empty by the ownedDirectories step before
       # the place file names it.
       stateDirectory = storeDirectory;
