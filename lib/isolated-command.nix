@@ -3,18 +3,45 @@
 # in `passed` is copied from the unit's own environment by systemd's ${NAME}
 # expansion: NOTIFY_SOCKET, for a Type=notify unit whose program announces
 # its readiness. `%t` in a value is the user's runtime directory, expanded by
-# systemd.
+# systemd. `retainAs` separately copies optional variables under private
+# names before clearing the environment; unlike systemd expansion, it
+# distinguishes a missing variable from a present empty one. Bash -p
+# prevents the capture launcher from sourcing ambient BASH_ENV.
 { lib, pkgs }:
 {
   variables,
   passed ? [ ],
+  retainAs ? { },
   argv,
 }:
+let
+  env = "${pkgs.coreutils}/bin/env";
+  capture = pkgs.writeShellScript "isolated-command" ''
+    saved=()
+    ${lib.concatStringsSep "\n" (
+      lib.mapAttrsToList (source: target: ''
+        if [[ -v ${source} ]]; then
+          saved+=("${target}=$${source}")
+        fi
+      '') retainAs
+    )}
+    exec ${env} -i "''${saved[@]}" "$@"
+  '';
+in
 lib.concatStringsSep " " (
-  [
-    "${pkgs.coreutils}/bin/env"
-    "-i"
-  ]
+  (
+    if retainAs == { } then
+      [
+        env
+        "-i"
+      ]
+    else
+      [
+        "${pkgs.bash}/bin/bash"
+        "-p"
+        (toString capture)
+      ]
+  )
   ++ map (name: "${name}=\${${name}}") passed
   ++ lib.mapAttrsToList (name: value: "${name}=${value}") variables
   ++ argv

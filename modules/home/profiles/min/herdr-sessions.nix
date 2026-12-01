@@ -10,7 +10,8 @@
 # its Herdr child commands only; its own environment names no Herdr root, so
 # nothing finds the session by ambient discovery. No HERDR_SOCKET_PATH or
 # HERDR_CLIENT_SOCKET_PATH reaches the server, and no default session stands
-# behind it.
+# behind it. An opted-in server restores the user session's optional
+# XDG values at PTY spawn only; Herdr itself still uses these control roots.
 #
 # The configuration root is an owned directory (owned-directories.nix),
 # made by activation before any unit starts, and declared besides as a
@@ -39,11 +40,17 @@ let
       options = {
         package = lib.mkOption {
           type = lib.types.package;
-          description = "The Herdr whose bin/herdr serves the session, and which its Flow Nexus finds first on PATH.";
+          description = "The Herdr client its Flow Nexus finds on PATH; by default also the server.";
         };
+        serverPackage = lib.mkOption {
+          type = lib.types.package;
+          default = config.package;
+          description = "Wire-compatible Herdr server package, when the server needs a pane-only patch.";
+        };
+        paneSessionXdg = lib.mkEnableOption "preserving optional user-manager XDG values in the server's PTY children";
         roots = lib.mkOption {
           type = lib.types.str;
-          description = "The isolated root set (criomosHome.isolatedRoots) whose HOME, state and runtime roots and PATH the server runs under: those of the Flow Nexus driving it, so its panes share them.";
+          description = "The isolated root set (criomosHome.isolatedRoots) whose HOME, state and runtime roots and PATH the server runs under, from the Flow Nexus driving it.";
         };
         configRoot = lib.mkOption {
           type = absolute;
@@ -114,12 +121,20 @@ in
           Type = "exec";
           WorkingDirectory = roots.workingDirectory;
           ExecStart = isolatedCommand {
-            variables = roots.environment // {
-              XDG_CONFIG_HOME = server.configRoot;
-            };
+            variables =
+              roots.environment
+              // {
+                XDG_CONFIG_HOME = server.configRoot;
+              }
+              // lib.optionalAttrs server.paneSessionXdg { HERDR_PANE_SESSION_XDG = "1"; };
             passed = roots.passed;
+            retainAs = lib.optionalAttrs server.paneSessionXdg {
+              XDG_CONFIG_HOME = "HERDR_PANE_XDG_CONFIG_HOME";
+              XDG_RUNTIME_DIR = "HERDR_PANE_XDG_RUNTIME_DIR";
+              XDG_STATE_HOME = "HERDR_PANE_XDG_STATE_HOME";
+            };
             argv = [
-              "${server.package}/bin/herdr"
+              "${server.serverPackage}/bin/herdr"
               "--session"
               name
               "server"

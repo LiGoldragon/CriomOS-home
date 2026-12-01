@@ -213,11 +213,16 @@ let
   under = directory: path: lib.hasPrefix "${directory}/" path;
 
   # The Herdr 0.8.2 (9eb5214) the NEXT place runs, patched to launch Codex
-  # from an exact executable its configuration allows: the one package of
-  # the session's server and of the Flow PATH (the isolated roots below).
+  # from an exact executable its configuration allows. Keep the control
+  # client on the existing artifact; the server alone adds a PTY patch.
   herdr = inputs.herdr-0609.packages.${system}.herdr.overrideAttrs (previous: {
     patches = (previous.patches or [ ]) ++ [
       ../../../../patches/herdr/next-9eb5/codex-executable-selection.patch
+    ];
+  });
+  herdrServer = herdr.overrideAttrs (previous: {
+    patches = previous.patches ++ [
+      ../../../../patches/herdr/next-9eb5/pane-session-xdg.patch
     ];
   });
   # v0609's own Codex wrapper. Its CODEX_HOME is fixed to the one
@@ -420,7 +425,7 @@ in
 
     # The shared app-server's tool commands run on v0609's own PATH, the
     # roots' list above: v0609's place clients first, so a bare flow and
-    # flow-meta in its threads reach v0609, then the same Herdr, then the
+    # flow-meta in its threads reach v0609, then the pinned Herdr control client, then the
     # reviewed utility directories, with no ~/.local/bin and no NEXT
     # directory. Its home, listener and Codex stay as they are.
     criomosHome.codexNextCandidate.path = lib.mkIf flow.enable config.criomosHome.isolatedRoots.${place}.path;
@@ -448,6 +453,8 @@ in
     criomosHome.herdrSessions = lib.mkIf flow.enable {
       ${selection.herdrSessionName} = {
         package = herdr;
+        serverPackage = herdrServer;
+        paneSessionXdg = true;
         roots = place;
         configRoot = selection.herdrConfigRoot;
       };

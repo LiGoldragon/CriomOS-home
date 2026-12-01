@@ -1,0 +1,25 @@
+--- a/src/pane.rs
++++ b/src/pane.rs
+@@ -131,6 +131,22 @@
+     for (key, value) in &launch_env.extra {
+         cmd.env(key, value);
+     }
++    // The service keeps its own control roots. Only the PTY child receives
++    // the session's XDG environment; absent values must not become empty.
++    if std::env::var_os("HERDR_PANE_SESSION_XDG").as_deref() == Some(std::ffi::OsStr::new("1")) {
++        cmd.env_remove("HERDR_PANE_SESSION_XDG");
++        for (key, saved) in [
++            ("XDG_CONFIG_HOME", "HERDR_PANE_XDG_CONFIG_HOME"),
++            ("XDG_RUNTIME_DIR", "HERDR_PANE_XDG_RUNTIME_DIR"),
++            ("XDG_STATE_HOME", "HERDR_PANE_XDG_STATE_HOME"),
++        ] {
++            match std::env::var_os(saved) {
++                Some(value) => cmd.env(key, value),
++                None => cmd.env_remove(key),
++            }
++            cmd.env_remove(saved);
++        }
++    }
+     cmd.env(crate::HERDR_ENV_VAR, crate::HERDR_ENV_VALUE);
+     crate::integration::apply_pane_base_env(cmd);
+     crate::platform::apply_pane_runtime_marker(cmd);
