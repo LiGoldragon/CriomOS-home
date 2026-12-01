@@ -9,15 +9,15 @@
 # (herdr-sessions.nix), which the Nexus is given as data, never as a root.
 #
 # The runtime root is named under the user's runtime directory (%t), since
-# no declaration holds the uid. The set's four directories are declared as
-# systemd user tmpfiles rules in their own file under
-# ~/.config/user-tmpfiles.d, as nexus-places.nix declares the shared places:
-# the host's systemd-tmpfiles-setup.service makes them at every start of the
-# user manager, and activation applies the file when it changes.
+# no declaration holds the uid. The set's four directories are owned
+# directories (owned-directories.nix): activation makes them, parent-first,
+# before any unit starts, and they are declared besides as systemd user
+# tmpfiles rules, parent-first, in their own file under
+# ~/.config/user-tmpfiles.d, which the host's systemd-tmpfiles-setup.service
+# applies at every start of the user manager.
 {
   config,
   lib,
-  pkgs,
   user,
   ...
 }:
@@ -27,6 +27,15 @@ let
   absolute = lib.types.strMatching "/.+";
   underRuntime = lib.types.strMatching "[^/].*";
   directory = path: "d ${path} 0700 - - -";
+  # Parent-first: a path sorts after every proper prefix of it.
+  parentFirst = lib.sort lib.lessThan;
+  # A set's three directories by absolute path; its runtime root lies under
+  # the user's runtime directory.
+  absoluteRoots = set: [
+    set.home
+    set.configHome
+    set.stateHome
+  ];
   roots =
     { config, ... }:
     {
@@ -73,6 +82,8 @@ let
     };
 in
 {
+  imports = [ ./owned-directories.nix ];
+
   options.criomosHome.isolatedRoots = lib.mkOption {
     type = lib.types.attrsOf (lib.types.submodule roots);
     default = { };
@@ -80,22 +91,16 @@ in
   };
 
   config = lib.mkIf (sizeAtLeast "Min" && cfg != { }) {
+    criomosHome.ownedDirectories = {
+      absolute = lib.concatMap absoluteRoots (lib.attrValues cfg);
+      runtime = map (set: set.runtimeHome) (lib.attrValues cfg);
+    };
     xdg.configFile = lib.mapAttrs' (
       name: set:
-      let
-        file = "user-tmpfiles.d/isolated-roots-${name}.conf";
-      in
-      lib.nameValuePair file {
-        text = lib.concatMapStrings (path: directory path + "\n") [
-          set.home
-          set.configHome
-          set.stateHome
-          "%t/${set.runtimeHome}"
-        ];
-        onChange = ''
-          run env XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
-            ${pkgs.systemd}/bin/systemd-tmpfiles --user --create "${config.xdg.configHome}/${file}"
-        '';
+      lib.nameValuePair "user-tmpfiles.d/isolated-roots-${name}.conf" {
+        text = lib.concatMapStrings (path: directory path + "\n") (
+          parentFirst (absoluteRoots set) ++ [ "%t/${set.runtimeHome}" ]
+        );
       }
     ) cfg;
   };

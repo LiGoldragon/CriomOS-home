@@ -8,8 +8,10 @@
 # it only by the socket its own configuration names; nothing derives the
 # path or falls back to the shared Curriculum.
 #
-# Its two directories are declared as systemd user tmpfiles rules in their
-# own file under ~/.config/user-tmpfiles.d, as the Nexus places are.
+# Its two directories are owned directories (owned-directories.nix), made
+# by activation, parent-first, before any unit starts, and declared besides
+# as systemd user tmpfiles rules, parent-first, in their own file under
+# ~/.config/user-tmpfiles.d, as the Nexus places are.
 {
   config,
   lib,
@@ -23,6 +25,11 @@ let
   isolatedCommand = import ../../../../lib/isolated-command.nix { inherit lib pkgs; };
   absolute = lib.types.strMatching "/.+";
   directory = path: "d ${path} 0700 - - -";
+  # Its two directories under the user's runtime directory, parent-first.
+  runtimeDirectories = curriculum: [
+    curriculum.runtimeHome
+    "${curriculum.runtimeHome}/curriculum"
+  ];
   instance =
     { name, config, ... }:
     {
@@ -76,6 +83,8 @@ let
     };
 in
 {
+  imports = [ ./owned-directories.nix ];
+
   options.criomosHome.curriculumInstances = lib.mkOption {
     type = lib.types.attrsOf (lib.types.submodule instance);
     default = { };
@@ -83,20 +92,11 @@ in
   };
 
   config = lib.mkIf (sizeAtLeast "Min" && cfg != { }) {
+    criomosHome.ownedDirectories.runtime = lib.concatMap runtimeDirectories (lib.attrValues cfg);
     xdg.configFile = lib.mapAttrs' (
       name: curriculum:
-      let
-        file = "user-tmpfiles.d/curriculum-${name}.conf";
-      in
-      lib.nameValuePair file {
-        text = lib.concatMapStrings (path: directory path + "\n") [
-          "%t/${curriculum.runtimeHome}"
-          "%t/${curriculum.runtimeHome}/curriculum"
-        ];
-        onChange = ''
-          run env XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
-            ${pkgs.systemd}/bin/systemd-tmpfiles --user --create "${config.xdg.configHome}/${file}"
-        '';
+      lib.nameValuePair "user-tmpfiles.d/curriculum-${name}.conf" {
+        text = lib.concatMapStrings (path: directory "%t/${path}" + "\n") (runtimeDirectories curriculum);
       }
     ) cfg;
 

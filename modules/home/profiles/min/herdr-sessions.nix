@@ -12,8 +12,10 @@
 # HERDR_CLIENT_SOCKET_PATH reaches the server, and no default session stands
 # behind it.
 #
-# The configuration root is declared as a systemd user tmpfiles rule in its
-# own file under ~/.config/user-tmpfiles.d, as the isolated roots are.
+# The configuration root is an owned directory (owned-directories.nix),
+# made by activation before any unit starts, and declared besides as a
+# systemd user tmpfiles rule in its own file under ~/.config/user-tmpfiles.d,
+# as the isolated roots are.
 #
 # The unit follows the declared herdr-server: Type=exec, no restart, kill of
 # its control group, in app.slice. The handover guard of herdr.nix matches
@@ -63,6 +65,8 @@ let
     };
 in
 {
+  imports = [ ./owned-directories.nix ];
+
   options.criomosHome.herdrSessions = lib.mkOption {
     type = lib.types.attrsOf (lib.types.submodule session);
     default = { };
@@ -88,17 +92,11 @@ in
       ]) cfg
     );
 
+    criomosHome.ownedDirectories.absolute = map (server: server.configRoot) (lib.attrValues cfg);
     xdg.configFile = lib.mapAttrs' (
       name: server:
-      let
-        file = "user-tmpfiles.d/herdr-session-${name}.conf";
-      in
-      lib.nameValuePair file {
+      lib.nameValuePair "user-tmpfiles.d/herdr-session-${name}.conf" {
         text = "d ${server.configRoot} 0700 - - -\n";
-        onChange = ''
-          run env XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
-            ${pkgs.systemd}/bin/systemd-tmpfiles --user --create "${config.xdg.configHome}/${file}"
-        '';
       }
     ) cfg;
 

@@ -261,14 +261,19 @@ in
     # activation: it holds the user's runtime directory, /run/user/<uid>/...,
     # which no declaration holds, and with no place file the Nexus refuses to
     # start. It is written before the units are reloaded, so a Nexus that
-    # restarts at the switch finds it.
-    home.activation.${"flowPlace${slug}"} = lib.hm.dag.entryBetween [ "reloadSystemd" ] [ "writeBoundary" ] ''
-      runtimeRoot="/run/user/$(id -u)"
-      placeDatom="$(mktemp)"
-      printf '%s\n' "${placeText}" > "$placeDatom"
-      run ${nexusConfigure}/bin/nexus-configure "Compile.{ «$placeDatom» «${placeFile}» }"
-      rm -f "$placeDatom"
-    '';
+    # restarts at the switch finds it. An isolated version's place file lies
+    # under its roots' configuration home, an owned directory, so it is
+    # written after the step that makes the owned directories.
+    home.activation.${"flowPlace${slug}"} =
+      lib.hm.dag.entryBetween [ "reloadSystemd" ]
+        ([ "writeBoundary" ] ++ lib.optional isolated config.criomosHome.ownedDirectories.step)
+        ''
+          runtimeRoot="/run/user/$(id -u)"
+          placeDatom="$(mktemp)"
+          printf '%s\n' "${placeText}" > "$placeDatom"
+          run ${nexusConfigure}/bin/nexus-configure "Compile.{ «$placeDatom» «${placeFile}» }"
+          rm -f "$placeDatom"
+        '';
     home.file = lib.mkIf cfg.stableHook {
       ${stableHookPath}.source = "${runtime}/bin/flow-hook";
     };
