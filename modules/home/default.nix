@@ -1,5 +1,11 @@
 { flake, inputs, ... }:
 
+let
+  # Flow 0.60.8 at its own place, imported only where Home has its input: a
+  # lock without flow-0608 evaluates nothing of it.
+  flow0608 = if inputs ? "flow-0608" then [ ./profiles/min/flow-0608.nix ] else [ ];
+in
+
 # homeModules.default — top aggregate for the CriomOS home profile.
 #
 # Consumers (CriomOS userHomes.nix, or standalone
@@ -122,7 +128,8 @@
     # alongside Chrome — a sibling module, not imported by ./profiles/max.
     ./profiles/max/browser-use.nix
     ./neovim/neovim
-  ];
+  ]
+  ++ flow0608;
 
   config = {
     # The writer keeps the ownership record the source cutover began, and

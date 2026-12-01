@@ -32,6 +32,16 @@
 # ~/.local/bin/flow-hook when this version holds the stable hook
 # (stableHook): Home points that path at this version's flow-hook. Memory
 # holds HarnessHook policy; the next version repoints the executable link.
+#
+# A version may instead run isolated (isolation): under a named set of its
+# own roots (isolated-roots.nix), alone, at a place of its own that no other
+# Nexus shares. Its place file lies under that set's configuration home, its
+# Runtime and State are the set's runtime and state roots, and the daemon
+# runs under env -i with that set's environment, so it inherits no root,
+# socket override or PATH entry of the user manager. It holds no bare link,
+# and the units it wants (dependencies) are its own Herdr server and
+# Curriculum. Its hook is its own flow-hook (hook): the sibling of its
+# daemon while its Memory names none.
 { version, slug }:
 {
   config,
@@ -45,6 +55,10 @@ let
   optionName = "flow${slug}";
   cfg = config.criomosHome.${optionName};
   places = config.criomosHome.nexusPlaces;
+  # The isolated roots this version runs under, when it runs isolated.
+  isolated = cfg.isolation != null;
+  roots = config.criomosHome.isolatedRoots.${cfg.isolation};
+  isolatedCommand = import ../../../../lib/isolated-command.nix { inherit lib pkgs; };
   system = pkgs.stdenv.hostPlatform.system;
   home = config.home.homeDirectory;
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
@@ -61,7 +75,9 @@ let
   # The place file of this version's place, where the Nexus reads it: under
   # the user's configuration home, written at activation (it holds the user's
   # runtime directory).
-  placeFile = "${config.xdg.configHome}/nexus/${cfg.place}/flow-nexus.signal";
+  placeFile = "${
+    if isolated then roots.configHome else config.xdg.configHome
+  }/nexus/${cfg.place}/flow-nexus.signal";
   # The configuration home of this version's clients: its
   # nexus/flow-nexus.datom names this version's place, and the place file it
   # names is the one Home wrote, reached through a link that is read at run
@@ -85,13 +101,36 @@ let
     ln -s ${versionedCli "flow-${version}" "flow"} $out/bin/flow-${version}
     ln -s ${versionedCli "flow-meta-${version}" "flow-meta"} $out/bin/flow-meta-${version}
   '';
+  # The same clients under their bare names, for the PATH of an isolated
+  # version's own units and panes, where `flow` is this version's: never
+  # installed in Home, so the bare links stay where they are.
+  placeCli =
+    name: raw:
+    pkgs.writeShellScript name ''
+      XDG_CONFIG_HOME=${placeConfiguration} exec ${runtime}/bin/${raw} "$@"
+    '';
+  placeClients = pkgs.runCommand "flow-${slug}-place-clients" { } ''
+    mkdir -p $out/bin
+    ln -s ${placeCli "flow" "flow"} $out/bin/flow
+    ln -s ${placeCli "flow-meta" "flow-meta"} $out/bin/flow-meta
+  '';
   # The place's two directories, as the place file holds them. The runtime
   # directory is the user manager's own %t, /run/user/<uid>; a Lojix activation
   # runs without XDG_RUNTIME_DIR, so the uid names it. The state directory is
   # %S, the configured XDG state home. The directories are shared with every
   # other Nexus at the same place and declared by nexus-places.nix, so the unit
   # names no RuntimeDirectory or StateDirectory that a stop would remove.
-  placeText = "{ ${text cfg.place} ${text "\${runtimeRoot}/nexus/${cfg.place}"} ${text "${config.xdg.stateHome}/nexus/${cfg.place}"} }";
+  # An isolated version's Runtime and State are its roots' runtime and state
+  # roots.
+  placeRuntime =
+    if isolated then "\${runtimeRoot}/${roots.runtimeHome}" else "\${runtimeRoot}/nexus/${cfg.place}";
+  placeState = if isolated then roots.stateHome else "${config.xdg.stateHome}/nexus/${cfg.place}";
+  placeText = "{ ${text cfg.place} ${text placeRuntime} ${text placeState} }";
+  allocatorVariables = lib.optionalAttrs (cfg.glibcAllocator != null) {
+    MALLOC_ARENA_MAX = toString cfg.glibcAllocator.arenaMaximum;
+    MALLOC_MMAP_THRESHOLD_ = toString cfg.glibcAllocator.mmapThreshold;
+    MALLOC_TRIM_THRESHOLD_ = toString cfg.glibcAllocator.trimThreshold;
+  };
 in
 {
   options.criomosHome.${optionName} = {
@@ -105,12 +144,19 @@ in
       default = "flow-nexus-${slug}";
     };
     place = lib.mkOption {
-      type = lib.types.enum [
-        "main"
-        "next"
-      ];
+      type = lib.types.strMatching "[a-z][a-z0-9-]*";
       default = "next";
-      description = "The place this version runs at: main, the stable one every flow reports to, or next, a candidate with its own memory.";
+      description = "The place this version runs at: main, the stable one every flow reports to, next, a candidate with its own memory, or an isolated version's own place.";
+    };
+    dependencies = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ "curriculum-nexus.service" ];
+      description = "The units the Nexus wants and starts after: the Curriculum that composes every launch's context and, for an isolated version, its own Herdr server.";
+    };
+    isolation = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "The isolated root set (criomosHome.isolatedRoots) this version runs under, alone, at a place of its own; null runs it in the user manager's environment at a shared place.";
     };
     stableHook = lib.mkOption {
       type = lib.types.bool;
@@ -173,14 +219,43 @@ in
       default = placeConfiguration;
       description = "A configuration home whose nexus/flow-nexus.datom names this version's place: its clients read their place from it.";
     };
+    placeClients = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      default = placeClients;
+      description = "This version's clients under the bare names flow and flow-meta, for an isolated version's own PATH; never installed in Home.";
+    };
+    hook = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = "${runtime}/bin/flow-hook";
+      description = "This version's own flow-hook, the sibling of its daemon: the hook its Memory's HarnessHook names, or the one it uses while that names none.";
+    };
   };
   config = lib.mkIf (sizeAtLeast "Min" && cfg.enable) {
-    assertions = [
-      {
-        assertion = builtins.elem cfg.place places.places;
-        message = "criomosHome.${optionName}.place ${cfg.place} is not one of criomosHome.nexusPlaces.places.";
-      }
-    ];
+    assertions =
+      if isolated then
+        [
+          {
+            assertion = config.criomosHome ? isolatedRoots && config.criomosHome.isolatedRoots ? ${cfg.isolation};
+            message = "criomosHome.${optionName}.isolation ${cfg.isolation} is not one of criomosHome.isolatedRoots.";
+          }
+          {
+            assertion = !(builtins.elem cfg.place places.places);
+            message = "criomosHome.${optionName}.place ${cfg.place} is a shared place; an isolated version runs at a place of its own.";
+          }
+          {
+            assertion = !cfg.stableHook;
+            message = "criomosHome.${optionName}: an isolated version holds no bare flow-hook link.";
+          }
+        ]
+      else
+        [
+          {
+            assertion = builtins.elem cfg.place places.places;
+            message = "criomosHome.${optionName}.place ${cfg.place} is not one of criomosHome.nexusPlaces.places.";
+          }
+        ];
     home.packages = [ clients ];
     # The place file the Nexus and its clients read, written at every
     # activation: it holds the user's runtime directory, /run/user/<uid>/...,
@@ -202,26 +277,32 @@ in
         Description = "Flow Nexus ${version} at ${cfg.place}";
         # The Nexus composes every launch's context through Curriculum
         # (ComposeStartup at Start, wake and resume); without it no flow starts.
-        Wants = [ "curriculum-nexus.service" ];
-        After = [
-          "curriculum-nexus.service"
-          places.unit
-        ];
+        Wants = cfg.dependencies;
+        After = cfg.dependencies ++ [ places.unit ];
       };
       Service = {
         # Started once both its sockets listen: READY=1.
         Type = "notify";
-        WorkingDirectory = "%h";
-        ExecStart = "${runtime}/bin/flow-nexus-daemon ${cfg.place}";
+        WorkingDirectory = if isolated then roots.home else "%h";
+        # Isolated, the daemon sees its roots and nothing else; NOTIFY_SOCKET
+        # is passed so its READY=1 reaches systemd.
+        ExecStart =
+          if isolated then
+            isolatedCommand {
+              variables = roots.environment // allocatorVariables;
+              passed = [ "NOTIFY_SOCKET" ];
+              argv = [
+                "${runtime}/bin/flow-nexus-daemon"
+                cfg.place
+              ];
+            }
+          else
+            "${runtime}/bin/flow-nexus-daemon ${cfg.place}";
         Restart = "on-failure";
         RestartSec = "100ms";
       }
-      // lib.optionalAttrs (cfg.glibcAllocator != null) {
-        Environment = [
-          "MALLOC_ARENA_MAX=${toString cfg.glibcAllocator.arenaMaximum}"
-          "MALLOC_MMAP_THRESHOLD_=${toString cfg.glibcAllocator.mmapThreshold}"
-          "MALLOC_TRIM_THRESHOLD_=${toString cfg.glibcAllocator.trimThreshold}"
-        ];
+      // lib.optionalAttrs (cfg.glibcAllocator != null && !isolated) {
+        Environment = lib.mapAttrsToList (name: value: "${name}=${value}") allocatorVariables;
       }
       // lib.optionalAttrs (cfg.memoryLimit != null) {
         MemoryMax = cfg.memoryLimit.maximum;

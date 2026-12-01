@@ -173,6 +173,9 @@
     # VSIX inputs versioned separately from those package derivations.
     # Herdr supplies its official tagged flake; Orca uses official Linux artifacts.
     herdr.url = "github:herdrdev/herdr";
+    # The stock Herdr 0.8.2 the Flow 0.60.8 place pins in its own server and
+    # PATH (modules/home/profiles/min/flow-0608.nix), with its own lock.
+    herdr-0608.url = "github:herdrdev/herdr/9eb521456ac0d19d3ab3d9d7cea3cca10baa8a4c";
 
     # Google Workspace CLI for no-MCP assistant access to Gmail, Drive,
     # Calendar, Docs, Sheets, Slides, Tasks, and People/Contacts.
