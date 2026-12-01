@@ -129,6 +129,10 @@
     # every repository on the base shares.
     flow-0607.url = "github:LiGoldragon/flow";
 
+    # Flow 0.60.9 at its own place, v0609, beside every running version
+    # (modules/home/profiles/min/flow-0609.nix). It follows no Home input.
+    flow-0609.url = "github:LiGoldragon/flow";
+
     # The build base: its Rust toolchain is the real Cargo a host carries for
     # iteration (modules/home/profiles/min/rust-iteration.nix), the one the
     # Nix builds compile with. Home overrides none of its inputs.
