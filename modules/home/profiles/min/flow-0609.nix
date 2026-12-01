@@ -210,6 +210,30 @@ let
     };
   };
   under = directory: path: lib.hasPrefix "${directory}/" path;
+
+  # The Herdr 0.8.2 (9eb5214) the NEXT place runs, patched to launch Codex
+  # from an exact executable its configuration allows: the one package of
+  # the session's server and of the Flow PATH (the isolated roots below).
+  herdr = inputs.herdr-0609.packages.${system}.herdr.overrideAttrs (previous: {
+    patches = (previous.patches or [ ]) ++ [
+      ../../../../patches/herdr/next-9eb5/codex-executable-selection.patch
+    ];
+  });
+  # v0609's own Codex wrapper. Its CODEX_HOME is fixed to the one
+  # authenticated home of the shared app-server (codex-next-candidate.nix),
+  # and nothing is copied into it. Its PATH holds v0609's place clients
+  # first, so a pane's flow and flow-meta reach v0609. It runs the Codex
+  # that app-server runs.
+  candidate = config.criomosHome.codexNextCandidate;
+  codexWrapper = pkgs.writeShellApplication {
+    name = "codex-${place}";
+    text = ''
+      export CODEX_HOME=${lib.escapeShellArg candidate.homeDirectory}
+      export PATH=${flow.placeClients}/bin''${PATH:+:$PATH}
+      exec ${candidate.package}/bin/codex "$@"
+    '';
+  };
+  codexExecutable = "${codexWrapper}/bin/codex-${place}";
 in
 {
   imports = [
@@ -222,6 +246,13 @@ in
       slug = "0609";
     })
   ];
+
+  options.criomosHome.flow0609.codexExecutable = lib.mkOption {
+    type = absolute;
+    readOnly = true;
+    default = codexExecutable;
+    description = "v0609's fixed-home Codex wrapper: the only executable its Herdr server accepts for a Codex launch, and so the ClientPath a v0609 Codex endpoint names.";
+  };
 
   options.criomosHome.flow0609.nexusConfiguration = {
     sourceRoot = lib.mkOption {
@@ -391,11 +422,11 @@ in
     # any unit starts.
     criomosHome.ownedDirectories.absolute = lib.mkIf flow.enable [ storeDirectory ];
 
-    # The stock Herdr 0.8.2 (9eb5214), unpatched, at the configuration root
-    # the datom names.
+    # The patched Herdr 0.8.2 (9eb5214), at the configuration root the
+    # datom names.
     criomosHome.herdrSessions = lib.mkIf flow.enable {
       ${selection.herdrSessionName} = {
-        package = inputs.herdr-0609.packages.${system}.herdr;
+        package = herdr;
         roots = place;
         configRoot = selection.herdrConfigRoot;
       };
@@ -429,6 +460,24 @@ in
         rm -f "$request"
       ''
     );
+    # The Herdr server's configuration accepts one Codex executable, v0609's
+    # wrapper, and no other. The server writes this file itself (onboarding,
+    # theme), so it is kept mutable: hexis asserts the one key at every
+    # activation, before the units are reloaded, and leaves the rest as the
+    # server wrote it. The server reads it when it starts.
+    home.activation.herdrCodexExecutables0609 = lib.mkIf flow.enable (
+      (inputs.hexis.lib.mkManagedConfig {
+        inherit lib pkgs;
+        hexis = inputs.hexis.packages.${system}.default;
+        file = "${selection.herdrConfigRoot}/herdr/config.toml";
+        declared.agents.codex_executables = [ codexExecutable ];
+        modes."/agents/codex_executables" = "always";
+      })
+      // {
+        before = [ "reloadSystemd" ];
+      }
+    );
+
     home.file = lib.mkIf flow.enable {
       "${lib.removePrefix "${config.home.homeDirectory}/" bootstrapDirectory}/flow-nexus-bootstrap-${place}".source =
         "${bootstrap}/bin/flow-nexus-bootstrap-${place}";
