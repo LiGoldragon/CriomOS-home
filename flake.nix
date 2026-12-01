@@ -492,6 +492,13 @@
           };
         in
         basePackages
+        // lib.optionalAttrs (system == "x86_64-linux") {
+          # Separate package output for proof and explicit downstream selection.
+          # Home profile selection is not changed here.
+          claude-code-v0609 = ownedPkgs.callPackage ./owned-agents/claude-code-v0609 {
+            inherit inputs;
+          };
+        }
         //
           lib.optionalAttrs (ownedAgentPackages ? chatgptPackage && ownedAgentPackages ? claudeDesktopPackage)
             {
