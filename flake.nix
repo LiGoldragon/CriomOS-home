@@ -618,6 +618,9 @@
             inherit inputs;
           };
           herdr-server = checkPkgs.callPackage ./checks/herdr-server { inherit inputs; };
+          herdr-pane-session-xdg = checkPkgs.callPackage ./gates/herdr-pane-session-xdg {
+            inherit inputs;
+          };
           field-monitoring = checkPkgs.callPackage ./checks/field-monitoring { inherit inputs; };
           gws = checkPkgs.callPackage ./checks/gws { inherit inputs; };
           playwright-cli = checkPkgs.callPackage ./checks/playwright-cli { };
