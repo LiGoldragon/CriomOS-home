@@ -1,12 +1,19 @@
 # A dedicated Herdr server for one named session, beside the declared
 # herdr-server and touching none of it. It runs `herdr --session <name>
-# server` under its isolated roots (isolated-roots.nix), alone: the stock
-# Herdr places the named session's API socket at
-# $XDG_CONFIG_HOME/herdr/sessions/<name>/herdr.sock, and the client socket
-# beside it, so the Flow Nexus that drives the session names the same roots
-# and finds it by `herdr --session <name>` and `herdr session list --json`.
-# No HERDR_SOCKET_PATH or HERDR_CLIENT_SOCKET_PATH reaches it, and no default
-# session stands behind it.
+# server` under env -i with its isolated roots (isolated-roots.nix), except
+# its configuration root: XDG_CONFIG_HOME is the session's own configRoot, a
+# directory no other unit's XDG_CONFIG_HOME names. The stock Herdr places the
+# named session's API socket at <configRoot>/herdr/sessions/<name>/herdr.sock,
+# and the client socket beside it. A Flow Nexus that drives the session is
+# given that root and that name as data in its typed Nexus configuration
+# (HerdrConfigRoot, HerdrSessionName) and sets XDG_CONFIG_HOME to the root on
+# its Herdr child commands only; its own environment names no Herdr root, so
+# nothing finds the session by ambient discovery. No HERDR_SOCKET_PATH or
+# HERDR_CLIENT_SOCKET_PATH reaches the server, and no default session stands
+# behind it.
+#
+# The configuration root is declared as a systemd user tmpfiles rule in its
+# own file under ~/.config/user-tmpfiles.d, as the isolated roots are.
 #
 # The unit follows the declared herdr-server: Type=exec, no restart, kill of
 # its control group, in app.slice. The handover guard of herdr.nix matches
@@ -23,6 +30,7 @@ let
   rootSets = config.criomosHome.isolatedRoots;
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   isolatedCommand = import ../../../../lib/isolated-command.nix { inherit lib pkgs; };
+  absolute = lib.types.strMatching "/.+";
   session =
     { name, config, ... }:
     {
@@ -33,7 +41,11 @@ let
         };
         roots = lib.mkOption {
           type = lib.types.str;
-          description = "The isolated root set (criomosHome.isolatedRoots) the server runs under: the one the Flow Nexus driving it names, so both read one XDG_CONFIG_HOME.";
+          description = "The isolated root set (criomosHome.isolatedRoots) whose HOME, state and runtime roots and PATH the server runs under: those of the Flow Nexus driving it, so its panes share them.";
+        };
+        configRoot = lib.mkOption {
+          type = absolute;
+          description = "The server's XDG_CONFIG_HOME, where its session's sockets lie: the HerdrConfigRoot of the Flow Nexus driving it, and no root set's configuration home.";
         };
         unit = lib.mkOption {
           type = lib.types.str;
@@ -44,7 +56,7 @@ let
         socket = lib.mkOption {
           type = lib.types.str;
           readOnly = true;
-          default = "${rootSets.${config.roots}.configHome}/herdr/sessions/${name}/herdr.sock";
+          default = "${config.configRoot}/herdr/sessions/${name}/herdr.sock";
           description = "The session's API socket, where the stock Herdr places it.";
         };
       };
@@ -61,15 +73,34 @@ in
     assertions = lib.concatLists (
       lib.mapAttrsToList (name: server: [
         {
-          assertion = builtins.match "[A-Za-z0-9._-]+" name != null && name != "default" && name != "." && name != "..";
+          assertion =
+            builtins.match "[A-Za-z0-9._-]+" name != null && name != "default" && name != "." && name != "..";
           message = "criomosHome.herdrSessions.${name}: a session is named by ASCII letters, digits, '.', '_' and '-', and is not the default session.";
         }
         {
           assertion = rootSets ? ${server.roots};
           message = "criomosHome.herdrSessions.${name}.roots ${server.roots} is not one of criomosHome.isolatedRoots.";
         }
+        {
+          assertion = lib.all (set: set.configHome != server.configRoot) (lib.attrValues rootSets);
+          message = "criomosHome.herdrSessions.${name}.configRoot ${server.configRoot} is an isolated root set's configuration home; a session's root is its own.";
+        }
       ]) cfg
     );
+
+    xdg.configFile = lib.mapAttrs' (
+      name: server:
+      let
+        file = "user-tmpfiles.d/herdr-session-${name}.conf";
+      in
+      lib.nameValuePair file {
+        text = "d ${server.configRoot} 0700 - - -\n";
+        onChange = ''
+          run env XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
+            ${pkgs.systemd}/bin/systemd-tmpfiles --user --create "${config.xdg.configHome}/${file}"
+        '';
+      }
+    ) cfg;
 
     systemd.user.services = lib.mapAttrs' (
       name: server:
@@ -85,7 +116,9 @@ in
           Type = "exec";
           WorkingDirectory = roots.home;
           ExecStart = isolatedCommand {
-            variables = roots.environment;
+            variables = roots.environment // {
+              XDG_CONFIG_HOME = server.configRoot;
+            };
             argv = [
               "${server.package}/bin/herdr"
               "--session"

@@ -3,8 +3,10 @@
 # XDG_RUNTIME_DIR and PATH, every one declared; a unit run under it
 # (lib/isolated-command.nix) sees these and nothing of the user manager's
 # environment, so no inherited root, socket override or PATH entry reaches
-# it. Units that must find one another through a root, a Flow Nexus and the
-# Herdr server it drives, name the same set.
+# it. A Flow Nexus and the Herdr server it drives name the same set, so its
+# panes share the Nexus's HOME, state and runtime roots and PATH; the server
+# alone replaces XDG_CONFIG_HOME by its own configuration root
+# (herdr-sessions.nix), which the Nexus is given as data, never as a root.
 #
 # The runtime root is named under the user's runtime directory (%t), since
 # no declaration holds the uid. The set's four directories are declared as

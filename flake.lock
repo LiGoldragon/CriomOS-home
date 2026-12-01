@@ -1775,7 +1775,7 @@
         "type": "github"
       }
     },
-    "herdr-0608": {
+    "herdr-0609": {
       "inputs": {
         "nixpkgs": "nixpkgs_9",
         "rust-overlay": "rust-overlay_2"
@@ -2992,7 +2992,7 @@
         "google-workspace-cli": "google-workspace-cli",
         "harness": "harness",
         "herdr": "herdr",
-        "herdr-0608": "herdr-0608",
+        "herdr-0609": "herdr-0609",
         "hexis": "hexis",
         "home-manager": "home-manager",
         "horizon": "horizon",
@@ -3513,7 +3513,7 @@
     "rust-overlay_2": {
       "inputs": {
         "nixpkgs": [
-          "herdr-0608",
+          "herdr-0609",
           "nixpkgs"
         ]
       },
