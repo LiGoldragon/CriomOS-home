@@ -288,14 +288,14 @@ in
       Service = {
         # Started once both its sockets listen: READY=1.
         Type = "notify";
-        WorkingDirectory = if isolated then roots.home else "%h";
+        WorkingDirectory = if isolated then roots.workingDirectory else "%h";
         # Isolated, the daemon sees its roots and nothing else; NOTIFY_SOCKET
         # is passed so its READY=1 reaches systemd.
         ExecStart =
           if isolated then
             isolatedCommand {
               variables = roots.environment // allocatorVariables;
-              passed = [ "NOTIFY_SOCKET" ];
+              passed = [ "NOTIFY_SOCKET" ] ++ roots.passed;
               argv = [
                 "${runtime}/bin/flow-nexus-daemon"
                 cfg.place

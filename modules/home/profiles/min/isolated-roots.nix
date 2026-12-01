@@ -31,7 +31,7 @@ let
   parentFirst = lib.sort lib.lessThan;
   # A set's three directories by absolute path; its runtime root lies under
   # the user's runtime directory.
-  absoluteRoots = set: lib.optional set.ownsHome set.home ++ [
+  absoluteRoots = set: lib.optional (set.home != null) set.home ++ [
     set.configHome
     set.stateHome
   ];
@@ -40,13 +40,8 @@ let
     {
       options = {
         home = lib.mkOption {
-          type = absolute;
-          description = "HOME.";
-        };
-        ownsHome = lib.mkOption {
-          type = lib.types.bool;
-          default = true;
-          description = "Whether HOME is a directory of this set, made and kept by it; false where HOME is the user's own home, which the set never creates or changes.";
+          type = lib.types.nullOr absolute;
+          description = "HOME, a directory of this set, made and kept by it; null passes the user manager's own HOME through unchanged, and the set never creates or chooses it.";
         };
         configHome = lib.mkOption {
           type = absolute;
@@ -69,11 +64,24 @@ let
           default = { };
           description = "Further variables, each named: CLAUDE_CONFIG_DIR where harness state is wanted elsewhere than HOME/.claude.";
         };
+        passed = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          readOnly = true;
+          default = lib.optional (config.home == null) "HOME";
+          description = "Variables a unit under these roots passes through from the user manager unchanged.";
+        };
+        workingDirectory = lib.mkOption {
+          type = lib.types.str;
+          readOnly = true;
+          default = if config.home == null then "%h" else config.home;
+          description = "The working directory of a unit under these roots: HOME, or the user's home (%h) where HOME is passed through.";
+        };
         environment = lib.mkOption {
           type = lib.types.attrsOf lib.types.str;
           readOnly = true;
-          default = {
+          default = lib.optionalAttrs (config.home != null) {
             HOME = config.home;
+          } // {
             XDG_CONFIG_HOME = config.configHome;
             XDG_STATE_HOME = config.stateHome;
             XDG_RUNTIME_DIR = "%t/${config.runtimeHome}";

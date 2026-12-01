@@ -345,9 +345,9 @@ in
       };
     };
 
-    # HOME is the user's own home, as the main Nexus runs with, so Claude's
-    # login and transcripts stay where they always have; the set does not own
-    # or create it. Place, configuration, state and runtime stay v0609's own.
+    # HOME is not chosen here: the units pass the user manager's own HOME
+    # through, so Claude's login and transcripts stay where they always have.
+    # Place, configuration, state and runtime stay v0609's own.
     # The Nexus's own roots, which its Herdr server shares but for its
     # configuration root. XDG_CONFIG_HOME holds the place file,
     # nexus/v0609/flow-nexus.signal, which the daemon reads at start. PATH
@@ -356,8 +356,7 @@ in
     # links are.
     criomosHome.isolatedRoots = lib.mkIf flow.enable {
       ${place} = {
-        home = config.home.homeDirectory;
-        ownsHome = false;
+        home = null;
         inherit configHome;
         stateHome = stateRoot;
         runtimeHome = "nexus/${place}";

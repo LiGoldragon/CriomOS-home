@@ -112,11 +112,12 @@ in
         };
         Service = {
           Type = "exec";
-          WorkingDirectory = roots.home;
+          WorkingDirectory = roots.workingDirectory;
           ExecStart = isolatedCommand {
             variables = roots.environment // {
               XDG_CONFIG_HOME = server.configRoot;
             };
+            passed = roots.passed;
             argv = [
               "${server.package}/bin/herdr"
               "--session"
