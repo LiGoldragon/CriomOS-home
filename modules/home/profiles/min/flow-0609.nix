@@ -424,6 +424,11 @@ in
     # directory. Its home, listener and Codex stay as they are.
     criomosHome.codexNextCandidate.path = lib.mkIf flow.enable config.criomosHome.isolatedRoots.${place}.path;
 
+    # The app-server uses the auth.json already in its home, and its start
+    # copies none in: it starts only when that home and its auth.json are
+    # ready, and otherwise fails closed.
+    criomosHome.codexNextCandidate.authReadiness = lib.mkIf flow.enable "require";
+
     # The Store's directory, after its parent, the roots' state root
     # (parent-first), so it stands before the place file names it and before
     # any unit starts.

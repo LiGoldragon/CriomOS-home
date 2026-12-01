@@ -13,6 +13,31 @@ let
   # hash-identified candidate endpoint.  Plain `codex` remains on stable.
   client = pkgs.writeShellApplication { name = "codex-next"; text = ''export CODEX_HOME=${lib.escapeShellArg candidateHome}; exec ${package}/bin/codex --remote ${lib.escapeShellArg "unix://${socket}"} "$@"''; };
   flowClient = pkgs.writeShellApplication { name = "codex-next-flow-client"; text = ''export CODEX_HOME=${lib.escapeShellArg candidateHome}; exec ${package}/bin/codex "$@"''; };
+  # The readiness check reads only the type, owner and mode of the home and
+  # of its auth.json, by test and stat; it opens no file and copies,
+  # creates and changes nothing. Any other state exits non-zero, so the
+  # app-server does not start.
+  authReadinessCheck = pkgs.writeShellApplication {
+    name = "codex-next-auth-readiness";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      home=$1
+      auth=$home/auth.json
+      uid=$(id -u)
+      fail() { printf 'codex-next auth readiness: %s\n' "$1" >&2; exit 1; }
+      [ ! -L "$home" ] || fail "$home is a symbolic link"
+      [ -d "$home" ] || fail "$home is not a directory"
+      [ "$(stat -c %u -- "$home")" = "$uid" ] || fail "$home is not owned by uid $uid"
+      [ ! -L "$auth" ] || fail "$auth is a symbolic link"
+      [ -f "$auth" ] || fail "$auth is missing or not a regular file"
+      [ "$(stat -c %u -- "$auth")" = "$uid" ] || fail "$auth is not owned by uid $uid"
+      [ "$(stat -c %a -- "$auth")" = 600 ] || fail "$auth does not have mode 600"
+    '';
+  };
+  authPreparation = {
+    copy = "${pkgs.bash}/bin/bash -c 'set -eu; mkdir -p ${candidateHome}; for f in auth.json; do if [ ! -e ${candidateHome}/$f ] && [ -f ${config.home.homeDirectory}/.codex-next/$f ]; then install -m600 ${config.home.homeDirectory}/.codex-next/$f ${candidateHome}/$f; fi; done'";
+    require = "${authReadinessCheck}/bin/codex-next-auth-readiness ${candidateHome}";
+  };
 in {
   options.criomosHome.codexNextCandidate = {
     enable = lib.mkOption { type = lib.types.bool; default = true; description = "Declare the candidate service and its candidate-home activation."; };
@@ -27,6 +52,12 @@ in {
     # flow in one of its threads resolves through it. Null leaves the unit
     # as it was, on the user manager's PATH.
     path = lib.mkOption { type = lib.types.nullOr (lib.types.listOf (lib.types.strMatching "/.+")); default = null; description = "The app-server's PATH, in order; null passes the user manager's PATH through."; };
+    # How the app-server's start meets its auth.json. copy, the default,
+    # leaves the unit as it was: a missing auth.json is copied in from
+    # ~/.codex-next. require copies nothing: the home must be a directory
+    # owned by the user, and auth.json in it a regular file, not a symbolic
+    # link, owned by the user with mode 600, or the app-server does not start.
+    authReadiness = lib.mkOption { type = lib.types.enum [ "copy" "require" ]; default = "copy"; description = "copy: a missing auth.json is copied from ~/.codex-next before start; require: start only when the home and its auth.json are ready, copying nothing."; };
   };
   config = lib.mkIf (enabled && cfg.enable) {
     home.packages = [ client ];
@@ -40,6 +71,6 @@ in {
       declared = import ./codex-permission-defaults.nix;
       modes = { };
     };
-    systemd.user.services.${unit} = { Unit.Description = "Codex Remote Control next candidate ${hash}"; Service = { WorkingDirectory = "${config.home.homeDirectory}/primary"; Environment = [ "CODEX_HOME=${candidateHome}" ] ++ lib.optional (cfg.path != null) "PATH=${lib.concatStringsSep ":" cfg.path}"; ExecStartPre = "${pkgs.bash}/bin/bash -c 'set -eu; mkdir -p ${candidateHome}; for f in auth.json; do if [ ! -e ${candidateHome}/$f ] && [ -f ${config.home.homeDirectory}/.codex-next/$f ]; then install -m600 ${config.home.homeDirectory}/.codex-next/$f ${candidateHome}/$f; fi; done'"; ExecStart = "${package}/bin/codex app-server --remote-control --listen unix://${socket}"; UMask = "0077"; LimitNOFILE = 524288; Restart = "on-failure"; RestartSec = "2s"; }; Install.WantedBy = [ "default.target" ]; };
+    systemd.user.services.${unit} = { Unit.Description = "Codex Remote Control next candidate ${hash}"; Service = { WorkingDirectory = "${config.home.homeDirectory}/primary"; Environment = [ "CODEX_HOME=${candidateHome}" ] ++ lib.optional (cfg.path != null) "PATH=${lib.concatStringsSep ":" cfg.path}"; ExecStartPre = authPreparation.${cfg.authReadiness}; ExecStart = "${package}/bin/codex app-server --remote-control --listen unix://${socket}"; UMask = "0077"; LimitNOFILE = 524288; Restart = "on-failure"; RestartSec = "2s"; }; Install.WantedBy = [ "default.target" ]; };
   };
 }
