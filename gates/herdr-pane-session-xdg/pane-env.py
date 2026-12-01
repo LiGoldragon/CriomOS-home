@@ -84,6 +84,7 @@ def verify(mode, exec_start, client, bash, base):
                 return json.loads(result.stdout)["result"]
             return None
         assert result.returncode != 0, result.stdout
+        return result.stdout or result.stderr
 
     def seen(path):
         env, argv = json.loads(path.read_text())
@@ -119,9 +120,19 @@ def verify(mode, exec_start, client, bash, base):
                 assert seen(before)[0]["FLOW_LAUNCH_REQUEST_ID"] == harness
                 output = root / f"{harness}-agent"
                 executable = ["--executable", str(codex)] if harness == "codex" else []
+                if harness == "codex":
+                    # An alternate absolute path to the same executable is not allowed.
+                    refused = root / "bin" / "codex-unlisted"
+                    refused.symlink_to(codex)
+                    reply = command(
+                        "agent", "start", "unlisted", "--kind", "codex", "--pane", pane,
+                        "--executable", str(refused), "--", str(output), harness, succeed=False,
+                    )
+                    assert "agent_executable_not_allowed" in reply, reply
+                    assert not output.exists()
                 launch = subprocess.run(
                     [client, "--session", "fixture", "agent", "start", harness,
-                     "--kind", harness, "--pane", pane, "--timeout", "1800",
+                     "--kind", harness, "--pane", pane, "--timeout", "3600",
                      *executable, "--", str(output), harness],
                     env=ctl, timeout=6, capture_output=True, text=True,
                 )
