@@ -430,19 +430,18 @@ in
     # ready, and otherwise fails closed.
     criomosHome.codexNextCandidate.authReadiness = lib.mkIf flow.enable "require";
 
-    # The shared home's floor (direction nd2e): no ChatGPT-account apps, no
-    # plugins, local or remote, no plugin suggestions, and no skills bundled
-    # with Codex. It binds every thread of the app-server, the living's
+    # The inverse of the floor (direction nd2e): Codex 0.171.0's own
+    # defaults, declared, since the managed merge retracts no key. It binds every thread of the app-server, the living's
     # codex-next among them. A faculty given one back gets it by its own
     # thread configuration; the bundled skills are read once per app-server.
     criomosHome.codexNextCandidate.configuration = lib.mkIf flow.enable {
       features = {
-        apps = false;
-        plugins = false;
-        remote_plugin = false;
-        tool_suggest = false;
+        apps = true;
+        plugins = true;
+        remote_plugin = true;
+        tool_suggest = true;
       };
-      skills.bundled.enabled = false;
+      skills.bundled.enabled = true;
     };
 
     # The bare flow and flow-meta (~/.local/bin, flow-0607.nix) reach
