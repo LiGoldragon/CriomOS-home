@@ -19,6 +19,8 @@ in {
     package = lib.mkOption { type = lib.types.package; readOnly = true; default = package; };
     hash = lib.mkOption { type = lib.types.str; readOnly = true; default = hash; };
     clientPackage = lib.mkOption { type = lib.types.package; readOnly = true; default = flowClient; };
+    homeDirectory = lib.mkOption { type = lib.types.str; readOnly = true; default = candidateHome; description = "The candidate endpoint's CODEX_HOME."; };
+    socket = lib.mkOption { type = lib.types.str; readOnly = true; default = socket; description = "The candidate app-server's control socket."; };
     remoteClientPackage = lib.mkOption { type = lib.types.package; readOnly = true; default = client; };
     unit = lib.mkOption { type = lib.types.str; readOnly = true; default = unit; };
   };

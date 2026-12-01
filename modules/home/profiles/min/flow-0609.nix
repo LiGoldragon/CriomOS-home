@@ -6,20 +6,26 @@
 # back to none: the bare flow, flow-meta and flow-hook stay where
 # flow-current.nix and flow-0607.nix put them.
 #
-# Its Memory starts unconfigured. Home declares the part of its typed Nexus
-# configuration that selects its dependencies (nexusConfiguration):
-# CurriculumNexusPath, this Curriculum's socket; HerdrSessionName, v0609; and
-# HerdrConfigRoot, the Herdr server's own configuration root, a directory
-# beside the place's configuration home and not it. Flow sets XDG_CONFIG_HOME
-# from HerdrConfigRoot on its Herdr child commands only; the daemon's own
-# environment names no Herdr root, so the session is found from the datom or
-# not at all. The rest of the configuration is policy, not Home's.
+# Its Memory starts unconfigured. Home renders its one initial request,
+# Configure.Nexus, whole, from the options of nexusConfiguration: SourceRoot,
+# the stable and next Codex endpoints, the harness profiles, the meta
+# aspects, the Message path and binary, CurriculumNexusPath (this
+# Curriculum's socket), Lease, the presentation prompt, HerdrSessionName
+# (v0609) and HerdrConfigRoot (the Herdr server's own configuration root, a
+# directory beside the place's configuration home and not it). Flow sets
+# XDG_CONFIG_HOME from HerdrConfigRoot on its Herdr child commands only; the
+# daemon's own environment names no Herdr root, so the session is found from
+# the request or not at all.
 #
-# The three values are written at every activation, as the place file is (the
-# Curriculum socket lies under the user's runtime directory, which no
-# declaration holds), to nexusConfiguration.file in the place's configuration
-# home. How 0.60.9 receives its initial typed datom is not yet published: that
-# file and its shape await the implementer's word on the consumer path.
+# The request is written at every activation (the Curriculum socket lies
+# under the user's runtime directory, which no declaration holds) to
+# nexusConfiguration.file, in a directory of its own that no daemon reads:
+# no Nexus, Herdr server or Curriculum is given its path, and nothing
+# watches it. It is sent once, by an operator, with the helper beside it
+# (nexusConfiguration.bootstrap): it asks this place's versioned flow-meta
+# for Configuration and goes on only on Unconfigured, sends the file's text
+# as the one argument, requires Configured.Nexus, and reads Configuration
+# back, requiring the request's Nexus values. Activation never runs it.
 #
 # Home imports this module only when it has a flow-0609 input
 # (modules/home/default.nix), so without one nothing here is evaluated.
@@ -32,21 +38,145 @@
 }:
 let
   place = "v0609";
+  version = "0.60.9";
   system = pkgs.stdenv.hostPlatform.system;
   flow = config.criomosHome.flow0609;
   selection = flow.nexusConfiguration;
   stateRoot = "${config.xdg.stateHome}/nexus/${place}";
   configHome = "${config.xdg.configHome}/nexus-${place}";
+  # Where the request and its helper lie: read by no daemon.
+  bootstrapDirectory = "${config.xdg.configHome}/nexus-${place}-bootstrap";
+  codexCandidate = config.criomosHome.codexNextCandidate;
   beliefs = inputs.primary.inputs;
   absolute = lib.types.strMatching "/.+";
-  text = value: "«${value}»";
-  # The three values in their Configure.Nexus field order, each under its
-  # field's type.
-  selectionText = lib.concatStringsSep " " [
-    "{ CurriculumNexusPath.${text "\${runtimeRoot}/${selection.curriculumNexusPath}"}"
-    "HerdrSessionName.${text selection.herdrSessionName}"
-    "HerdrConfigRoot.${text selection.herdrConfigRoot} }"
+  # A path, or the empty string an unused Codex endpoint carries.
+  pathOrEmpty = lib.types.strMatching "(/.+)?";
+
+  # A Datom string as the Nexus writes it back: bare when it is one plain
+  # token, in guillemets otherwise (the empty string too).
+  plain = value: builtins.match "[A-Za-z0-9/._+-]+" value != null;
+  datomString =
+    value:
+    if plain value then
+      value
+    else if lib.hasInfix "«" value || lib.hasInfix "»" value then
+      throw "criomosHome.flow0609.nexusConfiguration: ${value} holds a guillemet."
+    else
+      "«${value}»";
+  datomVector = items: if items == [ ] then "[]" else "[ ${lib.concatStringsSep " " items} ]";
+  datomOption = value: if value == null then "None" else "Some.${datomString value}";
+  endpointText =
+    endpoint:
+    "{ ${
+      lib.concatStringsSep " " [
+        (datomString endpoint.clientPath)
+        (datomString endpoint.home)
+        (datomString endpoint.controlSocketPath)
+        (datomVector (map datomString endpoint.models))
+      ]
+    } }";
+  profileText =
+    profile:
+    "{ ${
+      lib.concatStringsSep " " [
+        profile.kind
+        (datomVector profile.sigils)
+        (datomVector profile.interruptKeys)
+        (datomVector profile.submitKeys)
+      ]
+    } }";
+  # The runtime root is the user manager's %t, /run/user/<uid>: named at
+  # activation, since a Lojix activation runs without XDG_RUNTIME_DIR.
+  runtimeRootMark = "@runtimeRoot@";
+  # Configure.Nexus's twelve fields, in order.
+  nexusText = lib.concatStringsSep " " [
+    (datomString selection.sourceRoot)
+    (endpointText selection.codexEndpoints.stable)
+    (endpointText selection.codexEndpoints.next)
+    (datomVector (map profileText selection.harnessProfiles))
+    (datomVector selection.metaAspects)
+    (datomOption selection.messageNexusPath)
+    (datomOption selection.messageNexusBinary)
+    "${runtimeRootMark}/${selection.curriculumNexusPath}"
+    (toString selection.lease)
+    (datomOption selection.presentationPrompt)
+    (datomString selection.herdrSessionName)
+    (datomString selection.herdrConfigRoot)
   ];
+  requestTemplate = pkgs.writeText "configure-nexus-${place}.datom" "Configure.Nexus.{ ${nexusText} }\n";
+
+  # The bootstrap, exactly, against this place with its versioned client.
+  bootstrap = pkgs.writeShellApplication {
+    name = "flow-nexus-bootstrap-${place}";
+    text = ''
+      meta=${flow.clients}/bin/flow-meta-${version}
+      request=${lib.escapeShellArg selection.file}
+      command=$(cat -- "$request")
+      case $command in
+        "Configure.Nexus.{ "*" }") ;;
+        *) echo "flow-nexus-bootstrap-${place}: $request is not one Configure.Nexus request; nothing sent" >&2; exit 1 ;;
+      esac
+      nexus=''${command#"Configure.Nexus.{ "}
+      nexus=''${nexus%" }"}
+
+      before=$("$meta" Configuration)
+      if [ "$before" != Unconfigured ]; then
+        echo "flow-nexus-bootstrap-${place}: Configuration answered, not Unconfigured; nothing sent:" >&2
+        printf '%s\n' "$before" >&2
+        exit 1
+      fi
+
+      answer=$("$meta" "$(cat -- "$request")")
+      case $answer in
+        "Configured.Nexus."*) printf '%s\n' "$answer" ;;
+        *) echo "flow-nexus-bootstrap-${place}: Configure.Nexus answered:" >&2; printf '%s\n' "$answer" >&2; exit 1 ;;
+      esac
+
+      after=$("$meta" Configuration)
+      printf '%s\n' "$after"
+      case $after in
+        "Configuration.{ { $nexus }"*) ;;
+        *) echo "flow-nexus-bootstrap-${place}: the Configuration read back does not hold the request's Nexus values" >&2; exit 1 ;;
+      esac
+    '';
+  };
+
+  codexEndpoint = lib.types.submodule {
+    options = {
+      clientPath = lib.mkOption {
+        type = pathOrEmpty;
+        description = "ClientPath: the Codex client Flow runs for this endpoint.";
+      };
+      home = lib.mkOption {
+        type = pathOrEmpty;
+        description = "Home: the endpoint's CODEX_HOME.";
+      };
+      controlSocketPath = lib.mkOption {
+        type = pathOrEmpty;
+        description = "ControlSocketPath: the endpoint's app-server control socket.";
+      };
+      models = lib.mkOption {
+        type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9._-]+");
+        description = "The models this endpoint serves; no model is on both endpoints.";
+      };
+    };
+  };
+  # The endpoint no model selects, as each running place carries one.
+  unusedEndpoint = {
+    clientPath = "";
+    home = "";
+    controlSocketPath = "";
+    models = [ ];
+  };
+  harnessProfile = lib.types.submodule {
+    options = {
+      kind = lib.mkOption { type = lib.types.enum [ "Claude" "Codex" ]; };
+      sigils = lib.mkOption { type = lib.types.listOf (lib.types.strMatching "[^ «»]+"); };
+      interruptKeys = lib.mkOption { type = lib.types.listOf (lib.types.strMatching "[a-z]+"); };
+      submitKeys = lib.mkOption { type = lib.types.listOf (lib.types.strMatching "[a-z]+"); };
+    };
+  };
+  under = directory: path: lib.hasPrefix "${directory}/" path;
 in
 {
   imports = [
@@ -54,16 +184,86 @@ in
     ./herdr-sessions.nix
     ./curriculum-instances.nix
     (import ./flow-nexus-place.nix {
-      version = "0.60.9";
+      inherit version;
       slug = "0609";
     })
   ];
 
   options.criomosHome.flow0609.nexusConfiguration = {
+    sourceRoot = lib.mkOption {
+      type = absolute;
+      default = "${config.home.homeDirectory}/primary";
+      description = "SourceRoot: the workspace, the primary checkout every place works in.";
+    };
+    codexEndpoints = {
+      stable = lib.mkOption {
+        type = codexEndpoint;
+        default = unusedEndpoint;
+        description = "The stable CodexEndpoint; by default unused, as the current place's is.";
+      };
+      next = lib.mkOption {
+        type = codexEndpoint;
+        default = {
+          clientPath = "${codexCandidate.clientPackage}/bin/codex-next-flow-client";
+          home = codexCandidate.homeDirectory;
+          controlSocketPath = codexCandidate.socket;
+          models = [
+            "gpt-6-luna"
+            "gpt-6.2-sol"
+            "gpt-6.2-astra"
+            "gpt-6.1-terra"
+          ];
+        };
+        description = "The next CodexEndpoint: by default the Codex app-server Home declares as the next candidate (codex-next-candidate.nix), serving the Codex models the running places' model table names.";
+      };
+    };
+    harnessProfiles = lib.mkOption {
+      type = lib.types.listOf harnessProfile;
+      default = [
+        {
+          kind = "Claude";
+          sigils = [ "/" "!" "#" ];
+          interruptKeys = [ "esc" "esc" ];
+          submitKeys = [ "enter" ];
+        }
+        {
+          kind = "Codex";
+          sigils = [ "/" "!" ];
+          interruptKeys = [ "esc" ];
+          submitKeys = [ ];
+        }
+      ];
+      description = "HarnessProfiles: each harness's command sigils, interrupt keys and submit keys.";
+    };
+    metaAspects = lib.mkOption {
+      type = lib.types.listOf (lib.types.enum [ "Psyche" "Mind" "Field" ]);
+      default = [ "Psyche" ];
+      description = "MetaAspects.";
+    };
+    messageNexusPath = lib.mkOption {
+      type = lib.types.nullOr absolute;
+      default = null;
+      description = "MessageNexusPath; null leaves the Message route unconfigured.";
+    };
+    messageNexusBinary = lib.mkOption {
+      type = lib.types.nullOr absolute;
+      default = null;
+      description = "MessageNexusBinary; null leaves it unconfigured.";
+    };
     curriculumNexusPath = lib.mkOption {
-      type = lib.types.strMatching "[^/].*";
+      type = lib.types.strMatching "[A-Za-z0-9._-][A-Za-z0-9/._-]*";
       default = config.criomosHome.curriculumInstances.${place}.socket;
       description = "CurriculumNexusPath: the dedicated Curriculum's socket, as a path under the user's runtime directory; written absolute.";
+    };
+    lease = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 60;
+      description = "Lease: the pane lock's duration in seconds.";
+    };
+    presentationPrompt = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "PresentationPrompt; null configures none.";
     };
     herdrSessionName = lib.mkOption {
       type = lib.types.strMatching "[A-Za-z0-9._-]+";
@@ -78,12 +278,39 @@ in
     file = lib.mkOption {
       type = absolute;
       readOnly = true;
-      default = "${configHome}/nexus/${place}/configure-nexus.datom";
-      description = "Where the three values are written, pending the implementer's word on how 0.60.9 reads its initial typed datom.";
+      default = "${bootstrapDirectory}/configure-nexus.datom";
+      description = "Where the complete Configure.Nexus request is written at activation, in a directory no daemon reads.";
+    };
+    bootstrap = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      default = bootstrap;
+      description = "The helper that sends the request once, with this place's versioned flow-meta; linked beside the request, never run by activation.";
     };
   };
 
   config = {
+    assertions = lib.mkIf flow.enable [
+      {
+        assertion = lib.all (model: !(builtins.elem model selection.codexEndpoints.next.models)) selection.codexEndpoints.stable.models;
+        message = "criomosHome.flow0609.nexusConfiguration: a model is on both Codex endpoints; Flow refuses the request.";
+      }
+      {
+        assertion = lib.all (
+          endpoint: endpoint.models == [ ] || lib.all (path: path != "") [ endpoint.clientPath endpoint.home endpoint.controlSocketPath ]
+        ) (lib.attrValues selection.codexEndpoints);
+        message = "criomosHome.flow0609.nexusConfiguration: a Codex endpoint that serves a model names its client, home and socket.";
+      }
+      {
+        assertion = !(lib.any (directory: under directory selection.file) [
+          configHome
+          stateRoot
+          selection.herdrConfigRoot
+        ]);
+        message = "criomosHome.flow0609.nexusConfiguration.file lies where a daemon of ${place} reads.";
+      }
+    ];
+
     criomosHome.flow0609 = {
       inherit place;
       isolation = place;
@@ -152,17 +379,21 @@ in
       };
     };
 
-    # The three values, written beside the place file at every activation;
-    # the runtime root is the user manager's %t, named by the uid since a
-    # Lojix activation runs without XDG_RUNTIME_DIR.
-    home.activation.flowNexusSelection0609 = lib.mkIf flow.enable (
+    # The complete request, written at every activation; the runtime root is
+    # the user manager's %t, named by the uid since a Lojix activation runs
+    # without XDG_RUNTIME_DIR. Its helper lies beside it.
+    home.activation.flowNexusRequest0609 = lib.mkIf flow.enable (
       lib.hm.dag.entryBetween [ "reloadSystemd" ] [ "writeBoundary" ] ''
         runtimeRoot="/run/user/$(id -u)"
-        selectionDatom="$(mktemp)"
-        printf '%s\n' "${selectionText}" > "$selectionDatom"
-        run ${pkgs.coreutils}/bin/install -D -m 0600 "$selectionDatom" "${selection.file}"
-        rm -f "$selectionDatom"
+        request="$(mktemp)"
+        ${pkgs.gnused}/bin/sed "s|${runtimeRootMark}|$runtimeRoot|g" ${requestTemplate} > "$request"
+        run ${pkgs.coreutils}/bin/install -D -m 0600 "$request" ${lib.escapeShellArg selection.file}
+        rm -f "$request"
       ''
     );
+    home.file = lib.mkIf flow.enable {
+      "${lib.removePrefix "${config.home.homeDirectory}/" bootstrapDirectory}/flow-nexus-bootstrap-${place}".source =
+        "${bootstrap}/bin/flow-nexus-bootstrap-${place}";
+    };
   };
 }
