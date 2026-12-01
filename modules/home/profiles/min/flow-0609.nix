@@ -450,6 +450,11 @@ in
         package = herdr;
         roots = place;
         configRoot = selection.herdrConfigRoot;
+        # The session's panes run the patched Claude 2.1.333
+        # (packages.claude-code-v0609, the paste formatter patch) first on
+        # their PATH. The Flow Nexus, the shared app-server and every other
+        # profile keep the stock claude-code.
+        pathPrefix = [ "${inputs.self.packages.${system}.claude-code-v0609}/bin" ];
       };
     };
 

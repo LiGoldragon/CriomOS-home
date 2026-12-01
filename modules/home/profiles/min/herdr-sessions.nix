@@ -45,6 +45,11 @@ let
           type = lib.types.str;
           description = "The isolated root set (criomosHome.isolatedRoots) whose HOME, state and runtime roots and PATH the server runs under: those of the Flow Nexus driving it, so its panes share them.";
         };
+        pathPrefix = lib.mkOption {
+          type = lib.types.listOf absolute;
+          default = [ ];
+          description = "Directories put before the root set's PATH on this server alone, and so on its panes: a harness executable the session selects. The root set, and every other unit under it, keeps its own PATH.";
+        };
         configRoot = lib.mkOption {
           type = absolute;
           description = "The server's XDG_CONFIG_HOME, where its session's sockets lie: the HerdrConfigRoot of the Flow Nexus driving it, and no root set's configuration home.";
@@ -114,9 +119,14 @@ in
           Type = "exec";
           WorkingDirectory = roots.workingDirectory;
           ExecStart = isolatedCommand {
-            variables = roots.environment // {
-              XDG_CONFIG_HOME = server.configRoot;
-            };
+            variables =
+              roots.environment
+              // {
+                XDG_CONFIG_HOME = server.configRoot;
+              }
+              // lib.optionalAttrs (server.pathPrefix != [ ]) {
+                PATH = lib.concatStringsSep ":" (server.pathPrefix ++ roots.path);
+              };
             passed = roots.passed;
             argv = [
               "${server.package}/bin/herdr"
