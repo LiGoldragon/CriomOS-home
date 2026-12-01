@@ -58,6 +58,12 @@ in {
     # owned by the user, and auth.json in it a regular file, not a symbolic
     # link, owned by the user with mode 600, or the app-server does not start.
     authReadiness = lib.mkOption { type = lib.types.enum [ "copy" "require" ]; default = "copy"; description = "copy: a missing auth.json is copied from ~/.codex-next before start; require: start only when the home and its auth.json are ready, copying nothing."; };
+    # Settings merged into the home's config.toml beside the permission
+    # defaults, by the same managed merge: declared keys win, every key not
+    # declared stays as Codex or the living left it. Empty leaves the merge
+    # as it was. hexis retracts no key: dropping one leaves its last value
+    # in the file, so going back declares the earlier value explicitly.
+    configuration = lib.mkOption { type = lib.types.attrsOf lib.types.anything; default = { }; description = "Extra config.toml settings for the candidate home, merged with the permission defaults."; };
   };
   config = lib.mkIf (enabled && cfg.enable) {
     home.packages = [ client ];
@@ -68,7 +74,7 @@ in {
       inherit lib pkgs;
       hexis = inputs.hexis.packages.${pkgs.stdenv.hostPlatform.system}.default;
       file = "${candidateHome}/config.toml";
-      declared = import ./codex-permission-defaults.nix;
+      declared = lib.recursiveUpdate (import ./codex-permission-defaults.nix) cfg.configuration;
       modes = { };
     };
     systemd.user.services.${unit} = { Unit.Description = "Codex Remote Control next candidate ${hash}"; Service = { WorkingDirectory = "${config.home.homeDirectory}/primary"; Environment = [ "CODEX_HOME=${candidateHome}" ] ++ lib.optional (cfg.path != null) "PATH=${lib.concatStringsSep ":" cfg.path}"; ExecStartPre = authPreparation.${cfg.authReadiness}; ExecStart = "${package}/bin/codex app-server --remote-control --listen unix://${socket}"; UMask = "0077"; LimitNOFILE = 524288; Restart = "on-failure"; RestartSec = "2s"; }; Install.WantedBy = [ "default.target" ]; };
