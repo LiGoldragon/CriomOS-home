@@ -141,9 +141,16 @@ in
           if server.roots == null then
             {
               WorkingDirectory = "%h";
+              # A pane's shell is the user's (SHELL), an interactive zsh. Its
+              # /etc/zshenv replaces PATH with NixOS's profile PATH unless
+              # __NIXOS_SET_ENVIRONMENT_DONE is set, which the user manager holds
+              # only once the graphical session has imported it. A server started
+              # before that import would lose its pathPrefix in every pane, so a
+              # server with a prefix states that its environment is set.
               Environment = [
                 "PATH=${lib.concatStringsSep ":" (server.pathPrefix ++ [ config.criomosHome.herdr.servicePath ])}"
-              ];
+              ]
+              ++ lib.optionals (server.pathPrefix != [ ]) [ "__NIXOS_SET_ENVIRONMENT_DONE=1" ];
               ExecStart = lib.escapeShellArgs argv;
             }
           else
