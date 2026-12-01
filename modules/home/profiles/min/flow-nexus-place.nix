@@ -95,7 +95,7 @@ let
     pkgs.runCommand "flow-${slug}-place-configuration" { } ''
       mkdir -p $out/nexus/${cfg.place}
       echo '{ ${cfg.place} }' > $out/nexus/flow-nexus.datom
-      ln -s ${placeFile} $out/nexus/${cfg.place}/flow-nexus.signal
+      ln -s ${cfg.clientPlaceFile} $out/nexus/${cfg.place}/flow-nexus.signal
     '';
   # The <version> clients under their versioned names, reaching this
   # version's place: `flow-<version> Metaflows` is `flow
@@ -203,6 +203,12 @@ in
       default = defaultPlaceState;
       defaultText = lib.literalExpression ''if isolation != null then isolatedRoots.<isolation>.stateHome else "''${config.xdg.stateHome}/nexus/<place>"'';
       description = "The place's State, where the Nexus opens its Store (flow.sema), as the place file names it. By default an isolated version's state root, else the shared place's state directory. Another directory is made elsewhere (criomosHome.ownedDirectories) before the place file is written.";
+    };
+    clientPlaceFile = lib.mkOption {
+      type = lib.types.strMatching "/.+";
+      default = placeFile;
+      defaultText = lib.literalExpression ''"<configuration home>/nexus/<place>/flow-nexus.signal"'';
+      description = "The place file this version's clients read, through their configuration's link. By default the daemon's own; another path is written with the same place at the same activation step, so clients built against an earlier location keep their store paths and reach the same place.";
     };
     path = lib.mkOption {
       type = lib.types.nullOr (lib.types.listOf (lib.types.strMatching "/.+"));
@@ -332,8 +338,12 @@ in
           runtimeRoot="/run/user/$(id -u)"
           placeDatom="$(mktemp)"
           printf '%s\n' "${placeText}" > "$placeDatom"
+          ${lib.optionalString (!isolated) "run mkdir -p ${lib.escapeShellArg placeDirectory}"}
           run ${nexusConfigure}/bin/nexus-configure "Compile.{ «$placeDatom» «${placeFile}» }"
-          rm -f "$placeDatom"
+          ${lib.optionalString (cfg.clientPlaceFile != placeFile) ''
+            run mkdir -p ${lib.escapeShellArg (dirOf cfg.clientPlaceFile)}
+            run ${nexusConfigure}/bin/nexus-configure "Compile.{ «$placeDatom» «${cfg.clientPlaceFile}» }"
+          ''}          rm -f "$placeDatom"
           ''
           + receiptWaitStep
         );

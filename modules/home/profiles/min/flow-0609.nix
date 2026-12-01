@@ -398,6 +398,11 @@ in
       # $XDG_CONFIG_HOME/nexus/v0609, and its Runtime and State as before.
       isolation = null;
       path = toolPath;
+      # Its clients keep reading the place file where the isolated roots
+      # held it, written with the same place at every activation, so their
+      # store paths, the bare flow and flow-meta, and the shared
+      # app-server's PATH stay as they are.
+      clientPlaceFile = "${config.xdg.configHome}/nexus-${place}/nexus/${place}/flow-nexus.signal";
       stableHook = false;
       # A Store of its own, made empty by the ownedDirectories step before
       # the place file names it.
