@@ -417,6 +417,13 @@ in
       };
     };
 
+    # The shared app-server's tool commands run on v0609's own PATH, the
+    # roots' list above: v0609's place clients first, so a bare flow and
+    # flow-meta in its threads reach v0609, then the same Herdr, then the
+    # reviewed utility directories, with no ~/.local/bin and no NEXT
+    # directory. Its home, listener and Codex stay as they are.
+    criomosHome.codexNextCandidate.path = lib.mkIf flow.enable config.criomosHome.isolatedRoots.${place}.path;
+
     # The Store's directory, after its parent, the roots' state root
     # (parent-first), so it stands before the place file names it and before
     # any unit starts.

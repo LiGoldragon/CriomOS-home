@@ -23,6 +23,10 @@ in {
     socket = lib.mkOption { type = lib.types.str; readOnly = true; default = socket; description = "The candidate app-server's control socket."; };
     remoteClientPackage = lib.mkOption { type = lib.types.package; readOnly = true; default = client; };
     unit = lib.mkOption { type = lib.types.str; readOnly = true; default = unit; };
+    # The app-server's PATH, which its tool commands inherit, so a bare
+    # flow in one of its threads resolves through it. Null leaves the unit
+    # as it was, on the user manager's PATH.
+    path = lib.mkOption { type = lib.types.nullOr (lib.types.listOf (lib.types.strMatching "/.+")); default = null; description = "The app-server's PATH, in order; null passes the user manager's PATH through."; };
   };
   config = lib.mkIf (enabled && cfg.enable) {
     home.packages = [ client ];
@@ -36,6 +40,6 @@ in {
       declared = import ./codex-permission-defaults.nix;
       modes = { };
     };
-    systemd.user.services.${unit} = { Unit.Description = "Codex Remote Control next candidate ${hash}"; Service = { WorkingDirectory = "${config.home.homeDirectory}/primary"; Environment = [ "CODEX_HOME=${candidateHome}" ]; ExecStartPre = "${pkgs.bash}/bin/bash -c 'set -eu; mkdir -p ${candidateHome}; for f in auth.json; do if [ ! -e ${candidateHome}/$f ] && [ -f ${config.home.homeDirectory}/.codex-next/$f ]; then install -m600 ${config.home.homeDirectory}/.codex-next/$f ${candidateHome}/$f; fi; done'"; ExecStart = "${package}/bin/codex app-server --remote-control --listen unix://${socket}"; UMask = "0077"; LimitNOFILE = 524288; Restart = "on-failure"; RestartSec = "2s"; }; Install.WantedBy = [ "default.target" ]; };
+    systemd.user.services.${unit} = { Unit.Description = "Codex Remote Control next candidate ${hash}"; Service = { WorkingDirectory = "${config.home.homeDirectory}/primary"; Environment = [ "CODEX_HOME=${candidateHome}" ] ++ lib.optional (cfg.path != null) "PATH=${lib.concatStringsSep ":" cfg.path}"; ExecStartPre = "${pkgs.bash}/bin/bash -c 'set -eu; mkdir -p ${candidateHome}; for f in auth.json; do if [ ! -e ${candidateHome}/$f ] && [ -f ${config.home.homeDirectory}/.codex-next/$f ]; then install -m600 ${config.home.homeDirectory}/.codex-next/$f ${candidateHome}/$f; fi; done'"; ExecStart = "${package}/bin/codex app-server --remote-control --listen unix://${socket}"; UMask = "0077"; LimitNOFILE = 524288; Restart = "on-failure"; RestartSec = "2s"; }; Install.WantedBy = [ "default.target" ]; };
   };
 }
