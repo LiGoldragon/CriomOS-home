@@ -201,11 +201,6 @@ let
     };
   };
   under = directory: path: lib.hasPrefix "${directory}/" path;
-  claudeLogin = pkgs.writeShellScriptBin "claude" ''
-    export HOME=${lib.escapeShellArg config.home.homeDirectory}
-    unset CLAUDE_CONFIG_DIR
-    exec ${config.criomos.corePackages.claude}/bin/claude "$@"
-  '';
 in
 {
   imports = [
@@ -350,11 +345,9 @@ in
       };
     };
 
-    # The panes of this place run claude through the user's own login: the
-    # wrapper alone sets HOME to the user's home and drops CLAUDE_CONFIG_DIR,
-    # then runs the Claude Code that Home declares. It is first on the PATH of
-    # this place's Flow Nexus and Herdr server only; the Herdr session still
-    # comes from the typed configuration root, not from PATH.
+    # HOME is the user's own home, as the main Nexus runs with, so Claude's
+    # login and transcripts stay where they always have; the set does not own
+    # or create it. Place, configuration, state and runtime stay v0609's own.
     # The Nexus's own roots, which its Herdr server shares but for its
     # configuration root. XDG_CONFIG_HOME holds the place file,
     # nexus/v0609/flow-nexus.signal, which the daemon reads at start. PATH
@@ -363,12 +356,12 @@ in
     # links are.
     criomosHome.isolatedRoots = lib.mkIf flow.enable {
       ${place} = {
-        home = "${stateRoot}/home";
+        home = config.home.homeDirectory;
+        ownsHome = false;
         inherit configHome;
         stateHome = stateRoot;
         runtimeHome = "nexus/${place}";
         path = [
-          "${claudeLogin}/bin"
           "${flow.placeClients}/bin"
           "${config.criomosHome.herdrSessions.${selection.herdrSessionName}.package}/bin"
           "${config.home.profileDirectory}/bin"

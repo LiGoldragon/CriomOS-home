@@ -31,8 +31,7 @@ let
   parentFirst = lib.sort lib.lessThan;
   # A set's three directories by absolute path; its runtime root lies under
   # the user's runtime directory.
-  absoluteRoots = set: [
-    set.home
+  absoluteRoots = set: lib.optional set.ownsHome set.home ++ [
     set.configHome
     set.stateHome
   ];
@@ -43,6 +42,11 @@ let
         home = lib.mkOption {
           type = absolute;
           description = "HOME.";
+        };
+        ownsHome = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Whether HOME is a directory of this set, made and kept by it; false where HOME is the user's own home, which the set never creates or changes.";
         };
         configHome = lib.mkOption {
           type = absolute;
