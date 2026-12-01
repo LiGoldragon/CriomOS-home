@@ -3,8 +3,9 @@
 # roots and PATH, under env -i. It drives its own Herdr server, session
 # v0609, and composes through its own Curriculum, the one its flake pins.
 # It reaches no unit, socket, directory or link of the incumbent, and falls
-# back to none: the bare flow, flow-meta and flow-hook stay where
-# flow-current.nix and flow-0607.nix put them.
+# back to none. The bare flow and flow-meta are its own place clients
+# (flowCurrent, below); flow-hook, flow-old and flow-meta-old stay where
+# flow-0607.nix puts them.
 #
 # Its Memory starts unconfigured. Home renders its one initial request,
 # Configure.Nexus, whole, from the options of nexusConfiguration: SourceRoot,
@@ -428,6 +429,14 @@ in
     # copies none in: it starts only when that home and its auth.json are
     # ready, and otherwise fails closed.
     criomosHome.codexNextCandidate.authReadiness = lib.mkIf flow.enable "require";
+
+    # The bare flow and flow-meta (~/.local/bin, flow-0607.nix) reach
+    # v0609: its place clients, by their bare names.
+    criomosHome.flowCurrent = lib.mkIf flow.enable {
+      directory = "${flow.placeClients}/bin";
+      flow = "flow";
+      flowMeta = "flow-meta";
+    };
 
     # The Store's directory, after its parent, the roots' state root
     # (parent-first), so it stands before the place file names it and before
