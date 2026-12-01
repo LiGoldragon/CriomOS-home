@@ -52,12 +52,13 @@ let
         }
       ];
     }).config;
-  execStart = config.systemd.user.services.herdr-fixture.Service.ExecStart;
-  incumbent = config.systemd.user.services.herdr-incumbent.Service.ExecStart;
+  execStart = builtins.head (lib.toList config.systemd.user.services.herdr-fixture.Service.ExecStart);
+  incumbent = lib.toList config.systemd.user.services.herdr-incumbent.Service.ExecStart;
 in
 assert
-  incumbent
-  == "${pkgs.coreutils}/bin/env -i HOME=\${HOME} PATH=/fixture/bin:${paired}/bin XDG_CONFIG_HOME=/fixture/incumbent XDG_RUNTIME_DIR=%t/place XDG_STATE_HOME=/fixture/state ${paired}/bin/herdr --session incumbent server";
+  incumbent == [
+    "${pkgs.coreutils}/bin/env -i HOME=\${HOME} PATH=/fixture/bin:${paired}/bin XDG_CONFIG_HOME=/fixture/incumbent XDG_RUNTIME_DIR=%t/place XDG_STATE_HOME=/fixture/state ${paired}/bin/herdr --session incumbent server"
+  ];
 pkgs.runCommand "herdr-pane-session-xdg" { nativeBuildInputs = [ pkgs.python3 ]; } ''
   python ${./pane-env.py} ${lib.escapeShellArg execStart} ${paired}/bin/herdr ${pkgs.bash}/bin/bash
   touch "$out"

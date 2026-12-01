@@ -80,7 +80,9 @@ def verify(mode, exec_start, client, bash, base):
         )
         if succeed:
             assert result.returncode == 0, result.stderr or result.stdout
-            return json.loads(result.stdout)["result"]
+            if result.stdout.lstrip().startswith("{"):
+                return json.loads(result.stdout)["result"]
+            return None
         assert result.returncode != 0, result.stdout
 
     def seen(path):

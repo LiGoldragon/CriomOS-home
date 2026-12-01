@@ -20,8 +20,9 @@ let
     saved=()
     ${lib.concatStringsSep "\n" (
       lib.mapAttrsToList (source: target: ''
-        if [[ -v ${source} ]]; then
-          saved+=("${target}=$${source}")
+        name=${lib.escapeShellArg source}
+        if [[ -v $name ]]; then
+          saved+=(${lib.escapeShellArg target}="''${!name}")
         fi
       '') retainAs
     )}
