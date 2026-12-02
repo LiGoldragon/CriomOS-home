@@ -2455,11 +2455,11 @@
         "translator": "translator"
       },
       "locked": {
-        "lastModified": 1796170364,
-        "narHash": "sha256-96qCPf3TNf9FFA5swW2QjyeVMQwKD2MJnk54OIhQB5k=",
+        "lastModified": 1796172451,
+        "narHash": "sha256-ykiTZZq3f+D90s46qARwiIL0EAwMolcLIy1/iBWQtFI=",
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "6b3b9017af2b316699af07d3d08b4bf41cd094ab",
+        "rev": "ffc667426f0504bd6ab1bddda9a8f74c26c690ad",
         "type": "github"
       },
       "original": {
