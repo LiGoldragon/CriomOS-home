@@ -40,15 +40,17 @@ in
     # v0609's tracked Curriculum, beside the sealed one 0.60.10 is
     # configured with.
     ./flow-0609-tracked-curriculum.nix
-    # Flow 0.61.0, at a place of its own, its version spelled with hyphens
-    # since a place name is a Datom token: its own sockets, Store, Herdr
-    # session and Curriculum. Its Memory starts unconfigured; its bootstrap
-    # configures it once.
+    # Flow 0.62.1, at the place next (vision:versioning:0, "Places"): the
+    # place a new version is tested at beside the stable one, with its own
+    # sockets, Store, Herdr session and Curriculum. A later Flow revision
+    # takes this entry and keeps the place, so it opens the same Store and
+    # drives the same Herdr session. Its Memory starts unconfigured; its
+    # bootstrap configures it once.
     (import ./flow-version.nix {
-      version = "0.61.0";
-      slug = "0.61.0";
-      place = "flow-0-61-0";
-      input = "flow-0-61-0";
+      version = "0.62.1";
+      slug = "0.62.1";
+      place = "next";
+      input = "flow-0-62-1";
       # The flow MCP beside each of its threads (vision:flow-mcp:0).
       flowMcpInput = "flow-mcp";
     })
@@ -82,7 +84,7 @@ in
   config = {
     criomosHome.flowWrappers = {
       flow = "0.60.10";
-      flow-next = "0.61.0";
+      flow-next = "0.62.1";
     };
 
     assertions = lib.mapAttrsToList (name: version: {
