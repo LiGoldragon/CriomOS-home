@@ -1300,7 +1300,7 @@
     "ethos-zero": {
       "inputs": {
         "base": [
-          "flow-0-60-11",
+          "flow-0-61-0",
           "translator",
           "base"
         ],
@@ -1418,7 +1418,7 @@
     "fenix_10": {
       "inputs": {
         "nixpkgs": [
-          "flow-0-60-11",
+          "flow-0-61-0",
           "base",
           "nixpkgs"
         ],
@@ -1441,7 +1441,7 @@
     "fenix_11": {
       "inputs": {
         "nixpkgs": [
-          "flow-0-60-11",
+          "flow-0-61-0",
           "migration-predecessor",
           "nixpkgs"
         ],
@@ -1464,7 +1464,7 @@
     "fenix_12": {
       "inputs": {
         "nixpkgs": [
-          "flow-0-60-11",
+          "flow-0-61-0",
           "migration-predecessor",
           "unconfigured-flow",
           "nixpkgs"
@@ -2446,7 +2446,7 @@
         "type": "github"
       }
     },
-    "flow-0-60-11": {
+    "flow-0-61-0": {
       "inputs": {
         "base": "base_5",
         "curriculum": "curriculum",
@@ -4118,7 +4118,7 @@
         "field-clj": "field-clj",
         "field-luna-research-source": "field-luna-research-source",
         "field-monitoring-source": "field-monitoring-source",
-        "flow-0-60-11": "flow-0-60-11",
+        "flow-0-61-0": "flow-0-61-0",
         "flow-0607": "flow-0607",
         "flow-0609": "flow-0609",
         "flow-0609-clients": "flow-0609-clients",
@@ -5724,7 +5724,7 @@
     "translator": {
       "inputs": {
         "base": [
-          "flow-0-60-11",
+          "flow-0-61-0",
           "base"
         ],
         "ethos-zero": "ethos-zero"

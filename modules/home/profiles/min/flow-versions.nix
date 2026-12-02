@@ -40,15 +40,15 @@ in
     # v0609's tracked Curriculum, beside the sealed one 0.60.10 is
     # configured with.
     ./flow-0609-tracked-curriculum.nix
-    # Flow 0.60.11, at a place of its own, its version spelled with hyphens
+    # Flow 0.61.0, at a place of its own, its version spelled with hyphens
     # since a place name is a Datom token: its own sockets, Store, Herdr
     # session and Curriculum. Its Memory starts unconfigured; its bootstrap
     # configures it once.
     (import ./flow-version.nix {
-      version = "0.60.11";
-      slug = "0.60.11";
-      place = "flow-0-60-11";
-      input = "flow-0-60-11";
+      version = "0.61.0";
+      slug = "0.61.0";
+      place = "flow-0-61-0";
+      input = "flow-0-61-0";
     })
   ];
 
@@ -80,7 +80,7 @@ in
   config = {
     criomosHome.flowWrappers = {
       flow = "0.60.10";
-      flow-next = "0.60.11";
+      flow-next = "0.61.0";
     };
 
     assertions = lib.mapAttrsToList (name: version: {

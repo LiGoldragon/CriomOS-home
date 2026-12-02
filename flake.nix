@@ -133,10 +133,10 @@
     # (modules/home/profiles/min/flow-versions.nix). It follows no Home input.
     flow-0609.url = "github:LiGoldragon/flow";
 
-    # Flow 0.60.11, its unit flow-nexus-0.60.11, locked at that version's
+    # Flow 0.61.0, its unit flow-nexus-0.61.0, locked at that version's
     # commit (modules/home/profiles/min/flow-versions.nix). It follows no
     # Home input.
-    flow-0-60-11.url = "github:LiGoldragon/flow";
+    flow-0-61-0.url = "github:LiGoldragon/flow";
 
     # v0609's clients and flow-hook: the Flow revision they were first built
     # from, while a later daemon-only revision runs the Nexus

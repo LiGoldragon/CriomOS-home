@@ -5,7 +5,7 @@ let
   # (profiles/min/flow-versions.nix), imported only where Home has their
   # inputs: a lock without them evaluates nothing of it.
   flowVersions =
-    if inputs ? "flow-0609" && inputs ? "flow-0-60-11" then [ ./profiles/min/flow-versions.nix ] else [ ];
+    if inputs ? "flow-0609" && inputs ? "flow-0-61-0" then [ ./profiles/min/flow-versions.nix ] else [ ];
 in
 
 # homeModules.default — top aggregate for the CriomOS home profile.
