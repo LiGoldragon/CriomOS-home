@@ -129,13 +129,18 @@
     # every repository on the base shares.
     flow-0607.url = "github:LiGoldragon/flow";
 
-    # Flow 0.60.9 at its own place, v0609, beside every running version
-    # (modules/home/profiles/min/flow-0609.nix). It follows no Home input.
+    # Flow 0.60.10, at the place v0609, its unit flow-nexus-0.60.10
+    # (modules/home/profiles/min/flow-versions.nix). It follows no Home input.
     flow-0609.url = "github:LiGoldragon/flow";
+
+    # Flow 0.60.11, its unit flow-nexus-0.60.11, locked at that version's
+    # commit (modules/home/profiles/min/flow-versions.nix). It follows no
+    # Home input.
+    flow-0-60-11.url = "github:LiGoldragon/flow";
 
     # v0609's clients and flow-hook: the Flow revision they were first built
     # from, while a later daemon-only revision runs the Nexus
-    # (criomosHome.flow0609.clientRuntime). Its flow, flow-meta and flow-hook
+    # (criomosHome.flow0609.clientRuntime, flow-versions.nix). Its flow, flow-meta and flow-hook
     # are byte-identical to the daemon revision's, so the clients' store paths
     # and the shared app-server's PATH stay as they are. It follows no input.
     flow-0609-clients.url = "github:LiGoldragon/flow";
@@ -204,7 +209,7 @@
     # Herdr supplies its official tagged flake; Orca uses official Linux artifacts.
     herdr.url = "github:herdrdev/herdr";
     # The Herdr 0.8.2 the Flow 0.60.9 place pins, with its own lock, and
-    # patches for its own server and PATH (modules/home/profiles/min/flow-0609.nix).
+    # patches for its own server and PATH (modules/home/profiles/min/flow-version.nix).
     herdr-0609.url = "github:herdrdev/herdr/9eb521456ac0d19d3ab3d9d7cea3cca10baa8a4c";
 
     # Google Workspace CLI for no-MCP assistant access to Gmail, Drive,

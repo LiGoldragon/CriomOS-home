@@ -1,9 +1,11 @@
 { flake, inputs, ... }:
 
 let
-  # Flow 0.60.9 at its own place, imported only where Home has its input: a
-  # lock without flow-0609 evaluates nothing of it.
-  flow0609 = if inputs ? "flow-0609" then [ ./profiles/min/flow-0609.nix ] else [ ];
+  # The Flow versions that run, each its own unit, and the wrappers
+  # (profiles/min/flow-versions.nix), imported only where Home has their
+  # inputs: a lock without them evaluates nothing of it.
+  flowVersions =
+    if inputs ? "flow-0609" && inputs ? "flow-0-60-11" then [ ./profiles/min/flow-versions.nix ] else [ ];
 in
 
 # homeModules.default — top aggregate for the CriomOS home profile.
@@ -129,7 +131,7 @@ in
     ./profiles/max/browser-use.nix
     ./neovim/neovim
   ]
-  ++ flow0609;
+  ++ flowVersions;
 
   config = {
     # The writer keeps the ownership record the source cutover began, and

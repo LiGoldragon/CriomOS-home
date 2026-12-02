@@ -63,7 +63,7 @@ in
 
   config = lib.mkIf (sizeAtLeast "Min" && cfg.places != [ ]) {
     xdg.configFile."user-tmpfiles.d/nexus-places.conf" = {
-      text = lib.concatMapStrings (path: directory path + "\n") (roots ++ lib.concatMap place cfg.places);
+      text = lib.concatMapStrings (path: directory path + "\n") (roots ++ lib.concatMap place (lib.unique cfg.places));
       onChange = ''
         run env XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
           ${pkgs.systemd}/bin/systemd-tmpfiles --user --create "${config.xdg.configHome}/user-tmpfiles.d/nexus-places.conf"

@@ -14,7 +14,6 @@ in
       version = "0.60.7";
       slug = "0607";
     })
-    ./flow-current.nix
   ];
 
   criomosHome.flow0607 = {
@@ -37,12 +36,8 @@ in
 
   home.packages = [ config.criomosHome.flow0607.clients ];
 
-  # The bare flow and flow-meta reach the current Nexus (flow-current.nix);
-  # this version's own clients stay as flow-old and flow-meta-old.
-  home.file.".local/bin/flow".source = config.lib.file.mkOutOfStoreSymlink
-    "${config.criomosHome.flowCurrent.directory}/${config.criomosHome.flowCurrent.flow}";
-  home.file.".local/bin/flow-meta".source = config.lib.file.mkOutOfStoreSymlink
-    "${config.criomosHome.flowCurrent.directory}/${config.criomosHome.flowCurrent.flowMeta}";
+  # The bare flow and flow-meta are wrappers (flow-versions.nix); this
+  # version's own clients stay as flow-old and flow-meta-old.
   home.file.".local/bin/flow-old".source = "${config.criomosHome.flow0607.package}/bin/flow";
   home.file.".local/bin/flow-meta-old".source = "${config.criomosHome.flow0607.package}/bin/flow-meta";
 

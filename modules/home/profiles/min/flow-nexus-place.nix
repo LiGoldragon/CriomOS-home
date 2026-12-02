@@ -47,7 +47,16 @@
 # Store apart from its roots' state root, and a native prompt-receipt wait
 # (nativePromptReceiptWaitMilliseconds), written beside its place file by the
 # same activation step. Left at their defaults, nothing rendered changes.
-{ version, slug }:
+#
+# The unit is flow-nexus-<version> (unitName), named by the component and the
+# version; a version first deployed under its slug keeps that name until its
+# unit is renamed.
+{
+  version,
+  slug,
+  unitName ? "flow-nexus-${slug}",
+  input ? "flow-${slug}",
+}:
 {
   config,
   inputs,
@@ -71,10 +80,10 @@ let
   # across versions; Home points it at the version holding stableHook.
   stableHookPath = ".local/bin/flow-hook";
   # Flow <version>, built once: its executable holds no configuration.
-  runtime = inputs."flow-${slug}".packages.${system}.default;
+  runtime = inputs.${input}.packages.${system}.default;
   # translator's nexus-configure, the one tool that compiles a place written
   # in datom into the place file every Nexus reads at start.
-  nexusConfigure = inputs."flow-${slug}".packages.${system}.nexus-configure;
+  nexusConfigure = inputs.${input}.packages.${system}.nexus-configure;
   # Place is deployment location data, encoded by the translator.
   text = value: "«${value}»";
   # The place file of this version's place, where the Nexus reads it: under
@@ -103,7 +112,7 @@ let
   versionedCli =
     name: raw:
     pkgs.writeShellScript name ''
-      XDG_CONFIG_HOME=${placeConfiguration} exec ${cfg.clientRuntime}/bin/${raw} "$*"
+      XDG_CONFIG_HOME=${placeConfiguration} exec ${cfg.clientRuntime}/bin/${raw} "$@"
     '';
   clients = pkgs.runCommand "flow-${slug}-clients" { } ''
     mkdir -p $out/bin
@@ -181,7 +190,7 @@ in
     unit = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
-      default = "flow-nexus-${slug}";
+      default = unitName;
     };
     place = lib.mkOption {
       type = lib.types.strMatching "[a-z][a-z0-9-]*";

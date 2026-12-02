@@ -1,26 +1,31 @@
-# Flow 0.60.9 beside the writer at main, at a place of its own, v0609, alone.
+# One Flow version, beside every other, as its own unit (flow-versions.nix
+# lists them): the unit flow-nexus-<version> and the CLIs flow-<version> and
+# flow-meta-<version>, at a place of its own with its own sockets and Store.
 # It runs in the user manager's environment: the user's HOME and XDG roots,
-# its place file at $XDG_CONFIG_HOME/nexus/v0609, its Runtime and State
+# its place file at $XDG_CONFIG_HOME/nexus/<place>, its Runtime and State
 # declared with the other places, and a PATH of its own (toolPath). It
-# drives its own Herdr server, session v0609, also in the user manager's
+# drives its own Herdr server, session <place>, also in the user manager's
 # environment, and composes through its own Curriculum, the one its flake
-# pins.
-# It reaches no unit, socket, directory or link of the incumbent, and falls
-# back to none. The bare flow and flow-meta are its own place clients
-# (flowCurrent, below); flow-hook, flow-old and flow-meta-old stay where
-# flow-0607.nix puts them.
+# pins. It reaches no unit, socket, directory or link of another version,
+# and falls back to none. The bare names are wrappers (flow-versions.nix).
+#
+# `slug` names the version's options (criomosHome.flow<slug>) and its
+# derivations; `place` names its sockets' and Store's directories and its
+# Herdr session and Curriculum. A version first deployed under another name
+# keeps its slug and place, so the store paths of what it runs, and the Herdr
+# session its panes live in, stay as they are.
 #
 # Its Memory starts unconfigured. Home renders its one initial request,
 # Configure.Nexus, whole, from the options of nexusConfiguration: SourceRoot,
 # the stable and next Codex endpoints, the harness profiles, the meta
 # aspects, the Message path and binary, CurriculumNexusPath (this
 # Curriculum's socket), Lease, the presentation prompt, HerdrSessionName
-# (v0609) and HerdrConfigRoot (the user's configuration home, where the
+# (the place) and HerdrConfigRoot (the user's configuration home, where the
 # session's server places its sockets). A Memory configured earlier with
-# another root is given this one by the same request, sent again whole. Flow sets
-# XDG_CONFIG_HOME from HerdrConfigRoot on its Herdr child commands only; the
-# daemon's own environment names no Herdr root, so the session is found from
-# the request or not at all.
+# another root is given this one by the same request, sent again whole. Flow
+# sets XDG_CONFIG_HOME from HerdrConfigRoot on its Herdr child commands only;
+# the daemon's own environment names no Herdr root, so the session is found
+# from the request or not at all.
 #
 # The request is written at every activation (the Curriculum socket lies
 # under the user's runtime directory, which no declaration holds) to
@@ -32,8 +37,19 @@
 # as the one argument, requires Configured.Nexus, and reads Configuration
 # back, requiring the request's Nexus values. Activation never runs it.
 #
-# Home imports this module only when it has a flow-0609 input
-# (modules/home/default.nix), so without one nothing here is evaluated.
+# The shared Codex app-server runs on one version's PATH and accepts one
+# version's Codex wrapper (sharedAppServer); every other version's Codex
+# endpoints stay unused.
+{
+  version,
+  slug,
+  place,
+  input,
+  clientsInput ? input,
+  storeName ? "store",
+  sharedAppServer ? false,
+  isolatedClientPlaceFile ? false,
+}:
 {
   config,
   inputs,
@@ -43,10 +59,9 @@
   ...
 }:
 let
-  place = "v0609";
-  version = "0.60.9";
   system = pkgs.stdenv.hostPlatform.system;
-  flow = config.criomosHome.flow0609;
+  flow = config.criomosHome.${optionName};
+  optionName = "flow${slug}";
   selection = flow.nexusConfiguration;
   stateRoot = "${config.xdg.stateHome}/nexus/${place}";
   # The Flow place's State, its Store's directory (storeName), under the
@@ -57,7 +72,7 @@ let
   # Where the request and its helper lie: read by no daemon.
   bootstrapDirectory = "${config.xdg.configHome}/nexus-${place}-bootstrap";
   beliefs = inputs.primary.inputs;
-  curriculumSource = inputs.flow-0609.inputs.curriculum;
+  curriculumSource = inputs.${input}.inputs.curriculum;
   # The Curriculum's sealed content: the roles its revision declares, and
   # each belief source Home's lock holds, copied whole with .git/HEAD
   # holding that source's locked revision, which is the form the
@@ -94,7 +109,7 @@ let
     if plain value then
       value
     else if lib.hasInfix "«" value || lib.hasInfix "»" value then
-      throw "criomosHome.flow0609.nexusConfiguration: ${value} holds a guillemet."
+      throw "criomosHome.${optionName}.nexusConfiguration: ${value} holds a guillemet."
     else
       "«${value}»";
   datomVector = items: if items == [ ] then "[]" else "[ ${lib.concatStringsSep " " items} ]";
@@ -218,7 +233,7 @@ let
   # formatter patch), which the place's panes run before any other Claude.
   claudeV0609 = inputs.self.packages.${system}.claude-code-v0609;
   # The PATH the daemon and the shared app-server's tool commands run on:
-  # v0609's place clients first, so a bare flow and flow-meta reach v0609,
+  # this version's place clients first, so a bare flow and flow-meta reach it,
   # then the pinned Herdr client, then the reviewed utility directories,
   # with no ~/.local/bin. It is the PATH they ran on under the isolated
   # roots, unchanged, so the app-server keeps its unit.
@@ -238,10 +253,10 @@ let
       ../../../../patches/herdr/next-9eb5/codex-executable-selection.patch
     ];
   });
-  # v0609's own Codex wrapper. Its CODEX_HOME is fixed to the one
+  # This version's own Codex wrapper. Its CODEX_HOME is fixed to the one
   # authenticated home of the shared app-server (codex-next-candidate.nix),
-  # and nothing is copied into it. Its PATH holds v0609's place clients
-  # first, so a pane's flow and flow-meta reach v0609. It runs the Codex
+  # and nothing is copied into it. Its PATH holds this version's place clients
+  # first, so a pane's flow and flow-meta reach it. It runs the Codex
   # that app-server runs.
   candidate = config.criomosHome.codexNextCandidate;
   codexWrapper = pkgs.writeShellApplication {
@@ -259,113 +274,114 @@ in
     ./isolated-roots.nix
     ./herdr-sessions.nix
     ./curriculum-instances.nix
-    ./flow-0609-tracked-curriculum.nix
     (import ./flow-nexus-place.nix {
-      inherit version;
-      slug = "0609";
+      inherit version slug input;
+      unitName = "flow-nexus-${version}";
     })
   ];
 
-  options.criomosHome.flow0609.storeName = lib.mkOption {
-    type = lib.types.strMatching "[A-Za-z0-9._-]+";
-    default = "store-a8481a11";
-    description = "The directory of the place's Store under its state root: the Memory the place runs on, kept across Flow revisions, which open it in place. It was named by the first eight characters of the Flow revision that made it.";
-  };
-
-  options.criomosHome.flow0609.codexExecutable = lib.mkOption {
-    type = absolute;
-    readOnly = true;
-    default = codexExecutable;
-    description = "v0609's fixed-home Codex wrapper: the only executable its Herdr server accepts for a Codex launch, and so the ClientPath a v0609 Codex endpoint names.";
-  };
-
-  options.criomosHome.flow0609.nexusConfiguration = {
-    sourceRoot = lib.mkOption {
-      type = absolute;
-      default = "${config.home.homeDirectory}/primary";
-      description = "SourceRoot: the workspace, the primary checkout every place works in.";
-    };
-    codexEndpoints = {
-      stable = lib.mkOption {
-        type = codexEndpoint;
-        default = unusedEndpoint;
-        description = "The stable CodexEndpoint; by default unused, as the current place's is.";
-      };
-      next = lib.mkOption {
-        type = codexEndpoint;
-        default = unusedEndpoint;
-        description = "The next CodexEndpoint: unused at v0609 (the stand-up runs Haiku only), with no models and no path, so it reaches no production app-server.";
-      };
-    };
-    harnessProfiles = lib.mkOption {
-      type = lib.types.listOf harnessProfile;
-      default = [
-        {
-          kind = "Claude";
-          sigils = [ "/" "!" "#" ];
-          interruptKeys = [ "esc" "esc" ];
-          submitKeys = [ "enter" ];
-        }
-        {
-          kind = "Codex";
-          sigils = [ "/" "!" ];
-          interruptKeys = [ "esc" ];
-          submitKeys = [ ];
-        }
-      ];
-      description = "HarnessProfiles: each harness's command sigils, interrupt keys and submit keys.";
-    };
-    metaAspects = lib.mkOption {
-      type = lib.types.listOf (lib.types.enum [ "Psyche" "Mind" "Field" ]);
-      default = [ "Psyche" ];
-      description = "MetaAspects.";
-    };
-    messageNexusPath = lib.mkOption {
-      type = lib.types.nullOr absolute;
-      default = null;
-      description = "MessageNexusPath; null leaves the Message route unconfigured.";
-    };
-    messageNexusBinary = lib.mkOption {
-      type = lib.types.nullOr absolute;
-      default = null;
-      description = "MessageNexusBinary; null leaves it unconfigured.";
-    };
-    curriculumNexusPath = lib.mkOption {
-      type = lib.types.strMatching "[A-Za-z0-9._-][A-Za-z0-9/._-]*";
-      default = config.criomosHome.curriculumInstances.${place}.socket;
-      description = "CurriculumNexusPath: the dedicated Curriculum's socket, as a path under the user's runtime directory; written absolute.";
-    };
-    lease = lib.mkOption {
-      type = lib.types.ints.positive;
-      default = 60;
-      description = "Lease: the pane lock's duration in seconds.";
-    };
-    presentationPrompt = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      description = "PresentationPrompt; null configures none.";
-    };
-    herdrSessionName = lib.mkOption {
+  options.criomosHome.${optionName} = {
+    storeName = lib.mkOption {
       type = lib.types.strMatching "[A-Za-z0-9._-]+";
-      default = place;
-      description = "HerdrSessionName: the dedicated Herdr server's named session.";
+      default = storeName;
+      description = "The directory of the place's Store under its state root: the Memory the place runs on, kept across Flow revisions, which open it in place.";
     };
-    herdrConfigRoot = lib.mkOption {
-      type = absolute;
-      default = config.xdg.configHome;
-      description = "HerdrConfigRoot: the user's configuration home, where the session's Herdr server, run in the user manager's environment, places its sockets; Flow sets it as XDG_CONFIG_HOME on its Herdr child commands only.";
-    };
-    file = lib.mkOption {
+
+    codexExecutable = lib.mkOption {
       type = absolute;
       readOnly = true;
-      default = "${bootstrapDirectory}/configure-nexus.datom";
-      description = "Where the complete Configure.Nexus request is written at activation, in a directory no daemon reads.";
+      default = codexExecutable;
+      description = "This version's fixed-home Codex wrapper: the only executable its Herdr server accepts for a Codex launch, and so the ClientPath its Codex endpoint names.";
     };
-    bootstrap = lib.mkOption {
-      type = lib.types.package;
-      readOnly = true;
-      default = bootstrap;
-      description = "The helper that sends the request once, with this place's versioned flow-meta; linked beside the request, never run by activation.";
+
+    nexusConfiguration = {
+      sourceRoot = lib.mkOption {
+        type = absolute;
+        default = "${config.home.homeDirectory}/primary";
+        description = "SourceRoot: the workspace, the primary checkout every place works in.";
+      };
+      codexEndpoints = {
+        stable = lib.mkOption {
+          type = codexEndpoint;
+          default = unusedEndpoint;
+          description = "The stable CodexEndpoint; by default unused, as the current place's is.";
+        };
+        next = lib.mkOption {
+          type = codexEndpoint;
+          default = unusedEndpoint;
+          description = "The next CodexEndpoint: by default unused, with no models and no path, so it reaches no production app-server.";
+        };
+      };
+      harnessProfiles = lib.mkOption {
+        type = lib.types.listOf harnessProfile;
+        default = [
+          {
+            kind = "Claude";
+            sigils = [ "/" "!" "#" ];
+            interruptKeys = [ "esc" "esc" ];
+            submitKeys = [ "enter" ];
+          }
+          {
+            kind = "Codex";
+            sigils = [ "/" "!" ];
+            interruptKeys = [ "esc" ];
+            submitKeys = [ ];
+          }
+        ];
+        description = "HarnessProfiles: each harness's command sigils, interrupt keys and submit keys.";
+      };
+      metaAspects = lib.mkOption {
+        type = lib.types.listOf (lib.types.enum [ "Psyche" "Mind" "Field" ]);
+        default = [ "Psyche" ];
+        description = "MetaAspects.";
+      };
+      messageNexusPath = lib.mkOption {
+        type = lib.types.nullOr absolute;
+        default = null;
+        description = "MessageNexusPath; null leaves the Message route unconfigured.";
+      };
+      messageNexusBinary = lib.mkOption {
+        type = lib.types.nullOr absolute;
+        default = null;
+        description = "MessageNexusBinary; null leaves it unconfigured.";
+      };
+      curriculumNexusPath = lib.mkOption {
+        type = lib.types.strMatching "[A-Za-z0-9._-][A-Za-z0-9/._-]*";
+        default = config.criomosHome.curriculumInstances.${place}.socket;
+        description = "CurriculumNexusPath: the dedicated Curriculum's socket, as a path under the user's runtime directory; written absolute.";
+      };
+      lease = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 60;
+        description = "Lease: the pane lock's duration in seconds.";
+      };
+      presentationPrompt = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        description = "PresentationPrompt; null configures none.";
+      };
+      herdrSessionName = lib.mkOption {
+        type = lib.types.strMatching "[A-Za-z0-9._-]+";
+        default = place;
+        description = "HerdrSessionName: the dedicated Herdr server's named session.";
+      };
+      herdrConfigRoot = lib.mkOption {
+        type = absolute;
+        default = config.xdg.configHome;
+        description = "HerdrConfigRoot: the user's configuration home, where the session's Herdr server, run in the user manager's environment, places its sockets; Flow sets it as XDG_CONFIG_HOME on its Herdr child commands only.";
+      };
+      file = lib.mkOption {
+        type = absolute;
+        readOnly = true;
+        default = "${bootstrapDirectory}/configure-nexus.datom";
+        description = "Where the complete Configure.Nexus request is written at activation, in a directory no daemon reads.";
+      };
+      bootstrap = lib.mkOption {
+        type = lib.types.package;
+        readOnly = true;
+        default = bootstrap;
+        description = "The helper that sends the request once, with this place's versioned flow-meta; linked beside the request, never run by activation.";
+      };
     };
   };
 
@@ -373,13 +389,13 @@ in
     assertions = lib.mkIf flow.enable [
       {
         assertion = lib.all (model: !(builtins.elem model selection.codexEndpoints.next.models)) selection.codexEndpoints.stable.models;
-        message = "criomosHome.flow0609.nexusConfiguration: a model is on both Codex endpoints; Flow refuses the request.";
+        message = "criomosHome.${optionName}.nexusConfiguration: a model is on both Codex endpoints; Flow refuses the request.";
       }
       {
         assertion = lib.all (
           endpoint: endpoint.models == [ ] || lib.all (path: path != "") [ endpoint.clientPath endpoint.home endpoint.controlSocketPath ]
         ) (lib.attrValues selection.codexEndpoints);
-        message = "criomosHome.flow0609.nexusConfiguration: a Codex endpoint that serves a model names its client, home and socket.";
+        message = "criomosHome.${optionName}.nexusConfiguration: a Codex endpoint that serves a model names its client, home and socket.";
       }
       {
         assertion = !(lib.any (directory: under directory selection.file) [
@@ -387,26 +403,27 @@ in
           stateRoot
           "${selection.herdrConfigRoot}/herdr"
         ]);
-        message = "criomosHome.flow0609.nexusConfiguration.file lies where a daemon of ${place} reads.";
+        message = "criomosHome.${optionName}.nexusConfiguration.file lies where a daemon of ${place} reads.";
       }
     ];
 
-    criomosHome.flow0609 = {
+    criomosHome.${optionName} = {
       inherit place;
       # The user manager's environment: HOME, XDG roots and runtime
       # directory as the user's own; its place file at
-      # $XDG_CONFIG_HOME/nexus/v0609, and its Runtime and State as before.
+      # $XDG_CONFIG_HOME/nexus/<place>, and its Runtime and State.
       isolation = null;
       path = toolPath;
-      # Its clients keep reading the place file where the isolated roots
-      # held it, written with the same place at every activation, so their
-      # store paths, the bare flow and flow-meta, and the shared
-      # app-server's PATH stay as they are.
-      clientPlaceFile = "${config.xdg.configHome}/nexus-${place}/nexus/${place}/flow-nexus.signal";
+      # A version first run under isolated roots keeps its clients reading
+      # the place file where those roots held it, written with the same
+      # place at every activation, so their store paths, the wrappers
+      # reaching them, and the shared app-server's PATH stay as they are.
+      clientPlaceFile = lib.mkIf isolatedClientPlaceFile "${config.xdg.configHome}/nexus-${place}/nexus/${place}/flow-nexus.signal";
       stableHook = false;
-      # The clients of the revision v0609 was first deployed at (flake.nix,
-      # flow-0609-clients): byte-identical to the daemon revision's.
-      clientRuntime = inputs.flow-0609-clients.packages.${system}.default;
+      # The clients of clientsInput: by default the daemon's own; a version
+      # may keep the clients of the revision it was first deployed at, when
+      # they are byte-identical to the daemon revision's.
+      clientRuntime = inputs.${clientsInput}.packages.${system}.default;
       # A Store of its own, made empty by the ownedDirectories step before
       # the place file names it.
       stateDirectory = storeDirectory;
@@ -429,30 +446,27 @@ in
       };
     };
 
-    # v0609 is a place of the user manager's environment: its runtime and
+    # The place is one of the user manager's environment: its runtime and
     # state directories are declared with the other places.
     criomosHome.nexusPlaces.places = lib.mkIf flow.enable (
       options.criomosHome.nexusPlaces.places.default ++ [ place ]
     );
 
-    # The shared app-server's tool commands run on v0609's own PATH, the
-    # roots' list above: v0609's place clients first, so a bare flow and
-    # flow-meta in its threads reach v0609, then the same Herdr, then the
-    # reviewed utility directories, with no ~/.local/bin and no NEXT
-    # directory. Its home, listener and Codex stay as they are.
-    criomosHome.codexNextCandidate.path = lib.mkIf flow.enable toolPath;
+    # The version holding the shared app-server (sharedAppServer) runs its
+    # tool commands on its own PATH, the list above: its place clients
+    # first, so a bare flow and flow-meta in its threads reach it, then the
+    # same Herdr, then the reviewed utility directories, with no
+    # ~/.local/bin. Its home, listener and Codex stay as they are.
+    criomosHome.codexNextCandidate.path = lib.mkIf (flow.enable && sharedAppServer) toolPath;
 
     # The app-server uses the auth.json already in its home, and its start
     # copies none in: it starts only when that home and its auth.json are
     # ready, and otherwise fails closed.
-    criomosHome.codexNextCandidate.authReadiness = lib.mkIf flow.enable "require";
+    criomosHome.codexNextCandidate.authReadiness = lib.mkIf (flow.enable && sharedAppServer) "require";
 
-    # The bare flow and flow-meta (~/.local/bin, flow-0607.nix) reach
-    # v0609: its place clients, by their bare names.
-    criomosHome.flowCurrent = lib.mkIf flow.enable {
-      directory = "${flow.placeClients}/bin";
-      flow = "flow";
-      flowMeta = "flow-meta";
+    # The version's CLIs, for the wrappers (flow-versions.nix).
+    criomosHome.flowVersions.${version} = lib.mkIf flow.enable {
+      inherit (flow) clients unit;
     };
 
     # The Store's directory, after its parent, the roots' state root
@@ -476,7 +490,7 @@ in
     # Curriculum revision declares. It reads the flow records in the workspace.
     criomosHome.curriculumInstances = lib.mkIf flow.enable {
       ${place} = {
-        package = inputs.flow-0609.packages.${system}.curriculum;
+        package = inputs.${input}.packages.${system}.curriculum;
         runtimeHome = "nexus/${place}/curriculum-runtime";
         psychesRepository = "${curriculumContent}/psyche";
         mindContext = "${curriculumContent}/mind";
@@ -490,7 +504,7 @@ in
     # The complete request, written at every activation; the runtime root is
     # the user manager's %t, named by the uid since a Lojix activation runs
     # without XDG_RUNTIME_DIR. Its helper lies beside it.
-    home.activation.flowNexusRequest0609 = lib.mkIf flow.enable (
+    home.activation.${"flowNexusRequest${slug}"} = lib.mkIf flow.enable (
       lib.hm.dag.entryBetween [ "reloadSystemd" ] [ "writeBoundary" ] ''
         runtimeRoot="/run/user/$(id -u)"
         request="$(mktemp)"
@@ -499,9 +513,10 @@ in
         rm -f "$request"
       ''
     );
-    # The shared Herdr configuration accepts v0609's Codex wrapper beside the
-    # Flow clients it already holds; the session's server reads it at start.
-    criomosHome.herdr.extraCodexExecutables = lib.mkIf flow.enable [ codexExecutable ];
+    # The shared Herdr configuration accepts the app-server version's Codex
+    # wrapper beside the Flow clients it already holds; a session's server
+    # reads it at start.
+    criomosHome.herdr.extraCodexExecutables = lib.mkIf (flow.enable && sharedAppServer) [ codexExecutable ];
 
     home.file = lib.mkIf flow.enable {
       "${lib.removePrefix "${config.home.homeDirectory}/" bootstrapDirectory}/flow-nexus-bootstrap-${place}".source =
