@@ -40,17 +40,17 @@ in
     # v0609's tracked Curriculum, beside the sealed one 0.60.10 is
     # configured with.
     ./flow-0609-tracked-curriculum.nix
-    # Flow 0.62.1, at the place next (vision:versioning:0, "Places"): the
+    # Flow 0.62.2, at the place next (vision:versioning:0, "Places"): the
     # place a new version is tested at beside the stable one, with its own
     # sockets, Store, Herdr session and Curriculum. A later Flow revision
     # takes this entry and keeps the place, so it opens the same Store and
     # drives the same Herdr session. Its Memory starts unconfigured; its
     # bootstrap configures it once.
     (import ./flow-version.nix {
-      version = "0.62.1";
-      slug = "0.62.1";
+      version = "0.62.2";
+      slug = "0.62.2";
       place = "next";
-      input = "flow-0-62-1";
+      input = "flow-0-62-2";
       # The flow MCP beside each of its threads (vision:flow-mcp:0).
       flowMcpInput = "flow-mcp";
     })
@@ -84,7 +84,7 @@ in
   config = {
     criomosHome.flowWrappers = {
       flow = "0.60.10";
-      flow-next = "0.62.1";
+      flow-next = "0.62.2";
     };
 
     assertions = lib.mapAttrsToList (name: version: {

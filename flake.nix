@@ -133,12 +133,12 @@
     # (modules/home/profiles/min/flow-versions.nix). It follows no Home input.
     flow-0609.url = "github:LiGoldragon/flow";
 
-    # Flow 0.62.1, its unit flow-nexus-0.62.1 at the place next, locked at
+    # Flow 0.62.2, its unit flow-nexus-0.62.2 at the place next, locked at
     # that version's commit (modules/home/profiles/min/flow-versions.nix).
     # It follows no Home input.
-    flow-0-62-1.url = "github:LiGoldragon/flow";
+    flow-0-62-2.url = "github:LiGoldragon/flow";
 
-    # flow-mcp, the flow MCP beside each thread of Flow 0.62.1's place
+    # flow-mcp, the flow MCP beside each thread of Flow 0.62.2's place
     # (modules/home/profiles/min/flow-mcp-place.nix), locked at the
     # revision whose flow-mcp-signal is that Flow's.
     flow-mcp.url = "github:LiGoldragon/flow-mcp";
