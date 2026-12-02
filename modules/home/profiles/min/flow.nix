@@ -115,5 +115,27 @@ in
       declared.idleCompaction = false;
       modes."/idleCompaction" = "always";
     };
+
+    # A Claude session starts with what Flow gives it: no claude.ai skills
+    # synced in, and the two built-in plugins, Easel and plugin authoring,
+    # turned off. Only these three leaves are asserted; every other plugin,
+    # the hooks and the rest of the file stay user state.
+    home.activation.claudeStartsStripped = inputs.hexis.lib.mkManagedConfig {
+      inherit lib pkgs;
+      hexis = inputs.hexis.packages.${system}.default;
+      file = "$HOME/.claude/settings.json";
+      declared = {
+        syncClaudeAiSkills = false;
+        enabledPlugins = {
+          "cc-plugin-easel@builtin" = false;
+          "cc-plugin-plugin-authoring@builtin" = false;
+        };
+      };
+      modes = {
+        "/syncClaudeAiSkills" = "always";
+        "/enabledPlugins/cc-plugin-easel@builtin" = "always";
+        "/enabledPlugins/cc-plugin-plugin-authoring@builtin" = "always";
+      };
+    };
   };
 }
