@@ -138,6 +138,11 @@
     # Home input.
     flow-0-61-0.url = "github:LiGoldragon/flow";
 
+    # flow-mcp, the flow MCP beside each thread of Flow 0.61.0's place
+    # (modules/home/profiles/min/flow-mcp-place.nix), locked at the
+    # revision whose flow-mcp-signal is that Flow's.
+    flow-mcp.url = "github:LiGoldragon/flow-mcp";
+
     # v0609's clients and flow-hook: the Flow revision they were first built
     # from, while a later daemon-only revision runs the Nexus
     # (criomosHome.flow0609.clientRuntime, flow-versions.nix). Its flow, flow-meta and flow-hook

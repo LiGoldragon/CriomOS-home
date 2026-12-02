@@ -49,6 +49,8 @@ in
       slug = "0.61.0";
       place = "flow-0-61-0";
       input = "flow-0-61-0";
+      # The flow MCP beside each of its threads (vision:flow-mcp:0).
+      flowMcpInput = "flow-mcp";
     })
   ];
 

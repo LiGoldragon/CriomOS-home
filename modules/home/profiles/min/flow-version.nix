@@ -49,6 +49,10 @@
   storeName ? "store",
   sharedAppServer ? false,
   isolatedClientPlaceFile ? false,
+  # The flake input of flow-mcp, whose servers run beside each thread of
+  # this place (flow-mcp-place.nix); null gives the place none. Only a Flow
+  # that serves the paired FromFlowId entrances (0.61.0 and later) takes it.
+  flowMcpInput ? null,
 }:
 {
   config,
@@ -278,7 +282,14 @@ in
       inherit version slug input;
       unitName = "flow-nexus-${version}";
     })
-  ];
+  ]
+  ++ lib.optional (flowMcpInput != null) (
+    import ./flow-mcp-place.nix {
+      inherit place;
+      input = flowMcpInput;
+      claude = claudeV0609;
+    }
+  );
 
   options.criomosHome.${optionName} = {
     storeName = lib.mkOption {
@@ -481,7 +492,9 @@ in
     criomosHome.herdrSessions = lib.mkIf flow.enable {
       ${selection.herdrSessionName} = {
         package = herdr;
-        pathPrefix = [ "${claudeV0609}/bin" ];
+        pathPrefix =
+          lib.optional (flowMcpInput != null) config.criomosHome.flowMcp.${place}.claudePath
+          ++ [ "${claudeV0609}/bin" ];
       };
     };
 
