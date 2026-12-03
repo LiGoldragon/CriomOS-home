@@ -1,0 +1,103 @@
+# Codex tools inherit the app-server's PATH, not the Herdr pane's.
+# This endpoint and its native state belong only to v0670.
+{
+  config,
+  inputs,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  flow = config.criomosHome.flow0670;
+  cfg = flow.codex;
+  system = pkgs.stdenv.hostPlatform.system;
+  home = config.home.homeDirectory;
+  codexHome = "${home}/.codex-v0670";
+  socket = "${codexHome}/app-server.sock";
+  native = "${config.criomosHome.codexNextCandidate.package}/bin/codex";
+  path = lib.concatStringsSep ":" config.criomosHome.isolatedRoots.v0670.path;
+  client = pkgs.writeShellApplication {
+    name = "codex-v0670";
+    text = ''
+      export CODEX_HOME=${lib.escapeShellArg codexHome}
+      export PATH=${lib.escapeShellArg path}
+      export __NIXOS_SET_ENVIRONMENT_DONE=1
+      exec ${native} "$@"
+    '';
+  };
+  executable = "${client}/bin/codex-v0670";
+  authReady = pkgs.writeShellApplication {
+    name = "codex-v0670-auth-ready";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      home=${lib.escapeShellArg codexHome}
+      auth="$home/auth.json"
+      fail() { echo "Codex v0670: a private, owner-provisioned auth.json is required" >&2; exit 1; }
+      uid=$(id -u)
+      [ -d "$home" ] && [ ! -L "$home" ] || fail
+      [ -f "$auth" ] && [ ! -L "$auth" ] || fail
+      [ "$(stat -c '%u:%a' -- "$home")" = "$uid:700" ] || fail
+      [ "$(stat -c '%u:%a' -- "$auth")" = "$uid:600" ] || fail
+    '';
+  };
+  herdrConfig = "${flow.nexusConfiguration.herdrConfigRoot}/herdr/config.toml";
+  datomDirectory = builtins.dirOf flow.nexusConfiguration.file;
+  flowMcp = inputs.flow-mcp-0670.packages.${system}.flow-mcp;
+in
+{
+  options.criomosHome.flow0670.codex = {
+    enable = lib.mkEnableOption "the independent Codex app-server for Flow v0670";
+    models = lib.mkOption {
+      type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9._-]+");
+      default = [
+        "gpt-6.2-sol"
+        "gpt-6-luna"
+      ];
+      description = "Exact native models served from v0670's dedicated Codex endpoint.";
+    };
+  };
+
+  config = lib.mkIf (flow.enable && cfg.enable) {
+    criomosHome.ownedDirectories.absolute = [ codexHome ];
+    criomosHome.flow0670.nexusConfiguration.codexEndpoints.next = {
+      home = codexHome;
+      clientPath = executable;
+      controlSocketPath = socket;
+      models = cfg.models;
+    };
+
+    systemd.user.services.codex-app-server-v0670 = {
+      Unit = {
+        Description = "Codex app-server for Flow v0670";
+        ConditionPathExists = "${codexHome}/auth.json";
+      };
+      Service = {
+        WorkingDirectory = flow.nexusConfiguration.sourceRoot;
+        ExecStartPre = "${authReady}/bin/codex-v0670-auth-ready";
+        ExecStart = lib.escapeShellArgs [
+          executable
+          "app-server"
+          "--listen"
+          "unix://${socket}"
+        ];
+        UMask = "0077";
+        Restart = "on-failure";
+        RestartSec = "2s";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+
+    home.file = {
+      "${lib.removePrefix "${home}/" herdrConfig}".text = ''
+        [agents]
+        codex_executables = [${builtins.toJSON executable}]
+      '';
+      # Apply by hand with v0670's meta client after comparing the full
+      # SendServers family. The native executable, not its wrapper, is
+      # the kernel identity checked for Codex shell-tool ancestry.
+      "${lib.removePrefix "${home}/" datomDirectory}/configure-codex-send-servers.datom".text = ''
+        Configure.SendServers.[ { «${native}» «${flowMcp}/bin/flow-mcp» } ]
+      '';
+    };
+  };
+}
