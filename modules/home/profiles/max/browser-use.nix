@@ -48,7 +48,7 @@ let
   # only the consented extension can dial the loopback relay. Read from gopass at
   # exec time, never in Nix/logs. Reuses the same path the playwright-cli
   # extension wrapper already seeds.
-  bridgeTokenGopassPath = "chrome-browser/playwright-mcp-extension-token";
+  bridgeTokenGopassPath = "playwright.dev/mcp-extension-token";
 
   # Same endpoint projection as pi-models.nix: prefer the large-AI router,
   # fall back to a plain large-AI node. Port + /v1 from the model catalog.
