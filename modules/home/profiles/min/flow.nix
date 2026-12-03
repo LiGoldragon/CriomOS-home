@@ -67,10 +67,46 @@ let
   # through Herdr, and the Flow build stays the one the witness built.
   pathOnly = builtins.unsafeDiscardStringContext;
   nextCodexHome = "${config.home.homeDirectory}/.codex-next-${config.criomosHome.codexNextCandidate.hash}";
+  # The profile's flow, flow-meta and flow-hook are the Nexus's build, so
+  # they speak its vocabulary and reach it at their default sockets.
   deployment = pkgs.callPackage ../../../../packages/flow-deployment {
-    inherit inputs runtime;
+    inherit inputs;
+    runtime = cfg.package;
     inherit (cfg) stateDirectory solModel;
   };
+  # A directory flows were launched against before the Nexus answered at
+  # the CLIs' default sockets becomes a link to the sockets' directory.
+  # A directory something still listens in is left in place.
+  linkRuntimeDirectory = pkgs.writeShellScript "flow-nexus-link-runtime-directory" ''
+    set -eu
+    link="$1"
+    target="$2"
+    ${pkgs.coreutils}/bin/mkdir -p "$target"
+    ${pkgs.coreutils}/bin/chmod 700 "$target"
+    if [ -L "$link" ]; then
+      if [ "$(${pkgs.coreutils}/bin/readlink "$link")" = "$target" ]; then exit 0; fi
+      echo "unexpected link: $link -> $(${pkgs.coreutils}/bin/readlink "$link")" >&2
+      exit 1
+    fi
+    if [ -d "$link" ]; then
+      listening=$(${pkgs.gawk}/bin/awk -v prefix="$link/" \
+        '$4 == "00010000" && index($8, prefix) == 1 { print $8 }' /proc/self/net/unix)
+      if [ -n "$listening" ]; then
+        echo "a socket still listens in $link: $listening" >&2
+        exit 1
+      fi
+      for entry in "$link"/* "$link"/.[!.]*; do
+        [ -e "$entry" ] || [ -L "$entry" ] || continue
+        [ -S "$entry" ] || { echo "unexpected non-socket in $link: $entry" >&2; exit 1; }
+        ${pkgs.coreutils}/bin/rm -f "$entry"
+      done
+      ${pkgs.coreutils}/bin/rmdir "$link"
+    elif [ -e "$link" ]; then
+      echo "unexpected non-directory at $link" >&2
+      exit 1
+    fi
+    ${pkgs.coreutils}/bin/ln -s "$target" "$link"
+  '';
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   contextDeploy = pkgs.callPackage ../../../../packages/context-deploy {
     hostDeploy = cfg.landingDeployRequest;
@@ -102,8 +138,13 @@ in
       };
       runtimeDirectory = lib.mkOption {
         type = lib.types.strMatching "flow[a-zA-Z0-9-]*";
-        default = "flow-harnessflags";
-        description = "Directory under $XDG_RUNTIME_DIR holding the Nexus's flow.sock and flow-meta.sock.";
+        default = "flow";
+        description = "Directory under $XDG_RUNTIME_DIR holding the Nexus's flow.sock and flow-meta.sock; flow is where the Flow CLIs look when no socket is named.";
+      };
+      linkedRuntimeDirectories = lib.mkOption {
+        type = lib.types.listOf (lib.types.strMatching "flow[a-zA-Z0-9-]*");
+        default = [ "flow-harnessflags" ];
+        description = "Directories under $XDG_RUNTIME_DIR made links to runtimeDirectory before the Nexus starts, for flows launched against them.";
       };
       curriculumRuntimeDirectory = lib.mkOption {
         type = lib.types.str;
@@ -124,8 +165,9 @@ in
       default = "gpt-6.1-sol";
     };
     package = lib.mkOption {
-      type = lib.types.nullOr lib.types.package;
-      default = runtime;
+      type = lib.types.package;
+      default = nexusRuntime;
+      description = "The Flow build the profile's CLIs and the Nexus unit run.";
     };
     landingRepository = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
@@ -145,7 +187,7 @@ in
     systemd.user.startServices = false;
     assertions = [
       {
-        assertion = cfg.package == runtime;
+        assertion = cfg.package == nexusRuntime;
         message = "Flow CLI and Nexus must use the single declared Flow package";
       }
     ];
@@ -197,7 +239,10 @@ in
         Environment = lib.optional (
           cfg.nexus.presentationPrompt != null
         ) "FLOW_CORE_PRESENTATION_PROMPT=${cfg.nexus.presentationPrompt}";
-        ExecStart = "${nexusRuntime}/bin/flow-nexus \"{ «%t/${cfg.nexus.runtimeDirectory}/flow.sock» «%t/${cfg.nexus.runtimeDirectory}/flow-meta.sock» «%h/.local/state/${cfg.nexus.stateDirectory}/flow.sema» ${landingWatch} }\"";
+        ExecStartPre = map (
+          directory: "${linkRuntimeDirectory} %t/${directory} %t/${cfg.nexus.runtimeDirectory}"
+        ) cfg.nexus.linkedRuntimeDirectories;
+        ExecStart = "${cfg.package}/bin/flow-nexus \"{ «%t/${cfg.nexus.runtimeDirectory}/flow.sock» «%t/${cfg.nexus.runtimeDirectory}/flow-meta.sock» «%h/.local/state/${cfg.nexus.stateDirectory}/flow.sema» ${landingWatch} }\"";
         Restart = "on-failure";
         RestartSec = "100ms";
       };

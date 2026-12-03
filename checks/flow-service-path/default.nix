@@ -2,39 +2,45 @@
 let
   deployment = pkgs.callPackage ../../packages/flow-deployment { inherit inputs; };
   runtime = inputs.flow.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  module = import ../../modules/home/profiles/min/flow.nix {
-    inherit inputs pkgs;
-    lib = pkgs.lib;
-    user = {
-      name = "li";
-      size = "Min";
-    };
-    config = {
-      home.username = "li";
-      criomosHome.flow = {
-        enable = true;
-        package = runtime;
-        stateDirectory = "flow-042-next";
-        solModel = "gpt-6.1-sol";
-        landingRepository = null;
-        landingDeployRequest = null;
-      };
-    };
+  user = {
+    name = "li";
+    size = "Min";
   };
-  service = module.config.content.systemd.user.services.flow-nexus-next-0420.Service;
-  homeStart = service.ExecStart;
+  configuration =
+    (inputs.home-manager.lib.homeManagerConfiguration {
+      inherit pkgs;
+      extraSpecialArgs = { inherit inputs user; };
+      modules = [
+        ../../modules/home/core-packages.nix
+        ../../modules/home/profiles/min/codex-next.nix
+        ../../modules/home/profiles/min/codex-next-candidate.nix
+        ../../modules/home/profiles/min/herdr.nix
+        ../../modules/home/profiles/min/flow.nix
+        {
+          home.username = user.name;
+          home.homeDirectory = "/home/li";
+          home.stateVersion = "26.05";
+        }
+      ];
+    }).config;
+  nexusPackage = configuration.criomosHome.flow.package;
+  service = configuration.systemd.user.services.flow-nexus.Service;
+  start = builtins.head service.ExecStart;
+  startPre = service.ExecStartPre;
   contextDeploy = pkgs.callPackage ../../packages/context-deploy { };
 in
 # The service resolves its tools through the declared profiles only.
 assert !(builtins.any (entry: pkgs.lib.hasInfix ".local/bin" entry) service.Environment);
-assert inputs.flow.sourceInfo.rev == "d3ab87ee18b1dd30947d5f0089f5abb4bafa80d5";
 assert !(inputs ? flow-next);
+# The Nexus runs the configured Flow build, at the sockets the Flow CLIs
+# reach when no socket is named, on the harnessflags store.
+assert pkgs.lib.getName nexusPackage == "flow-configured";
 assert
-  module.config.content.systemd.user.sockets.flow-default-next-proxy.Socket.ListenStream
-  == "%t/flow/flow.sock";
-assert
-  homeStart
-  == "${runtime}/bin/flow-nexus \"{ «%t/flow-042-next/flow.sock» «%t/flow-042-next/flow-meta.sock» «%h/.local/state/flow-042-next/flow.sema» None }\"";
+  start
+  == "${nexusPackage}/bin/flow-nexus \"{ «%t/flow/flow.sock» «%t/flow/flow-meta.sock» «%h/.local/state/flow-harnessflags/flow.sema» None }\"";
+# The directory earlier flows were launched against links to the sockets'.
+assert builtins.length startPre == 1;
+assert pkgs.lib.hasSuffix " %t/flow-harnessflags %t/flow" (builtins.head startPre);
 pkgs.runCommand "flow-service-path"
   {
     nativeBuildInputs = [

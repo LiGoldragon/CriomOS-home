@@ -32,13 +32,13 @@ in
 assert
   builtins.match ".*codex_executables.*codex-stable-flow-client.*codex-next-flow-client.*" configToml
   != null;
-assert pkgs.lib.hasPrefix "${
-  inputs.flow.packages.${pkgs.stdenv.hostPlatform.system}.default
-}/bin/flow-nexus " (builtins.head configuration.systemd.user.services.flow-nexus.Service.ExecStart);
+assert pkgs.lib.hasPrefix "${configuration.criomosHome.flow.package}/bin/flow-nexus " (
+  builtins.head configuration.systemd.user.services.flow-nexus.Service.ExecStart
+);
 assert builtins.all (
   entry:
   !(pkgs.lib.hasPrefix "FLOW_" entry)
-  || entry == "FLOW_CORE_PRESENTATION_PROMPT=/home/li/primary/flows/9ef2c5/prompts/presentation-maker.md"
+  || entry == "FLOW_CORE_PRESENTATION_PROMPT=/home/li/primary/flows/e3c8c1/presentation-role.md"
 ) flowEnvironment;
 pkgs.runCommand "herdr-agent-executable-contract" { } ''
   set -eu
