@@ -106,8 +106,10 @@ in
     systemd.user.services.flow-nexus = {
       Unit = {
         Description = "Flow Nexus";
-        Wants = [ "codex-remote-control.service" ];
-        Requires = [ "curriculum-nexus.service" ];
+        Wants = [
+          "codex-remote-control.service"
+          "curriculum-nexus.service"
+        ];
         After = [
           "codex-remote-control.service"
           "curriculum-nexus.service"

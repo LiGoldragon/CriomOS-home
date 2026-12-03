@@ -1,9 +1,6 @@
 { pkgs, inputs, ... }:
 let
-  selectedRuntime = inputs.flow.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (previous: {
-    pname = "${previous.pname}-selector-test";
-  });
-  configuration = inputs.home-manager.lib.homeManagerConfiguration {
+  mkConfiguration = extra: inputs.home-manager.lib.homeManagerConfiguration {
     inherit pkgs;
     extraSpecialArgs = {
       inherit inputs;
@@ -21,12 +18,17 @@ let
           homeDirectory = "/home/li";
           stateVersion = "26.05";
         };
-        criomosHome.flow = {
-          enable = true;
-          package = selectedRuntime;
-        };
+        criomosHome.flow.enable = true;
       }
-    ];
+    ] ++ [ extra ];
+  };
+  normalConfiguration = mkConfiguration { };
+  productionRuntime = normalConfiguration.config.criomosHome.flow.package;
+  selectedRuntime = productionRuntime.overrideAttrs (previous: {
+    pname = "${previous.pname}-selector-test";
+  });
+  configuration = mkConfiguration {
+    criomosHome.flow.package = selectedRuntime;
   };
   home = configuration.config;
   flow = home.criomosHome.flow;

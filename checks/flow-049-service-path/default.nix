@@ -39,10 +39,13 @@ let
   };
   config = home.config;
   service = config.systemd.user.services.flow-nexus-049.Service;
+  unit = config.systemd.user.services.flow-nexus-049.Unit;
   flow = config.criomosHome.flow049;
   clientPackage = lib.findFirst (package: (package.name or "") == "flow-049-clients") null config.home.packages;
   exec = service.ExecStart;
 in
+assert builtins.elem "curriculum-nexus.service" (unit.Wants or [ ]);
+assert !(builtins.elem "curriculum-nexus.service" (unit.Requires or [ ]));
 assert flow.unit == "flow-nexus-049";
 assert flow.stateDirectory == "flow-049";
 assert flow.runtimeDirectory == "flow-049";

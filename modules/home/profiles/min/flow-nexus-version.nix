@@ -297,7 +297,7 @@ in
         Description = "Flow Nexus ${version}";
         # The Nexus composes every launch's context through Curriculum
         # (ComposeStartup at Start, wake and resume); without it no flow starts.
-        Requires = [ "curriculum-nexus.service" ];
+        Wants = [ "curriculum-nexus.service" ];
         After = [ "curriculum-nexus.service" ];
       };
       Service = {

@@ -18,6 +18,9 @@ pkgs.runCommand "flow-service-validation"
     nativeBuildInputs = [ pkgs.coreutils ];
   }
   ''
+    export XDG_RUNTIME_DIR="$TMPDIR/flow-service-validation-runtime"
+    mkdir -p "$XDG_RUNTIME_DIR"
+    chmod 700 "$XDG_RUNTIME_DIR"
     for name in flow-nexus flow-hook; do
       test "$(readlink -f ${deployment}/bin/$name)" = "${deployment.runtime}/bin/$name"
     done

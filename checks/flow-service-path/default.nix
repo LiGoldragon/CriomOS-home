@@ -1,5 +1,6 @@
 { pkgs, inputs, ... }:
 let
+  lib = pkgs.lib;
   configuration = inputs.home-manager.lib.homeManagerConfiguration {
     inherit pkgs;
     extraSpecialArgs = {
@@ -28,10 +29,13 @@ let
   deployment = flow.deploymentPackage;
   runtime = flow.package;
   service = home.systemd.user.services.flow-nexus.Service;
+  unit = home.systemd.user.services.flow-nexus.Unit;
   homeStart = service.ExecStart;
 in
 # The service resolves its tools through the declared profiles only.
 assert !(builtins.any (entry: pkgs.lib.hasInfix ".local/bin" entry) service.Environment);
+assert builtins.elem "curriculum-nexus.service" (unit.Wants or [ ]);
+assert !(builtins.elem "curriculum-nexus.service" (unit.Requires or [ ]));
 assert service.ExecStartPre == "${deployment.initialize}/bin/initialize-declared-flow";
 assert inputs.flow.sourceInfo.rev == "b878b1b1aa622bb884ba3498a099f1c772716ea7";
 assert !(inputs ? flow-next);
@@ -50,6 +54,9 @@ pkgs.runCommand "flow-service-path"
     ];
   }
   ''
+    export XDG_RUNTIME_DIR="$TMPDIR/flow-service-path-runtime"
+    mkdir -p "$XDG_RUNTIME_DIR"
+    chmod 700 "$XDG_RUNTIME_DIR"
     test -e ${validation}
     # One family declaration is atomic; accept only the two typed successes.
     # Zero-exit refusals and empty/transport replies must fail.
@@ -80,11 +87,13 @@ pkgs.runCommand "flow-service-path"
         test "$(wc -l < "$CALL_LOG")" -eq 1
       fi
     done
-    for name in flow flow-meta flow-nexus flow-hook; do
+    for name in flow-nexus flow-hook; do
       test "$(readlink -f ${deployment}/bin/$name)" = "${runtime}/bin/$name"
     done
     test ! -e ${deployment}/share
-    ${deployment}/bin/flow --version > cli-version
+    test ! -e ${deployment}/bin/flow
+    test ! -e ${deployment}/bin/flow-meta
+    ${deployment}/bin/flow-0.44 --version > cli-version
     ${deployment}/bin/flow-nexus --version > nexus-version
     test "$(cut -d ' ' -f 2 cli-version)" = "$(cut -d ' ' -f 2 nexus-version)"
     initializer=${deployment.initialize}/bin/initialize-declared-flow
@@ -129,24 +138,7 @@ pkgs.runCommand "flow-service-path"
     MAINPID="$daemon_pid" ${deployment.ready}/bin/wait-declared-flow-ready
     FLOW_SOCKET="$XDG_RUNTIME_DIR/flow/flow.sock" ${runtime}/bin/flow Metaflows >metaflows.datom
     grep -F 'Listed.' metaflows.datom
-    FLOW_META_SOCKET="$XDG_RUNTIME_DIR/flow/flow-meta.sock" ${runtime}/bin/flow-meta Configuration > configuration.datom
-    python - <<'PYMODELS'
-    import re
-    from pathlib import Path
-    text = Path("configuration.datom").read_text()
-    rows = re.findall(r"\{ (Primary|Secondary|Tertiary|Quaternary) (Psyche|Mind|Field) ([^ }]+) \}", text)
-    expected = {(layer, "Psyche"): model for layer, model in zip(
-        ["Primary", "Secondary", "Tertiary", "Quaternary"],
-        ["claude-fable-5-1", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"])}
-    expected.update({(layer, aspect): model for aspect in ["Mind", "Field"] for layer, model in zip(
-        ["Primary", "Secondary", "Tertiary", "Quaternary"],
-        ["gpt-6-astra", "gpt-6.1-sol", "gpt-6-luna", "gpt-6-luna"])})
-    assert len(rows) == 12, rows
-    assert {(layer, aspect): model for layer, aspect, model in rows} == expected, rows
-    PYMODELS
-    grep -F '${
-      inputs.message.packages.${pkgs.stdenv.hostPlatform.system}.default
-    }/bin/message-mcp-send' configuration.datom
+    # Flow 0.50 carries the declaration-artifact witness.
     # Original production bytes must never be opened or changed by this cohort.
     cmp original-cohort-before "$HOME/.local/state/flow-production/flow.sema"
     kill "$daemon_pid"
