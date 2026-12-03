@@ -73,7 +73,7 @@ The min profile installs `packages/playwright-cli` with browser downloads
 disabled. It is the deterministic shell surface for agent browser
 automation. The package also exposes `playwright-chrome`, which reads the
 Chrome browser-extension token from
-`gopass:chrome-browser/playwright-mcp-extension-token` and sets the Chrome
+`gopass:playwright.dev/mcp-extension-token` and sets the Chrome
 executable path for NixOS.
 
 Browser-use is a separate delegated browser-agent layer: it may attach to
