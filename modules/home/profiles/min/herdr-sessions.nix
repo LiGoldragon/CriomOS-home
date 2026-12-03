@@ -46,13 +46,18 @@
 # above it readable) apart from a comparison that failed (cmp exits above 1,
 # this generation has no file, or a directory on the way cannot be read): the
 # first counts as changed, the second is reported and reloads nothing. A
-# reload counts as done only when Herdr answers "applied"; it answers
-# "partial" or "failed" with exit status 0 when the file has invalid sections
-# or is not TOML, and then keeps its current settings for them.
+# reload counts as done only when Herdr answers exit status 0 and exactly one
+# JSON reply on stdout: an envelope with an id and no error, result.type
+# "config_reload", result.status "applied" and an array of diagnostics that is
+# empty (herdrSessionReloadStatus, parsed with jq). Herdr answers "partial" or
+# "failed" with exit status 0 when the file has invalid sections or is not
+# TOML, and then keeps its current settings for them. stderr is reported, never
+# parsed; an error envelope, a missing, null or malformed field, a second
+# document and no reply at all are not applied.
 #
-# A reload that is refused, failed or partial, and a comparison that failed,
-# are reported (errorEcho) and do not fail the activation, but they leave a
-# marker, the session's configNotLoadedMarker,
+# A reload that is refused, failed, partial or malformed, and a comparison
+# that failed, are reported (errorEcho) and do not fail the activation, but
+# they leave a marker, the session's configNotLoadedMarker,
 # <xdg.stateHome>/herdr-sessions/<name>/config-not-loaded, naming the
 # generation, the server's invocation and the reason: the running server may
 # not hold this generation's configuration, and a readiness check that finds
@@ -60,6 +65,11 @@
 # removes it, and so do a server started anew by this activation and a
 # server no longer running, since a server reads the file at start. An
 # unchanged file leaves it in place: the server still holds what it held.
+#
+# The one reload failure that is fatal: a marker that cannot be written, or a
+# stale marker that cannot be removed, fails the activation (kept so on
+# purpose, khdb, o80u), so that the outcome never passes silently as applied
+# and "reloaded" is never printed before the marker is gone.
 {
   config,
   lib,
@@ -89,6 +99,7 @@ let
   # activation runs without XDG_RUNTIME_DIR.
   systemctl = ''env XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" ${pkgs.systemd}/bin/systemctl'';
   cmp = "${pkgs.diffutils}/bin/cmp";
+  jq = "${pkgs.jq}/bin/jq";
   # The reload, once per activation script; each reloadable session calls
   # herdrSessionReload after reloadSystemd with its InvocationID from before.
   reloadFunctions = ''
@@ -128,19 +139,95 @@ let
     }
 
     # <marker> <invocation> <reason>
+    # A marker that cannot be written fails the activation (return 1, and the
+    # activation script's set -e): a reload that was not applied and left no
+    # marker would read as applied to a readiness check. This failure is kept
+    # fatal on purpose (khdb, o80u).
     herdrSessionNotLoaded() {
       if [[ -v DRY_RUN ]]; then
         echo "would write $1: $3"
         return 0
       fi
-      mkdir -p "''${1%/*}"
-      printf 'generation=%s\ninvocation=%s\nreason=%s\n' "$newGenPath" "$2" "''${3//$'\n'/ }" > "$1"
+      if ! { mkdir -p "''${1%/*}" && printf 'generation=%s\ninvocation=%s\nreason=%s\n' "$newGenPath" "$2" "''${3//$'\n'/ }" > "$1"; }; then
+        errorEcho "Herdr session: could not write the not-loaded marker $1 ($3); failing the activation so that this does not read as loaded"
+        return 1
+      fi
     }
 
     # <marker>
+    # A stale marker that cannot be removed fails the activation, and nothing
+    # reports success before it is gone.
     herdrSessionLoaded() {
-      if [ -e "$1" ]; then
-        run rm -f "$1"
+      if [ -e "$1" ] || [ -L "$1" ]; then
+        if ! run rm -f "$1"; then
+          errorEcho "Herdr session: could not remove the stale not-loaded marker $1; failing the activation"
+          return 1
+        fi
+      fi
+    }
+
+    # <exit status> <stdout> <stderr>: prints one word:
+    #   applied | partial | failed | refused: ... | malformed: ... | absent: ...
+    # Only exit 0 with exactly one JSON document on stdout, an envelope with
+    # an id and no error, result.type config_reload, a string status and an
+    # array of strings diagnostics, counts as a reply. Herdr answers applied
+    # only with no diagnostics, so an applied reply that carries any is read
+    # as partial. stderr is never parsed: it is only reported.
+    herdrSessionReloadStatus() {
+      local rc="$1" out="$2" err="$3" status
+      if [ "$rc" -ne 0 ]; then
+        echo "refused: exit $rc: ''${err:-$out}"
+        return 0
+      fi
+      if [ -z "$out" ]; then
+        echo "absent: exit 0 and no reply"
+        return 0
+      fi
+      if ! status="$(printf '%s' "$out" | ${jq} -er --slurp '
+            (if length == 1 then .[0] else error("expected exactly one reply, got \(length)") end)
+            | if type != "object" then error("the reply is not an object")
+              elif has("error") then error("an error envelope")
+              elif (.id | type) != "string" then error("the reply has no id")
+              elif (.result | type) != "object" then error("the reply has no result object")
+              elif .result.type != "config_reload" then error("the result is not a config_reload")
+              elif (.result.status | type) != "string" then error("the status is not a string")
+              elif (.result.diagnostics | type) != "array" then error("the diagnostics are not an array")
+              elif (.result.diagnostics | all(type == "string")) | not then error("a diagnostic is not a string")
+              elif .result.status == "applied" and (.result.diagnostics | length) > 0 then "partial"
+              else .result.status end' 2>&1)"; then
+        echo "malformed: $status"
+        return 0
+      fi
+      case "$status" in
+        applied | partial | failed) echo "$status" ;;
+        *) echo "malformed: unknown status $status" ;;
+      esac
+    }
+
+    # <name> <configuration root> <herdr> <marker> <the running InvocationID>
+    # Tells the running server to reload and records the outcome. Returns 0
+    # whatever Herdr answers; returns 1 only when the outcome cannot be
+    # recorded.
+    herdrSessionApplyReload() {
+      local name="$1" root="$2" herdr="$3" marker="$4" now="$5"
+      local output err errfile rc status
+      echo "Herdr session $name: configuration changed; reloading its running server"
+      rc=0
+      errfile="$(mktemp 2>/dev/null)" || errfile=/dev/null
+      output="$(env XDG_CONFIG_HOME="$root" "$herdr" --session "$name" server reload-config 2>"$errfile")" || rc=$?
+      err="$(cat "$errfile" 2>/dev/null || true)"
+      if [ "$errfile" != /dev/null ]; then
+        rm -f "$errfile" || true
+      fi
+      status="$(herdrSessionReloadStatus "$rc" "$output" "$err")"
+      if [ "$status" = applied ]; then
+        herdrSessionLoaded "$marker" || return 1
+        echo "Herdr session $name: reloaded"
+      else
+        # Reported, and the rest of the activation goes on; the marker
+        # keeps the session from reading as ready.
+        errorEcho "Herdr session $name: the reload was not applied ($status); its server may not hold this configuration: $output''${err:+ (stderr: $err)}"
+        herdrSessionNotLoaded "$marker" "$now" "reload not applied ($status): $output''${err:+ (stderr: $err)}" || return 1
       fi
     }
 
@@ -148,7 +235,7 @@ let
     # <marker> <the server's InvocationID before reloadSystemd, or empty>
     herdrSessionReload() {
       local name="$1" unit="$2" root="$3" herdr="$4" file="$5" marker="$6" before="$7"
-      local change now="" output rc status
+      local change now=""
       change="$(herdrSessionConfigurationChange "''${oldGenPath:+$oldGenPath/home-files/$file}" "$newGenPath/home-files/$file")"
       if ${systemctl} --user is-active --quiet "$unit.service"; then
         now="$(${systemctl} --user show --property=InvocationID --value "$unit.service")"
@@ -156,16 +243,16 @@ let
       case "$change" in
         error:*)
           errorEcho "Herdr session $name: its configuration could not be compared (''${change#error: }); no reload"
-          herdrSessionNotLoaded "$marker" "$now" "comparison failed: ''${change#error: }"
+          herdrSessionNotLoaded "$marker" "$now" "comparison failed: ''${change#error: }" || return 1
           return 0
           ;;
       esac
       if [ -z "$now" ]; then
         verboseEcho "Herdr session $name: no server is running; it reads its configuration at start"
-        herdrSessionLoaded "$marker"
+        herdrSessionLoaded "$marker" || return 1
       elif [ "$now" != "$before" ]; then
         verboseEcho "Herdr session $name: its server started anew in this activation; it read its configuration at start"
-        herdrSessionLoaded "$marker"
+        herdrSessionLoaded "$marker" || return 1
       elif [ "$change" = unchanged ]; then
         verboseEcho "Herdr session $name: configuration unchanged, no reload"
         if [ -e "$marker" ]; then
@@ -174,24 +261,7 @@ let
       elif [[ -v DRY_RUN ]]; then
         run env XDG_CONFIG_HOME="$root" "$herdr" --session "$name" server reload-config
       else
-        echo "Herdr session $name: configuration changed; reloading its running server"
-        rc=0
-        output="$(env XDG_CONFIG_HOME="$root" "$herdr" --session "$name" server reload-config 2>&1)" || rc=$?
-        case "$rc:$output" in
-          0:*'"status":"applied"'*) status=applied ;;
-          0:*'"status":"partial"'*) status=partial ;;
-          0:*'"status":"failed"'*) status=failed ;;
-          *) status="refused, exit $rc" ;;
-        esac
-        if [ "$status" = applied ]; then
-          echo "Herdr session $name: reloaded"
-          herdrSessionLoaded "$marker"
-        else
-          # Reported, and the rest of the activation goes on; the marker
-          # keeps the session from reading as ready.
-          errorEcho "Herdr session $name: the reload was not applied ($status); its server may not hold this configuration: $output"
-          herdrSessionNotLoaded "$marker" "$now" "reload not applied ($status): $output"
-        fi
+        herdrSessionApplyReload "$name" "$root" "$herdr" "$marker" "$now" || return 1
       fi
     }
   '';
@@ -254,6 +324,15 @@ let
 in
 {
   imports = [ ./owned-directories.nix ];
+
+  # The activation's own reload functions, for the check that runs them
+  # against stub Herdr replies (checks/herdr-session-reload).
+  options.criomosHome.herdrSessionsReloadFunctions = lib.mkOption {
+    type = lib.types.lines;
+    readOnly = true;
+    default = reloadFunctions;
+    description = "The shell functions the activation sources to reload a session's server; read by checks/herdr-session-reload, which runs these and no copy.";
+  };
 
   options.criomosHome.herdrSessions = lib.mkOption {
     type = lib.types.attrsOf (lib.types.submodule session);
@@ -328,7 +407,8 @@ in
           + "\"\n"
         ) reloadedSessions
         + ''
-          unset -f herdrSessionConfigurationChange herdrSessionNotLoaded herdrSessionLoaded herdrSessionReload
+          unset -f herdrSessionConfigurationChange herdrSessionNotLoaded herdrSessionLoaded \
+            herdrSessionReloadStatus herdrSessionApplyReload herdrSessionReload
         ''
       )
     );
