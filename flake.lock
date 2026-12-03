@@ -2929,18 +2929,18 @@
       },
       "locked": {
         "dir": "packaging/flow-b",
-        "lastModified": 1796304588,
-        "narHash": "sha256-cE9HrgQxgc/H+suMZ+u7o+bzCgT1Ex8htmvl7kOJQII=",
+        "lastModified": 1796324569,
+        "narHash": "sha256-kplFnCtKGlce0ahW0U46CUFlxnhjhmMNxFYb33G6XQg=",
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "6e9a5efd20721b1a5964e0f585af8d340fc9874a",
+        "rev": "6934750fc519c1c8eb6ab38b0fc96dd35def0efd",
         "type": "github"
       },
       "original": {
         "dir": "packaging/flow-b",
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "6e9a5efd20721b1a5964e0f585af8d340fc9874a",
+        "rev": "6934750fc519c1c8eb6ab38b0fc96dd35def0efd",
         "type": "github"
       }
     },
