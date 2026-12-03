@@ -143,6 +143,11 @@
     # Flow 0.67.0 at its own place, v0670, beside every running version
     # (modules/home/profiles/min/flow-0670.nix). It follows no Home input.
     flow-0670.url = "github:LiGoldragon/flow";
+    # flow-mcp for v0670's Claude threads, locked at 5ac537c (0.2.3), the
+    # revision whose flow-mcp-signal Flow 0.67.0 serves and whose server Book
+    # proved MCP-only send, receive and answer with (eulw). Only Book names
+    # its file (flow-0670.nix). It follows no Home input.
+    flow-mcp-0670.url = "github:LiGoldragon/flow-mcp";
     # v0670's Curriculum: the revision whose contract (signal-curriculum-nexus
     # 0712f35) Flow 0.67.0 speaks and whose Nexus reads the current beliefs,
     # with its roles, and the three belief heads its content is sealed from.

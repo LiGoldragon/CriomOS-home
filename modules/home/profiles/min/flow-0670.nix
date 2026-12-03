@@ -32,6 +32,15 @@
 # flow-meta. The bare flow in ~/.local/bin is v0670's since the move;
 # flow-meta stays v0609's.
 #
+# The flow-only MCP configuration (mfc9): one stdio server, flow-mcp 0.2.3
+# on v0670's ordinary socket, and no flow-meta-mcp. It is the configuration
+# Book Haiku proved MCP-only send, receive and answer with at v0670 (eulw),
+# written at every activation to flowOnlyMcpFile, since its socket path
+# holds the uid, which no declaration holds. Book's v0670 harness flags name
+# that file with --mcp-config, so a launch or refresh Flow makes keeps the
+# tool; no other seat and no wrapper names it. The servers inherit the
+# thread's FLOW_ID, which Flow exports to the pane.
+#
 # Home imports this module only when it has a flow-0670 input
 # (modules/home/default.nix).
 {
@@ -220,6 +229,21 @@ let
   # Runtime's flow-incumbent.datom holds them.
   incumbentFile = "${runtimeRootMark}/${runtimeHome}/flow-incumbent.datom";
   incumbentText = "{ ${runtimeRootMark}/${flow.incumbent.socket} ${toString flow.incumbent.handshakeMilliseconds} }";
+
+  # The flow-only MCP configuration, as Claude reads it with --mcp-config:
+  # Book's proven file, byte for byte, once the runtime root is named.
+  flowMcp = inputs.flow-mcp-0670.packages.${system}.flow-mcp;
+  flowOnlyMcpFile = "${config.xdg.configHome}/flow-mcp-${place}/flow-only.json";
+  flowOnlyMcpTemplate = pkgs.writeText "flow-only-mcp-${place}.json" (
+    builtins.toJSON {
+      mcpServers.flow = {
+        type = "stdio";
+        command = "${flowMcp}/bin/flow-mcp";
+        args = [ "${runtimeRootMark}/${runtimeHome}/flow.sock" ];
+      };
+    }
+    + "\n"
+  );
 in
 {
   imports = [
@@ -243,6 +267,13 @@ in
       default = 2000;
       description = "The handshake timeout in milliseconds for a call to the incumbent.";
     };
+  };
+
+  options.criomosHome.flow0670.flowOnlyMcpFile = lib.mkOption {
+    type = absolute;
+    readOnly = true;
+    default = flowOnlyMcpFile;
+    description = "The flow-only MCP configuration of v0670's Claude threads, the path a seat's harness flags name with --mcp-config: flow-mcp on v0670's ordinary socket, no flow-meta-mcp.";
   };
 
   options.criomosHome.flow0670.nexusConfiguration = {
@@ -419,6 +450,19 @@ in
         printf '%s\n' "${incumbentText}" | ${pkgs.gnused}/bin/sed "s|${runtimeRootMark}|$runtimeRoot|g" > "$incumbent"
         run ${pkgs.coreutils}/bin/install -m 0600 "$incumbent" "${lib.replaceStrings [ runtimeRootMark ] [ "$runtimeRoot" ] incumbentFile}"
         rm -f "$incumbent"
+      ''
+    );
+
+    # The flow-only MCP configuration, written at every activation with the
+    # runtime root named; it lies outside the Runtime, so it outlives a
+    # reboot, and is read only when a Claude starts.
+    home.activation.flowOnlyMcp0670 = lib.mkIf flow.enable (
+      lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        runtimeRoot="/run/user/$(id -u)"
+        mcp="$(mktemp)"
+        ${pkgs.gnused}/bin/sed "s|${runtimeRootMark}|$runtimeRoot|g" ${flowOnlyMcpTemplate} > "$mcp"
+        run ${pkgs.coreutils}/bin/install -D -m 0600 "$mcp" ${lib.escapeShellArg flowOnlyMcpFile}
+        rm -f "$mcp"
       ''
     );
 
