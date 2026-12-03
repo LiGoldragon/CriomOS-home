@@ -468,6 +468,10 @@ in
       ${selection.herdrSessionName} = {
         package = herdr;
         pathPrefix = [ "${claudeV0609}/bin" ];
+        # Its server runs outside the user manager, started by hand: a unit
+        # here would be started by every Home activation (it is wanted by
+        # default.target) and by flow-nexus-0609's Wants, against that server.
+        userManagerUnit = false;
       };
     };
 

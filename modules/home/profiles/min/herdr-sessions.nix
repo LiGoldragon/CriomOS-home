@@ -58,6 +58,11 @@ let
           default = null;
           description = "The server's XDG_CONFIG_HOME, where its session's sockets lie: the HerdrConfigRoot of the Flow Nexus driving it, and no root set's configuration home. Null sets none: the server reads the user's own configuration home, and the shared herdr/config.toml Home declares (herdr.nix).";
         };
+        userManagerUnit = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Whether the user manager holds the server as a unit. Off, the session keeps every file it reads but no unit: its server is started elsewhere, and no activation or dependency starts a second one.";
+        };
         unit = lib.mkOption {
           type = lib.types.str;
           readOnly = true;
@@ -172,6 +177,6 @@ in
         );
         Install.WantedBy = [ "default.target" ];
       }
-    ) cfg;
+    ) (lib.filterAttrs (name: server: server.userManagerUnit) cfg);
   };
 }
