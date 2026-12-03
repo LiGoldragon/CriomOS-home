@@ -181,7 +181,7 @@ let
           0:*'"status":"applied"'*) status=applied ;;
           0:*'"status":"partial"'*) status=partial ;;
           0:*'"status":"failed"'*) status=failed ;;
-          *) status="refused (exit $rc)" ;;
+          *) status="refused, exit $rc" ;;
         esac
         if [ "$status" = applied ]; then
           echo "Herdr session $name: reloaded"
@@ -189,8 +189,8 @@ let
         else
           # Reported, and the rest of the activation goes on; the marker
           # keeps the session from reading as ready.
-          errorEcho "Herdr session $name: the reload was $status; its server may not hold this configuration: $output"
-          herdrSessionNotLoaded "$marker" "$now" "reload $status: $output"
+          errorEcho "Herdr session $name: the reload was not applied ($status); its server may not hold this configuration: $output"
+          herdrSessionNotLoaded "$marker" "$now" "reload not applied ($status): $output"
         fi
       fi
     }
