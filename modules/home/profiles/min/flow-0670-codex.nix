@@ -121,6 +121,24 @@ in
       codex_executables = [${builtins.toJSON sharedExecutable}]
     '';
 
+    # The allowlist names exactly the Flow endpoint's clientPath, in the
+    # session whose configuration root is the Nexus's HerdrConfigRoot: Herdr
+    # compares the requested executable exactly, so any other wrapper would
+    # refuse every v0670 Codex launch (agent_executable_not_allowed).
+    assertions = [
+      {
+        assertion =
+          config.criomosHome.herdrSessions.${flow.nexusConfiguration.herdrSessionName}.configText == ''
+            [agents]
+            codex_executables = [${builtins.toJSON flow.nexusConfiguration.codexEndpoints.next.clientPath}]
+          ''
+          &&
+            config.criomosHome.herdrSessions.${flow.nexusConfiguration.herdrSessionName}.configRoot
+            == flow.nexusConfiguration.herdrConfigRoot;
+        message = "criomosHome.flow0670: v0670's Herdr codex_executables is exactly codexEndpoints.next.clientPath, in the session at herdrConfigRoot.";
+      }
+    ];
+
     home.file = {
       # Apply by hand with v0670's meta client after comparing the full
       # SendServers family. The native executable, not its wrapper, is
