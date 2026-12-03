@@ -163,52 +163,104 @@ let
       start="$1"
       socket="$2"
       shift 2
+      listen_ticks=${toString (cfg.configure.listenSeconds * 20)}
+      request_ticks=${toString (cfg.configure.requestSeconds * 20)}
+      exit_ticks=${toString (cfg.configure.exitSeconds * 20)}
+      child=""
+      client=""
+      scratch=$(mktemp -d)
+      # Terminate then reap one owned process: TERM, a short grace, KILL.
+      stop() {
+        local pid=$1 tick
+        [ -n "$pid" ] || return 0
+        kill -TERM "$pid" 2>/dev/null || true
+        for tick in $(seq 1 40); do
+          kill -0 "$pid" 2>/dev/null || break
+          sleep 0.05
+        done
+        kill -KILL "$pid" 2>/dev/null || true
+        wait "$pid" 2>/dev/null || true
+      }
+      # Whatever ends the script, the owned client and configure-only child
+      # end first, so the store is released before systemd retries.
+      finish() {
+        stop "$client"
+        stop "$child"
+        client=""
+        child=""
+        rm -rf "$scratch"
+      }
+      trap finish EXIT
+      trap 'exit 143' TERM
+      trap 'exit 130' INT
+      fail() {
+        printf '%s\n' "$1" >&2
+        exit 1
+      }
+      # A stale pathname is not readiness: observe the listening socket held
+      # by this child, without consuming its one request.
+      child_listens() {
+        local inode fd target
+        [ -S "$socket" ] || return 1
+        while IFS= read -r inode; do
+          for fd in /proc/"$child"/fd/*; do
+            target=$(readlink "$fd" 2>/dev/null) || continue
+            if [ "$target" = "socket:[$inode]" ]; then return 0; fi
+          done
+        done < <(awk -v socket="$socket" \
+          '$4 == "00010000" && $5 == "0001" && $6 == "01" && $8 == socket { print $7 }' \
+          "/proc/$child/net/unix")
+        return 1
+      }
       for query in "$@"; do
         ${runtime}/bin/flow-nexus --configure-only "$start" &
         child=$!
-        # A stale pathname is not readiness: observe the listening socket
-        # held by this child, without consuming its one request.
-        child_listens() {
-          local inode fd target
-          [ -S "$socket" ] || return 1
-          while IFS= read -r inode; do
-            for fd in /proc/"$child"/fd/*; do
-              target=$(readlink "$fd" 2>/dev/null) || continue
-              if [ "$target" = "socket:[$inode]" ]; then return 0; fi
-            done
-          done < <(awk -v socket="$socket" \
-            '$4 == "00010000" && $5 == "0001" && $6 == "01" && $8 == socket { print $7 }' \
-            "/proc/$child/net/unix")
-          return 1
-        }
-        for _attempt in $(seq 1 100); do
-          if child_listens; then break; fi
-          if ! kill -0 "$child" 2>/dev/null; then
-            echo "Flow configuration-only Nexus exited before its socket listened" >&2
-            wait "$child" || true
-            exit 1
-          fi
+        listening=""
+        for _tick in $(seq 1 "$listen_ticks"); do
+          if child_listens; then listening=yes; break; fi
+          kill -0 "$child" 2>/dev/null \
+            || fail "Flow configuration-only Nexus exited before its socket listened"
           sleep 0.05
         done
-        if ! child_listens; then
-          kill "$child" 2>/dev/null || true
-          wait "$child" || true
-          echo "Flow configuration-only Nexus did not listen on $socket" >&2
-          exit 1
-        fi
+        [ -n "$listening" ] \
+          || fail "Flow configuration-only Nexus did not listen on $socket within ${toString cfg.configure.listenSeconds}s"
         body=$(<"$query")
-        # A query the client refuses never reaches the waiting Nexus, which
-        # would otherwise wait for it forever.
-        if ! reply=$(${runtime}/bin/flow-meta "{ «$socket» ''${body//${runtimeToken}/$XDG_RUNTIME_DIR} }"); then
-          kill "$child" 2>/dev/null || true
-          wait "$child" || true
-          printf 'Flow Nexus 0.48 did not accept %s\n' "$query" >&2
-          exit 1
+        # The client runs in the background so a signal reaches the trap and
+        # the request is bounded.
+        ${runtime}/bin/flow-meta "{ «$socket» ''${body//${runtimeToken}/$XDG_RUNTIME_DIR} }" \
+          > "$scratch/reply" &
+        client=$!
+        for _tick in $(seq 1 "$request_ticks"); do
+          kill -0 "$client" 2>/dev/null || break
+          sleep 0.05
+        done
+        if kill -0 "$client" 2>/dev/null; then
+          fail "Flow Nexus 0.48 gave no reply to $query within ${toString cfg.configure.requestSeconds}s"
         fi
-        wait "$child"
+        client_status=0
+        wait "$client" || client_status=$?
+        client=""
+        [ "$client_status" -eq 0 ] \
+          || fail "Flow Nexus 0.48 transport failure on $query: flow-meta exited $client_status"
+        reply=$(<"$scratch/reply")
+        for _tick in $(seq 1 "$exit_ticks"); do
+          kill -0 "$child" 2>/dev/null || break
+          sleep 0.05
+        done
+        if kill -0 "$child" 2>/dev/null; then
+          fail "Flow configuration-only Nexus did not exit within ${toString cfg.configure.exitSeconds}s after $query"
+        fi
+        child_status=0
+        wait "$child" || child_status=$?
+        child=""
+        [ "$child_status" -eq 0 ] \
+          || fail "Flow configuration-only Nexus exited $child_status after $query"
         case "$reply" in
           Configured.Replaced|Configured.Unchanged) printf '%s %s\n' "$(basename "$query")" "$reply" ;;
-          *) printf 'Flow Nexus 0.48 refused %s: %s\n' "$query" "$reply" >&2; exit 1 ;;
+          *)
+            printf 'Flow Nexus 0.48 refused %s: %s\n' "$query" "$reply" >&2
+            exit 2
+            ;;
         esac
       done
     '';
@@ -250,6 +302,23 @@ in
       type = lib.types.strMatching "flow-[a-zA-Z0-9-]+";
       default = "flow-048";
       description = "Directory under $XDG_RUNTIME_DIR holding this Nexus's flow.sock and flow-meta.sock.";
+    };
+    configure = {
+      listenSeconds = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 5;
+        description = "Bound on each configure-only Nexus becoming ready to listen.";
+      };
+      requestSeconds = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 30;
+        description = "Bound on each Configure request to the waiting Nexus.";
+      };
+      exitSeconds = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 15;
+        description = "Bound on each configure-only Nexus exiting after its reply.";
+      };
     };
     messageNexus = lib.mkOption {
       type = lib.types.nullOr (
@@ -302,7 +371,24 @@ in
         RuntimeDirectory = cfg.runtimeDirectory;
         RuntimeDirectoryMode = "0700";
         ExecStart = "${runtime}/bin/flow-nexus \"${start}\"";
-        ExecStartPre = "${configure}/bin/configure-flow-048 ${lib.escapeShellArgs ([ start "${socketDirectory}/flow-meta.sock" ] ++ queries)}";
+        ExecStartPre = "${configure}/bin/configure-flow-048 ${
+          lib.escapeShellArgs (
+            [
+              start
+              "${socketDirectory}/flow-meta.sock"
+            ]
+            ++ queries
+          )
+        }";
+        # The outer guard: every query may spend all three bounds, plus a
+        # termination grace of 2s for each of its two processes. KillMode
+        # control-group (stated, systemd's default) also ends any child that
+        # outlives the script.
+        TimeoutStartSec =
+          (builtins.length queries)
+          * (cfg.configure.listenSeconds + cfg.configure.requestSeconds + cfg.configure.exitSeconds + 4)
+          + 10;
+        KillMode = "control-group";
         Restart = "on-failure";
         RestartSec = "100ms";
       };
