@@ -179,6 +179,17 @@ let
     closure_checks = cfg.closureChecks;
     seed_bundles = "${seed}";
   };
+  # The part of the declaration a state is bound to: the bootstrap heads,
+  # their seed digests and the protected checks. A change to any of them
+  # needs a fresh state (the refresh program refuses a state bound to
+  # another declaration), so the default state directory is named by it.
+  binding = builtins.substring 0 12 (
+    builtins.hashString "sha256" (
+      builtins.toJSON {
+        inherit (declaration) repositories startup_checks closure_checks;
+      }
+    )
+  );
   declarationTemplate = pkgs.writeText "curriculum-tracked-${place}.json.in" (builtins.toJSON declaration);
 
   startup = lib.types.submodule {
@@ -290,8 +301,8 @@ in
     };
     stateDirectory = lib.mkOption {
       type = absolute;
-      default = "${config.xdg.stateHome}/nexus/${place}/curriculum-tracked";
-      description = "Its state: cohorts, bundles, binding, clock, owner and disposable clones.";
+      default = "${config.xdg.stateHome}/nexus/${place}/curriculum-tracked-${binding}";
+      description = "Its state: cohorts, bundles, binding, clock, owner and disposable clones. Named by the declaration's bootstrap heads, seed digests and protected checks, so a changed declaration starts from a fresh state.";
     };
     configDirectory = lib.mkOption {
       type = absolute;
@@ -312,7 +323,7 @@ in
     repositories = {
       psyche =
         repository "psyche" "https://github.com/LiGoldragon/psyche-belief.git" inputs.curriculum-tracked-0609-psyche
-          "c9348dc3e9b9a55d502052b0794a114e7f2223b779b79b760a3aa6c618152e80";
+          "c5006dc5873c65980c9bf2a7a02f6290b6575de11d1a4f80b3c1afef480a5943";
       mind =
         repository "mind" "https://github.com/LiGoldragon/mind-belief.git" inputs.curriculum-tracked-0609-mind
           "9c13d2a74478e6c6895ced2415a17fe3dd6984a16e7cff74899252acce84774d";
@@ -358,7 +369,6 @@ in
           user = [
             "knowledge:flow-messaging:0"
             "knowledge:flow-control:0"
-            "knowledge:landing:0"
             "knowledge:offload:0"
             "vision:model-roles:0"
             "vision:energy-management:0"

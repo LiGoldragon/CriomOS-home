@@ -1059,17 +1059,17 @@
     "curriculum-tracked-0609-psyche": {
       "flake": false,
       "locked": {
-        "lastModified": 1796073651,
-        "narHash": "sha256-07mcLz6aCPSQG/wiNamOJKGDzXGikRNdKkfVCoTWav0=",
+        "lastModified": 1796290982,
+        "narHash": "sha256-M8QCxxN/7SsXPz7yEZ9eIgrYjyzRtd7ITyAJjrb+LLY=",
         "owner": "LiGoldragon",
         "repo": "psyche-belief",
-        "rev": "b2313babc38a74b4f1b3a3e027564f35bece3ba5",
+        "rev": "d305979951a424c4d09ac150db8fbf6adc5ef414",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "psyche-belief",
-        "rev": "b2313babc38a74b4f1b3a3e027564f35bece3ba5",
+        "rev": "d305979951a424c4d09ac150db8fbf6adc5ef414",
         "type": "github"
       }
     },

@@ -173,7 +173,7 @@
     # follow no Home input.
     curriculum-tracked-0609.url = "github:LiGoldragon/Curriculum/682ba44a885ae28de8bcf4bf5cc3286f5aa11117";
     curriculum-tracked-0609-psyche = {
-      url = "github:LiGoldragon/psyche-belief/b2313babc38a74b4f1b3a3e027564f35bece3ba5";
+      url = "github:LiGoldragon/psyche-belief/d305979951a424c4d09ac150db8fbf6adc5ef414";
       flake = false;
     };
     curriculum-tracked-0609-mind = {
