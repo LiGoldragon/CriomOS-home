@@ -166,8 +166,11 @@
       url = "github:LiGoldragon/psyche-belief/ca96745b20ba222ea3166d8ab16e42f09bd03f77";
       flake = false;
     };
+    # The Mind content is pinned at d40cbf4c1d0780392a16c2a710810c6a7a94b23a
+    # (tree 2d5a9468): 43d46882 plus two reviewed paths, knowledge/book/0.md
+    # (the Book width rule) and knowledge/ethos/0.md (Ethos Zero 32.2.2).
     curriculum-0670-mind = {
-      url = "github:LiGoldragon/mind-belief/43d4688286a1830267249ebfe5ec6baa231d248c";
+      url = "github:LiGoldragon/mind-belief/d40cbf4c1d0780392a16c2a710810c6a7a94b23a";
       flake = false;
     };
     curriculum-0670-field = {
