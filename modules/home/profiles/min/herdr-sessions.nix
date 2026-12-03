@@ -12,6 +12,14 @@
 # HERDR_CLIENT_SOCKET_PATH reaches the server, and no default session stands
 # behind it.
 #
+# A server in the user manager's environment may also have a configuration
+# root of its own: it then runs with the user's HOME, runtime directory and
+# graphical session, and only XDG_CONFIG_HOME replaced by that root, so its
+# sockets and herdr/config.toml are apart from every other session's while
+# its panes keep the user's environment. A pane inherits that root as its
+# XDG_CONFIG_HOME, so a program run in it that reads the user's
+# configuration is given XDG_CONFIG_HOME back explicitly.
+#
 # The configuration root is an owned directory (owned-directories.nix),
 # made by activation before any unit starts, and declared besides as a
 # systemd user tmpfiles rule in its own file under ~/.config/user-tmpfiles.d,
@@ -56,7 +64,7 @@ let
         configRoot = lib.mkOption {
           type = lib.types.nullOr absolute;
           default = null;
-          description = "The server's XDG_CONFIG_HOME, where its session's sockets lie: the HerdrConfigRoot of the Flow Nexus driving it, and no root set's configuration home. Null sets none: the server reads the user's own configuration home, and the shared herdr/config.toml Home declares (herdr.nix).";
+          description = "The server's XDG_CONFIG_HOME, where its session's sockets lie: the HerdrConfigRoot of the Flow Nexus driving it, and no root set's configuration home. Required in an isolated root set; in the user manager's environment it replaces XDG_CONFIG_HOME alone. Null sets none: the server reads the user's own configuration home, and the shared herdr/config.toml Home declares (herdr.nix).";
         };
         userManagerUnit = lib.mkOption {
           type = lib.types.bool;
@@ -102,11 +110,11 @@ in
           message = "criomosHome.herdrSessions.${name}.roots ${toString server.roots} is not one of criomosHome.isolatedRoots.";
         }
         {
-          assertion = (server.roots == null) == (server.configRoot == null);
-          message = "criomosHome.herdrSessions.${name}: a session in an isolated root set has a configuration root of its own, and one in the user manager's environment has none.";
+          assertion = server.roots == null || server.configRoot != null;
+          message = "criomosHome.herdrSessions.${name}: a session in an isolated root set has a configuration root of its own.";
         }
         {
-          assertion = lib.all (set: set.configHome != server.configRoot) (lib.attrValues rootSets);
+          assertion = server.configRoot == null || lib.all (set: set.configHome != server.configRoot) (lib.attrValues rootSets);
           message = "criomosHome.herdrSessions.${name}.configRoot ${server.configRoot} is an isolated root set's configuration home; a session's root is its own.";
         }
       ]) cfg
@@ -155,7 +163,8 @@ in
               Environment = [
                 "PATH=${lib.concatStringsSep ":" (server.pathPrefix ++ [ config.criomosHome.herdr.servicePath ])}"
               ]
-              ++ lib.optionals (server.pathPrefix != [ ]) [ "__NIXOS_SET_ENVIRONMENT_DONE=1" ];
+              ++ lib.optionals (server.pathPrefix != [ ]) [ "__NIXOS_SET_ENVIRONMENT_DONE=1" ]
+              ++ lib.optionals (server.configRoot != null) [ "XDG_CONFIG_HOME=${server.configRoot}" ];
               ExecStart = lib.escapeShellArgs argv;
             }
           else
