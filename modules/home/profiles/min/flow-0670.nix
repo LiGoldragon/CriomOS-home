@@ -52,7 +52,7 @@
 }:
 let
   place = "v0670";
-  version = "0.67.0";
+  version = "0.67.2";
   system = pkgs.stdenv.hostPlatform.system;
   flow = config.criomosHome.flow0670;
   selection = flow.nexusConfiguration;
@@ -426,6 +426,12 @@ in
         pathPrefix = [ "${flow.placeClients}/bin" ];
       };
     };
+
+    # Activation may replace Flow and its shared client, not the server
+    # holding the live panes. sd-switch reads this from the incoming unit.
+    # Existing panes keep their launch-time clients and hook paths.
+    systemd.user.services.${herdrSession.unit}.Unit.X-SwitchMethod =
+      lib.mkIf (flow.enable && herdrSession.userManagerUnit) "keep-old";
 
     criomosHome.curriculumInstances = lib.mkIf flow.enable {
       ${place} = {
