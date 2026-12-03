@@ -130,6 +130,11 @@
     # stable slot continues to serve every existing seat.
     flow-next.url = "github:LiGoldragon/flow/806511305246f968d9164b4fd77bed46a7eef1ab";
 
+    # The separately authored configured candidate carries its complete
+    # new-Memory defaults in the executable.  No service selects it yet.
+    flow-configured.url = "github:LiGoldragon/flow/95fba267386b93174bbb10844343fc5ac5282f48";
+    flow-configured.inputs.nixpkgs.follows = "nixpkgs";
+
     # The retired messenger prototype, kept only for the Field monitors that
     # still name its hm-* commands (off unless enabled). Flows send through
     # the Flow CLI; Home installs no hm-* command.
