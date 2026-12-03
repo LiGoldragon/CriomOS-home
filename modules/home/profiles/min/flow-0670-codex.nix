@@ -1,5 +1,5 @@
 # Codex tools inherit the app-server's PATH, not the Herdr pane's.
-# This endpoint and its native state belong only to v0670.
+# v0670's seats use the shared Codex home; its private server stays inactive.
 {
   config,
   inputs,
@@ -26,6 +26,21 @@ let
     '';
   };
   executable = "${client}/bin/codex-v0670";
+  # v0670's Codex seats, TUI and proxy, run on the one authenticated home
+  # of the shared app-server (codex-next-candidate.nix), as v0609's do; no
+  # login of their own. Its PATH is v0670's, so anything the TUI spawns
+  # reaches v0670. It runs the Codex that app-server runs.
+  candidate = config.criomosHome.codexNextCandidate;
+  sharedClient = pkgs.writeShellApplication {
+    name = "codex-v0670-shared";
+    text = ''
+      export CODEX_HOME=${lib.escapeShellArg candidate.homeDirectory}
+      export PATH=${lib.escapeShellArg path}
+      export __NIXOS_SET_ENVIRONMENT_DONE=1
+      exec ${native} "$@"
+    '';
+  };
+  sharedExecutable = "${sharedClient}/bin/codex-v0670-shared";
   authReady = pkgs.writeShellApplication {
     name = "codex-v0670-auth-ready";
     runtimeInputs = [ pkgs.coreutils ];
@@ -61,11 +76,13 @@ in
     criomosHome.ownedDirectories.absolute = [ codexHome ];
     criomosHome.flow0670.nexusConfiguration.codexEndpoints.next = {
       home = codexHome;
-      clientPath = executable;
+      clientPath = sharedExecutable;
       controlSocketPath = socket;
       models = cfg.models;
     };
 
+    # The private server, on ~/.codex-v0670 under its own wrapper, stays
+    # declared and inactive while that home holds no auth.json.
     systemd.user.services.codex-app-server-v0670 = {
       Unit = {
         Description = "Codex app-server for Flow v0670";
@@ -93,9 +110,11 @@ in
     };
 
     home.file = {
+      # The same store path as the endpoint's clientPath: Herdr compares
+      # the requested executable exactly.
       "${lib.removePrefix "${home}/" herdrConfig}".text = ''
         [agents]
-        codex_executables = [${builtins.toJSON executable}]
+        codex_executables = [${builtins.toJSON sharedExecutable}]
       '';
       # Apply by hand with v0670's meta client after comparing the full
       # SendServers family. The native executable, not its wrapper, is
