@@ -1,0 +1,2 @@
+{"id":"cli:server:reload-config","result":{"diagnostics":[],"status":"applied","type":"config_reload"}}
+{"id":"cli:server:reload-config","result":{"diagnostics":["config parse error: TOML parse error at line 1, column 8 ... keeping current config"],"status":"failed","type":"config_reload"}}

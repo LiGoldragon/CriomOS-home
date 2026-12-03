@@ -1,0 +1,1 @@
+{"id":"x","error":{"code":"c","message":"m"},"result":{"diagnostics":[],"status":"applied","type":"config_reload"}}

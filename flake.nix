@@ -663,6 +663,7 @@
             inherit inputs;
           };
           herdr-server = checkPkgs.callPackage ./checks/herdr-server { inherit inputs; };
+          herdr-session-reload = checkPkgs.callPackage ./checks/herdr-session-reload { inherit inputs; };
           field-monitoring = checkPkgs.callPackage ./checks/field-monitoring { inherit inputs; };
           flow-heartbeat = checkPkgs.callPackage ./checks/flow-heartbeat { inherit inputs; };
           gws = checkPkgs.callPackage ./checks/gws { inherit inputs; };
