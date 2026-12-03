@@ -593,6 +593,7 @@
           };
           herdr-server = checkPkgs.callPackage ./checks/herdr-server { inherit inputs; };
           field-monitoring = checkPkgs.callPackage ./checks/field-monitoring { inherit inputs; };
+          flow-heartbeat = checkPkgs.callPackage ./checks/flow-heartbeat { inherit inputs; };
           gws = checkPkgs.callPackage ./checks/gws { inherit inputs; };
           playwright-cli = checkPkgs.callPackage ./checks/playwright-cli { };
           plannotator = checkPkgs.callPackage ./checks/plannotator { };
