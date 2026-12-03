@@ -40,7 +40,6 @@ let
       [ "$(stat -c '%u:%a' -- "$auth")" = "$uid:600" ] || fail
     '';
   };
-  herdrConfig = "${flow.nexusConfiguration.herdrConfigRoot}/herdr/config.toml";
   datomDirectory = builtins.dirOf flow.nexusConfiguration.file;
   flowMcp = inputs.flow-mcp-0670.packages.${system}.flow-mcp;
 in
@@ -92,11 +91,14 @@ in
       Install.WantedBy = [ "default.target" ];
     };
 
+    # v0670's Herdr configuration, written and, when it changes, reloaded
+    # into the running server by herdr-sessions.nix.
+    criomosHome.herdrSessions.${flow.nexusConfiguration.herdrSessionName}.configText = ''
+      [agents]
+      codex_executables = [${builtins.toJSON executable}]
+    '';
+
     home.file = {
-      "${lib.removePrefix "${home}/" herdrConfig}".text = ''
-        [agents]
-        codex_executables = [${builtins.toJSON executable}]
-      '';
       # Apply by hand with v0670's meta client after comparing the full
       # SendServers family. The native executable, not its wrapper, is
       # the kernel identity checked for Codex shell-tool ancestry.

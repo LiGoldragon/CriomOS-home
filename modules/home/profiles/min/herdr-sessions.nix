@@ -28,6 +28,18 @@
 # The unit follows the declared herdr-server: Type=exec, no restart, kill of
 # its control group, in app.slice. The handover guard of herdr.nix matches
 # only a bare `herdr server`, so this server never trips it.
+#
+# A session with a configuration root of its own may declare its Herdr
+# configuration here (configText), written at <configRoot>/herdr/config.toml.
+# Herdr reads that file only when its server starts and when it is told to
+# reload; it watches nothing. So when an activation changes the file (the
+# previous generation's differs from this one's, or had none) and the
+# session's server was already running before units were reloaded, and is
+# the same invocation after, the activation tells that server to reload its
+# configuration (`herdr --session <name> server reload-config`), live: no
+# pane, agent or process is restarted. An unchanged file, a stopped server,
+# a server started by this activation (it read the new file at start) and a
+# session with no unit (started elsewhere) are left alone (khdb, e6u6).
 {
   config,
   lib,
@@ -42,6 +54,17 @@ let
   rootSets = config.criomosHome.isolatedRoots;
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   isolatedCommand = import ../../../../lib/isolated-command.nix { inherit lib pkgs; };
+  home = config.home.homeDirectory;
+  # The sessions whose configuration Home writes here, by name.
+  configuredSessions = lib.filterAttrs (name: server: server.configText != null) cfg;
+  configPath = server: "${lib.removePrefix "${home}/" server.configRoot}/herdr/config.toml";
+  # The sessions an activation may reload: configured here and held as a unit.
+  reloadedSessions = lib.imap0 (index: name: {
+    inherit index name;
+    server = cfg.${name};
+  }) (lib.attrNames (lib.filterAttrs (name: server: server.userManagerUnit) configuredSessions));
+  invocationVariable = session: "herdrSessionInvocation${toString session.index}";
+  systemctl = "${pkgs.systemd}/bin/systemctl";
   absolute = lib.types.strMatching "/.+";
   session =
     { name, config, ... }:
@@ -65,6 +88,11 @@ let
           type = lib.types.nullOr absolute;
           default = null;
           description = "The server's XDG_CONFIG_HOME, where its session's sockets lie: the HerdrConfigRoot of the Flow Nexus driving it, and no root set's configuration home. Required in an isolated root set; in the user manager's environment it replaces XDG_CONFIG_HOME alone. Null sets none: the server reads the user's own configuration home, and the shared herdr/config.toml Home declares (herdr.nix).";
+        };
+        configText = lib.mkOption {
+          type = lib.types.nullOr lib.types.lines;
+          default = null;
+          description = "The session's Herdr configuration, written at <configRoot>/herdr/config.toml; a change reloads its running server live. Null writes none here. Requires a configuration root under the user's home.";
         };
         userManagerUnit = lib.mkOption {
           type = lib.types.bool;
@@ -114,6 +142,10 @@ in
           message = "criomosHome.herdrSessions.${name}: a session in an isolated root set has a configuration root of its own.";
         }
         {
+          assertion = server.configText == null || (server.configRoot != null && lib.hasPrefix "${home}/" server.configRoot);
+          message = "criomosHome.herdrSessions.${name}.configText: a session's configuration is written under its own configuration root, inside the user's home.";
+        }
+        {
           assertion = server.configRoot == null || lib.all (set: set.configHome != server.configRoot) (lib.attrValues rootSets);
           message = "criomosHome.herdrSessions.${name}.configRoot ${server.configRoot} is an isolated root set's configuration home; a session's root is its own.";
         }
@@ -121,6 +153,50 @@ in
     );
 
     criomosHome.ownedDirectories.absolute = map (server: server.configRoot) isolatedSessions;
+
+    home.file = lib.mapAttrs' (
+      name: server: lib.nameValuePair (configPath server) { text = server.configText; }
+    ) configuredSessions;
+
+    # Before units are reloaded: which invocation of each reloadable session's
+    # server is running, if any.
+    home.activation.herdrSessionsInvocations = lib.mkIf (reloadedSessions != [ ]) (
+      lib.hm.dag.entryBetween [ "reloadSystemd" ] [ "writeBoundary" ] (
+        lib.concatMapStrings (session: ''
+          ${invocationVariable session}=""
+          if ${systemctl} --user is-active --quiet ${session.server.unit}.service; then
+            ${invocationVariable session}="$(${systemctl} --user show --property=InvocationID --value ${session.server.unit}.service)"
+          fi
+        '') reloadedSessions
+      )
+    );
+
+    # After units are reloaded: a changed configuration reaches a server that
+    # was running before and still is, the same invocation, by a live reload.
+    home.activation.herdrSessionsReload = lib.mkIf (reloadedSessions != [ ]) (
+      lib.hm.dag.entryAfter [ "reloadSystemd" ] (
+        lib.concatMapStrings (
+          session:
+          let
+            file = configPath session.server;
+          in
+          ''
+            if [ -n "''${oldGenPath:-}" ] && ${pkgs.diffutils}/bin/cmp -s "$oldGenPath/home-files/${file}" "$newGenPath/home-files/${file}"; then
+              verboseEcho "Herdr session ${session.name}: configuration unchanged, no reload"
+            elif [ -z "''$${invocationVariable session}" ]; then
+              verboseEcho "Herdr session ${session.name}: no server was running; it reads its configuration at start"
+            elif [ "$(${systemctl} --user show --property=InvocationID --value ${session.server.unit}.service)" != "''$${invocationVariable session}" ] \
+              || ! ${systemctl} --user is-active --quiet ${session.server.unit}.service; then
+              verboseEcho "Herdr session ${session.name}: its server started anew in this activation; it read its configuration at start"
+            else
+              echo "Herdr session ${session.name}: configuration changed; reloading its running server"
+              run env XDG_CONFIG_HOME=${lib.escapeShellArg session.server.configRoot} \
+                ${session.server.package}/bin/herdr --session ${session.name} server reload-config
+            fi
+          ''
+        ) reloadedSessions
+      )
+    );
     xdg.configFile = lib.mapAttrs' (
       name: server:
       lib.nameValuePair "user-tmpfiles.d/herdr-session-${name}.conf" {
