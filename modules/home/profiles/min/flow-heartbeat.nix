@@ -1,0 +1,285 @@
+{
+  config,
+  horizon,
+  lib,
+  pkgs,
+  user,
+  ...
+}:
+# Flow heartbeat — two timers that were made by hand and are declared here so
+# they survive a reboot and a Home generation: the Operator beat (a Question
+# sent to the Field operator every twenty minutes) and the outside watcher (a
+# script, bound to no Flow Nexus, that wakes the Operator and Direction panes
+# when the beat or Flow's Current probe goes unanswered). Off unless enabled;
+# it enables itself by default for the user li on the node ouranos, the host
+# and user that ran them by hand.
+let
+  inherit (lib)
+    concatStringsSep
+    mkDefault
+    mkEnableOption
+    mkIf
+    mkMerge
+    mkOption
+    types
+    ;
+  cfg = config.criomosHome.flowHeartbeat;
+  home = config.home.homeDirectory;
+
+  scriptDirectory = ./flow-heartbeat;
+  watcherScript = "${scriptDirectory}/watcher.py";
+  # The helper is found by name through the watcher's pathPrepend, so it sits
+  # alone in a bin directory of its own.
+  helperBin = pkgs.runCommand "flow-outside-watcher-bin" { } ''
+    install -Dm755 ${scriptDirectory}/herdr-v0609 $out/bin/herdr-v0609
+  '';
+  configFileName = "flow-outside-watcher/config.json";
+
+  # The text of one systemd command-line word: quoted, with the characters
+  # systemd reads inside quotes (backslash, quote, specifier, variable) escaped.
+  systemdWord =
+    text: "\"" + lib.replaceStrings [ "\\" "\"" "%" "$" ] [ "\\\\" "\\\"" "%%" "$$" ] text + "\"";
+
+  beatRequest = "Send.{ { ${cfg.operatorBeat.address} } MiddleAbrupt.Question.«${cfg.operatorBeat.question}» }";
+
+  unitNames = [
+    "field-operator-twenty-minute.service"
+    "field-operator-twenty-minute.timer"
+    "flow-outside-watcher.service"
+    "flow-outside-watcher.timer"
+  ];
+
+  # The settings the outside watcher read from its hand-made config.json.
+  defaultSettings = {
+    paths = {
+      state = "${home}/.local/state/flow-outside-watcher/state.json";
+      runLog = "${home}/.local/state/flow-outside-watcher/run.log";
+      outsideLogDir = "${home}/.local/state/flow-outside-watcher";
+      outsideLogPattern = "outside-{timestamp}.log";
+      testOutsideLogPattern = "outside-test-{timestamp}.log";
+      outsideCwd = "${home}/.local/state/flow-outside-watcher/work";
+    };
+    commands = {
+      flow = "${home}/.local/bin/flow";
+      claude = "${home}/.nix-profile/bin/claude";
+      journalctl = [
+        "/run/current-system/sw/bin/journalctl"
+        "--user"
+        "-u"
+        "{operatorUnit}"
+        "-o"
+        "short-iso"
+        "--no-pager"
+        "--since"
+        "{journalSince}"
+      ];
+      commandTimeoutSeconds = 20;
+    };
+    flow = {
+      probe = "Current.{ Psyche direction Opus }";
+      answerPrefix = "Answer.";
+      answeredPrefix = "Answered.";
+      openReply = "AnswerRejected.Open";
+      okPrefix = "Current.";
+      timeoutSeconds = 20;
+    };
+    operatorBeat = {
+      unit = "field-operator-twenty-minute.service";
+      journalSince = "-2h";
+      linePattern = "^(\\S+) \\S+ flow\\[\\d+\\]: SendAccepted\\.\\{ (\\w+) \\d+ Queued \\}";
+      graceMinutes = 9;
+    };
+    panes = {
+      operatorTitle = "{ Field operator Luna";
+      directionTitle = "{ Psyche direction Opus";
+    };
+    messages = {
+      operatorPrompt = "This is the outside watcher of the Flow Nexus. Your Operator beat {beat_id}, sent at {beat_time}, is still unanswered. Please answer it, or say plainly what blocks you.";
+      directionPrompt = "This is the outside watcher of the Flow Nexus. Flow has not answered its Current probe. Please look at it.";
+    };
+    outside = {
+      model = "haiku";
+      maxTurns = 20;
+      timeoutSeconds = 600;
+      allowedTools = [
+        "Bash(herdr-v0609 agent list*)"
+        "Bash(herdr-v0609 agent read*)"
+        "Bash(herdr-v0609 agent prompt*)"
+        "Bash(flow 'Current.*)"
+        "Bash(flow 'Queues')"
+        "Bash(flow 'Answer.*)"
+        "Bash(flow-meta 'Inspect.*)"
+        "Bash(flow-meta 'DebugDelivery.*)"
+        "Read"
+      ];
+      prompt = ''
+        You are the outside watcher's helper. You are bound to no Flow Nexus; you are not a flow and have no flow identity.
+
+        The failure that woke you: {failure}
+        Operator beat id (if any): {beat_id}; sent at {beat_time}.
+
+        What to do:
+        1. Read Flow's state: run flow 'Current.{ Psyche direction Opus }' and flow 'Queues'.
+        2. Read the panes: run {helper} agent list, then {helper} agent read <pane> for the pane whose title contains '{operator_title}' and for the pane whose title contains '{direction_title}'. Find panes by title, never by remembered id.
+        3. Decide which of the two panes needs to be brought back to work. For each such pane send at most one {helper} agent prompt <pane> "<text>", plainly saying that you are the outside watcher's helper, bound to no flow, and what is waiting (for example the unanswered Operator beat).
+        4. Never stop, close, kill or restart anything. Use no command but the allowed ones.
+        5. End with a one-paragraph report of what you saw and did.'';
+      testPrompt = "Read only. Run {helper} agent list and flow 'Current.{ Psyche direction Opus }'. Prompt nobody. Report in exactly two lines: line one what agent list showed (pane count and statuses), line two what Current answered.";
+      testAllowedTools = [
+        "Bash(herdr-v0609 agent list*)"
+        "Bash(flow 'Current.*)"
+      ];
+      testMaxTurns = 8;
+      removeEnvPrefixes = [
+        "FLOW_"
+        "HERDR_"
+        "CLAUDE_CODE_"
+        "CLAUDECODE"
+        "CLAUDE_PID"
+        "CLAUDE_EFFORT"
+        "CODEX_"
+      ];
+      keepEnv = [ "CLAUDE_CODE_OAUTH_TOKEN" ];
+      pathPrepend = [
+        "${helperBin}/bin"
+        "${home}/.local/bin"
+        "${home}/.nix-profile/bin"
+        "/run/current-system/sw/bin"
+      ];
+    };
+    helper = {
+      path = "${helperBin}/bin/herdr-v0609";
+      env = {
+        WATCHER_HERDR_SESSION = "v0609";
+        WATCHER_XDG_CONFIG_HOME = config.xdg.configHome;
+        WATCHER_HERDR_BIN = "${home}/.local/bin/herdr";
+      };
+    };
+    # Read by `watcher.py install` only; the units below are declared by Home.
+    systemd = {
+      unitDir = "${config.xdg.configHome}/systemd/user";
+      serviceName = "flow-outside-watcher.service";
+      timerName = "flow-outside-watcher.timer";
+      python = "${pkgs.python3}/bin/python3";
+      script = watcherScript;
+      description = "Outside watcher of the Flow Nexus";
+      onCalendar = cfg.watcher.onCalendar;
+      accuracySec = "1s";
+      persistent = false;
+    };
+  };
+in
+{
+  options.criomosHome.flowHeartbeat = {
+    enable = mkEnableOption "the Operator beat timer and the outside watcher timer of the Flow Nexus";
+
+    operatorBeat = {
+      onCalendar = mkOption {
+        type = types.str;
+        default = "*-*-* *:09,29,49:00";
+        description = "When the Operator beat Question is sent.";
+      };
+      address = mkOption {
+        type = types.str;
+        default = "Field operator Luna";
+        description = "Address of the flow the beat is sent to: Aspect, topic, Model.";
+      };
+      question = mkOption {
+        type = types.str;
+        default = "Run one Operator beat: check every item of ${home}/primary/flows/operator-checklist.md, push on whatever has stopped, and answer this Question once, in one line, with a Flow Result that names this Question's id (MiddleAbrupt.Result.{ id text }, sent with flow Send), not only in your pane.";
+        defaultText = lib.literalExpression ''"Run one Operator beat: check every item of ''${config.home.homeDirectory}/primary/flows/operator-checklist.md, ..."'';
+        description = "Text of the Question the beat sends.";
+      };
+    };
+
+    watcher = {
+      onCalendar = mkOption {
+        type = types.str;
+        default = "*-*-* *:19,39,59:00";
+        description = "When the outside watcher runs.";
+      };
+      settings = mkOption {
+        type = types.attrsOf types.anything;
+        default = defaultSettings;
+        defaultText = lib.literalExpression "the hand-made config.json, its paths pointing into the Nix store";
+        description = "Content of the outside watcher's config.json.";
+      };
+    };
+  };
+
+  config = mkMerge [
+    {
+      criomosHome.flowHeartbeat.enable = mkDefault (horizon.node.name == "ouranos" && user.name == "li");
+    }
+    (mkIf cfg.enable {
+      systemd.user.services.field-operator-twenty-minute = {
+        Unit.Description = "Send the periodic Operator beat Question to Field operator Luna";
+        Service = {
+          Type = "oneshot";
+          # The bare current flow: Home re-points ~/.local/bin/flow at migration.
+          ExecStart = "%h/.local/bin/flow ${systemdWord beatRequest}";
+          Restart = "no";
+        };
+      };
+      systemd.user.timers.field-operator-twenty-minute = {
+        Unit.Description = "Ask the Field Operator for one beat every twenty minutes";
+        Timer = {
+          OnCalendar = cfg.operatorBeat.onCalendar;
+          AccuracySec = "1s";
+          Persistent = false;
+          Unit = "field-operator-twenty-minute.service";
+        };
+        Install.WantedBy = [ "timers.target" ];
+      };
+
+      systemd.user.services.flow-outside-watcher = {
+        Unit.Description = "Outside watcher of the Flow Nexus";
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${pkgs.python3}/bin/python3 -I ${watcherScript} --config %h/.config/${configFileName} run";
+        };
+      };
+      systemd.user.timers.flow-outside-watcher = {
+        Unit.Description = "Outside watcher of the Flow Nexus timer";
+        Timer = {
+          OnCalendar = cfg.watcher.onCalendar;
+          AccuracySec = "1s";
+          Persistent = false;
+          Unit = "flow-outside-watcher.service";
+        };
+        Install.WantedBy = [ "timers.target" ];
+      };
+
+      xdg.configFile.${configFileName}.text = builtins.toJSON cfg.watcher.settings;
+
+      # The hand-made files these units replace would make Home Manager's link
+      # check refuse the generation. Remove them before that check, only where
+      # they are what was made by hand: regular files, and links that do not
+      # lead into a Home Manager generation.
+      home.activation.flowHeartbeatHandMadeUnits = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
+        flow_heartbeat_hand_made() {
+          path="$1"
+          if [ -L "$path" ]; then
+            case "$(readlink "$path")" in
+              /nix/store/*-home-manager-files/*) return 1 ;;
+            esac
+            return 0
+          fi
+          [ -f "$path" ]
+        }
+        for entry in ${concatStringsSep " " unitNames}; do
+          for path in "${config.xdg.configHome}/systemd/user/$entry" "${config.xdg.configHome}/systemd/user/timers.target.wants/$entry"; do
+            if flow_heartbeat_hand_made "$path"; then
+              verboseEcho "flow-heartbeat: removing hand-made $path"
+              run rm -f "$path"
+            fi
+          done
+        done
+        if flow_heartbeat_hand_made "${config.xdg.configHome}/${configFileName}"; then
+          verboseEcho "flow-heartbeat: removing hand-made ${config.xdg.configHome}/${configFileName}"
+          run rm -f "${config.xdg.configHome}/${configFileName}"
+        fi
+      '';
+    })
+  ];
+}
