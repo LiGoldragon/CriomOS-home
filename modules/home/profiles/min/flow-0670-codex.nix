@@ -70,6 +70,9 @@ in
       Unit = {
         Description = "Codex app-server for Flow v0670";
         ConditionPathExists = "${codexHome}/auth.json";
+        # As v0609's server (codex-next.nix): it holds the running v0670
+        # Codex sessions, so an activation never restarts it.
+        X-SwitchMethod = "keep-old";
       };
       Service = {
         WorkingDirectory = flow.nexusConfiguration.sourceRoot;
@@ -81,8 +84,10 @@ in
           "unix://${socket}"
         ];
         UMask = "0077";
-        Restart = "on-failure";
-        RestartSec = "2s";
+        # Stopping it leaves the sessions running; it is never restarted on
+        # its own or by an activation.
+        KillMode = "process";
+        Restart = "no";
       };
       Install.WantedBy = [ "default.target" ];
     };

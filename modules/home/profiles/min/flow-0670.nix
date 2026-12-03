@@ -375,6 +375,9 @@ in
 
     criomosHome.flow0670 = {
       inherit place;
+      # v0670's own Codex app-server (wfe0, lsp9): it stays stopped until the
+      # living's device login writes ~/.codex-v0670/auth.json.
+      codex.enable = true;
       isolation = place;
       # Its own flow-hook, the sibling of its daemon: no bare link.
       stableHook = false;
