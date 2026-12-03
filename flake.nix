@@ -148,6 +148,11 @@
     # proved MCP-only send, receive and answer with (eulw). Only Book names
     # its file (flow-0670.nix). It follows no Home input.
     flow-mcp-0670.url = "github:LiGoldragon/flow-mcp";
+    # Exact Flow 0.72.0, v0670's daemon in place (a87v, rdqb): the one sealed
+    # envelope, tree dfc6667e on the candidate branch 6gyt-b-envelope-0.72.0.
+    # Only its default and nexus-configure are used: v0670's clients, hook and
+    # flow-mcp stay 0.67.0's (flow-0670.nix). It follows no Home input.
+    flow-0720.url = "github:LiGoldragon/flow/6e9a5efd20721b1a5964e0f585af8d340fc9874a?dir=packaging/flow-b";
     # v0670's Curriculum: the revision whose contract (signal-curriculum-nexus
     # 0712f35) Flow 0.67.0 speaks and whose Nexus reads the current beliefs,
     # with its roles, and the three belief heads its content is sealed from.

@@ -47,6 +47,11 @@
 # Store apart from its roots' state root, and a native prompt-receipt wait
 # (nativePromptReceiptWaitMilliseconds), written beside its place file by the
 # same activation step. Left at their defaults, nothing rendered changes.
+#
+# A version may run a daemon from another Flow input (source, with its
+# daemonVersion) while its clients, hook and place clients stay the earlier
+# build's (clientRuntime): a daemon-only upgrade in place, which leaves every
+# PATH, pane and Herdr server that names the clients as it is.
 { version, slug }:
 {
   config,
@@ -70,11 +75,12 @@ let
   # The hook command every Claude flow this Nexus launches runs, one path
   # across versions; Home points it at the version holding stableHook.
   stableHookPath = ".local/bin/flow-hook";
-  # Flow <version>, built once: its executable holds no configuration.
-  runtime = inputs."flow-${slug}".packages.${system}.default;
+  # Flow <version>, built once: its executable holds no configuration. Its
+  # daemon is the source input's: by default this version's own.
+  runtime = inputs.${cfg.source}.packages.${system}.default;
   # translator's nexus-configure, the one tool that compiles a place written
   # in datom into the place file every Nexus reads at start.
-  nexusConfigure = inputs."flow-${slug}".packages.${system}.nexus-configure;
+  nexusConfigure = inputs.${cfg.source}.packages.${system}.nexus-configure;
   # Place is deployment location data, encoded by the translator.
   text = value: "«${value}»";
   # The place file of this version's place, where the Nexus reads it: under
@@ -270,10 +276,20 @@ in
       readOnly = true;
       default = runtime;
     };
+    source = lib.mkOption {
+      type = lib.types.str;
+      default = "flow-${slug}";
+      description = "The Home input whose default and nexus-configure this version runs: by default flow-<slug>. Another names a daemon-only upgrade in place, whose clients stay clientRuntime's.";
+    };
+    daemonVersion = lib.mkOption {
+      type = lib.types.strMatching "[0-9]+[.][0-9]+[.][0-9]+";
+      default = version;
+      description = "The version of the daemon the source input builds, as the unit describes it: by default this version's own.";
+    };
     clientRuntime = lib.mkOption {
       type = lib.types.package;
       default = runtime;
-      description = "The Flow build whose flow and flow-meta this version's clients run. By default the daemon's own; an earlier build whose clients are byte-identical keeps the clients' store paths, and every PATH that names them, across a daemon-only revision.";
+      description = "The Flow build whose flow, flow-meta and flow-hook this version's clients run. By default the daemon's own; an earlier build keeps the clients' store paths, and every PATH that names them, across a daemon-only revision or a daemon-only upgrade in place (source).";
     };
     clients = lib.mkOption {
       type = lib.types.package;
@@ -357,7 +373,7 @@ in
     };
     systemd.user.services.${cfg.unit} = {
       Unit = {
-        Description = "Flow Nexus ${version} at ${cfg.place}";
+        Description = "Flow Nexus ${cfg.daemonVersion} at ${cfg.place}";
         # The Nexus composes every launch's context through Curriculum
         # (ComposeStartup at Start, wake and resume); without it no flow starts.
         Wants = cfg.dependencies;

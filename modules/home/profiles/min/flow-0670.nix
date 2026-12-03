@@ -41,6 +41,13 @@
 # tool; no other seat and no wrapper names it. The servers inherit the
 # thread's FLOW_ID, which Flow exports to the pane.
 #
+# Its daemon is exact Flow 0.72.0 in place (a87v, rdqb): the sealed envelope
+# flow-0720 runs at v0670's place, on its Store, sockets, Herdr and
+# Curriculum, while every client, the hook and the place clients stay 0.67.0's
+# (clientRuntime), so no pane, PATH or Herdr server changes. Admin callers
+# reach it with its matched clients, flow-0.72.0 and flow-meta-0.72.0 (udcg);
+# 0.67.0's meta client, which speaks meta 0.110, is refused by it.
+#
 # Home imports this module only when it has a flow-0670 input
 # (modules/home/default.nix).
 {
@@ -53,6 +60,7 @@
 let
   place = "v0670";
   version = "0.67.0";
+  daemonVersion = "0.72.0";
   system = pkgs.stdenv.hostPlatform.system;
   flow = config.criomosHome.flow0670;
   selection = flow.nexusConfiguration;
@@ -234,6 +242,18 @@ let
   # Book's proven file, byte for byte, once the runtime root is named.
   flowMcp = inputs.flow-mcp-0670.packages.${system}.flow-mcp;
   flowOnlyMcpFile = "${config.xdg.configHome}/flow-mcp-${place}/flow-only.json";
+  # The clients matched to the daemon, under their versioned names, reaching
+  # v0670 through its place configuration.
+  matchedCli =
+    name: raw:
+    pkgs.writeShellScript name ''
+      XDG_CONFIG_HOME=${flow.placeConfiguration} exec ${flow.package}/bin/${raw} "$*"
+    '';
+  matchedClients = pkgs.runCommand "flow-${place}-matched-clients-${daemonVersion}" { } ''
+    mkdir -p $out/bin
+    ln -s ${matchedCli "flow-${daemonVersion}" "flow"} $out/bin/flow-${daemonVersion}
+    ln -s ${matchedCli "flow-meta-${daemonVersion}" "flow-meta"} $out/bin/flow-meta-${daemonVersion}
+  '';
   flowOnlyMcpTemplate = pkgs.writeText "flow-only-mcp-${place}.json" (
     builtins.toJSON {
       mcpServers.flow = {
@@ -374,7 +394,11 @@ in
     ];
 
     criomosHome.flow0670 = {
-      inherit place;
+      inherit place daemonVersion;
+      # The daemon from exact 0.72.0; the clients, hook and place clients
+      # from 0.67.0's own build.
+      source = "flow-0720";
+      clientRuntime = inputs.flow-0670.packages.${system}.default;
       # v0670's own Codex app-server (wfe0, lsp9): it stays stopped until the
       # living's device login writes ~/.codex-v0670/auth.json.
       codex.enable = true;
@@ -475,6 +499,8 @@ in
       "user-tmpfiles.d/flow-${place}-incumbent.conf".text =
         "f+ %t/${runtimeHome}/flow-incumbent.datom 0600 - - - { %t/${flow.incumbent.socket} ${toString flow.incumbent.handshakeMilliseconds} }\n";
     };
+
+    home.packages = lib.mkIf flow.enable [ matchedClients ];
 
     home.file = lib.mkIf flow.enable {
       "${lib.removePrefix "${home}/" bootstrapDirectory}/flow-nexus-bootstrap-${place}".source =
