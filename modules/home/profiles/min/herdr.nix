@@ -289,13 +289,17 @@ in
     }
 
     verify_legacy_herdr_backup() {
-      mkdir -p "$herdr_backup_directory"
       if [ -e "$herdr_backup" ] || [ -L "$herdr_backup" ]; then
         if [ ! -f "$herdr_backup" ] || [ -L "$herdr_backup" ] || ! cmp -s "$herdr_backup" "${legacyHerdrConfig}"; then
           echo "Refusing Herdr adoption: existing backup differs from the observed legacy configuration" >&2
           exit 1
         fi
       else
+        if [[ -v DRY_RUN ]]; then
+          echo "Would record the verified legacy Herdr configuration at $herdr_backup"
+          return 0
+        fi
+        mkdir -p "$herdr_backup_directory"
         cp -- "$herdr_config" "$herdr_backup"
       fi
 
@@ -306,6 +310,8 @@ in
           echo "Refusing Herdr adoption: existing backup checksum does not verify" >&2
           exit 1
         fi
+      elif [[ -v DRY_RUN ]]; then
+        echo "Would record the verified legacy Herdr checksum at $herdr_checksum"
       else
         (umask 077; printf '%s\n' "$herdr_actual_checksum" > "$herdr_checksum")
       fi
@@ -323,7 +329,7 @@ in
           echo "Refusing Herdr adoption: $herdr_config does not match an admitted predecessor configuration" >&2
           exit 1
         fi
-        rm -- "$herdr_config"
+        $DRY_RUN_CMD rm -- "$herdr_config"
       else
         echo "Refusing Herdr adoption: $herdr_config is an unmanaged symlink" >&2
         exit 1
@@ -343,7 +349,7 @@ in
         exit 1
       else
         verify_legacy_herdr_backup
-        rm -- "$herdr_config"
+        $DRY_RUN_CMD rm -- "$herdr_config"
       fi
     fi
     '';

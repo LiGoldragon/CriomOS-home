@@ -27,7 +27,7 @@
       url = "github:LiGoldragon/primary/4fdd3888ebc4acf5705aa6d40bf9aad9cbcbd729";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.curriculum = {
-        url = "github:LiGoldragon/Curriculum/6ce4f87a6f1b754ad17eafb6bb73e7917c7ca3b2";
+        url = "github:LiGoldragon/Curriculum/237f50de61e00fd8a13ed25ec60a1b5c82be5c99";
         flake = false;
       };
       inputs.mind-belief = {
@@ -47,7 +47,7 @@
     # The CLI reads role configuration at the process boundary; keep the
     # matching authored Curriculum source available to the Home service.
     curriculum-source = {
-      url = "github:LiGoldragon/Curriculum/6ce4f87a6f1b754ad17eafb6bb73e7917c7ca3b2";
+      url = "github:LiGoldragon/Curriculum/237f50de61e00fd8a13ed25ec60a1b5c82be5c99";
       flake = false;
     };
 
@@ -123,7 +123,7 @@
 
     # Flow Nexus is a pinned Home-managed service. Keep the package, client,
     # and user unit in one immutable closure.
-    flow.url = "github:LiGoldragon/flow/b878b1b1aa622bb884ba3498a099f1c772716ea7";
+    flow.url = "github:LiGoldragon/flow/13d41482f36149e08a057041c759a899ffbe0acf";
     flow.inputs.nixpkgs.follows = "nixpkgs";
 
     # The retired messenger prototype, kept only for the Field monitors that
@@ -134,7 +134,7 @@
 
     # The public immutable recipe owns the audited proprietary installer source;
     # this lock identifies the exact v2 status-bridge producer.
-    wispr-flow-linux.url = "github:LiGoldragon/wispr-flow-linux?rev=e97b9587a7186ad74c5d84b2da6abfb86645b68d";
+    wispr-flow-linux.url = "github:LiGoldragon/wispr-flow-linux?rev=5062179d6049d16257c5d15bca9a6b9a9626bd2a";
     wispr-flow-linux.inputs.nixpkgs.follows = "nixpkgs";
 
     # `annas` — Anna's Archive book/article search + download CLI. Upstream

@@ -2,7 +2,7 @@
   pkgs,
   inputs,
   runtime ? inputs.flow.packages.${pkgs.stdenv.hostPlatform.system}.default,
-  stateDirectory ? "flow-03521",
+  stateDirectory ? "flow",
   solModel ? "gpt-6.1-sol",
   ...
 }:
@@ -66,6 +66,41 @@ let
   # kept working; it is launched from its Metaflows declaration.
   investigationSeat = "Psyche compaction Tertiary";
   investigation = "Configure.Investigation.{ ${investigationSeat} }";
+  guard = pkgs.writeShellApplication {
+    name = "refuse-second-flow-owner";
+    runtimeInputs = [ pkgs.python3 ];
+    text = ''
+      ${pkgs.python3}/bin/python - <<'PY'
+      import errno
+      import os
+      import socket
+      import sys
+
+      root = os.path.join(os.environ["XDG_RUNTIME_DIR"], "flow")
+      owners = []
+      for name in ("flow.sock", "flow-meta.sock"):
+          path = os.path.join(root, name)
+          connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+          try:
+              connection.connect(path)
+          except FileNotFoundError:
+              pass
+          except ConnectionRefusedError:
+              pass
+          except OSError as error:
+              if error.errno not in (errno.ENOENT, errno.ECONNREFUSED):
+                  print(f"refusing to start Flow: cannot establish that {path} is ownerless: {error}", file=sys.stderr)
+                  sys.exit(1)
+          else:
+              owners.append(path)
+          finally:
+              connection.close()
+      if owners:
+          print("refusing to start a second Flow owner; accepted connection: " + ", ".join(owners), file=sys.stderr)
+          sys.exit(1)
+      PY
+    '';
+  };
   initialize = pkgs.writeShellApplication {
     name = "initialize-declared-flow";
     runtimeInputs = [
@@ -76,8 +111,6 @@ let
       state="$HOME/.local/state/${stateDirectory}"
       runtime_dir="''${XDG_RUNTIME_DIR:?}/flow"
       store="$state/flow.sema"
-      initialize_metaflows=false
-      if [ ! -s "$store" ]; then initialize_metaflows=true; fi
       mkdir -p "$state" "$runtime_dir"
       chmod 700 "$state" "$runtime_dir"
       start="{ $runtime_dir/flow.sock $runtime_dir/flow-meta.sock $store None }"
@@ -120,15 +153,12 @@ let
         wait "$child"
         trap - EXIT
       )
-      configure_one "Configure.Nexus.{ $HOME/primary { ${stableClient}/bin/codex-stable-flow-client $HOME/.codex-next $HOME/.codex-next/app-server-control/app-server-control.sock [ gpt-5.6-sol gpt-5.6-luna ] } { ${nextClient}/bin/codex-next-flow-client $HOME/${nextHomeName} $HOME/${nextHomeName}/app-server-control/app-server-control.sock [ gpt-6.1-sol gpt-6-sol gpt-6-luna gpt-6-astra ] } [ { Claude [ / «!» # ] [ esc esc ] [ enter ] } { Codex [ / «!» ] [ esc ] [] } ] [ Psyche ] $XDG_RUNTIME_DIR/message/message.sock ${message}/bin/message-nexus 60 }"
+      configure_one "Configure.Nexus.{ $HOME/primary { ${stableClient}/bin/codex-stable-flow-client $HOME/.codex-next $HOME/.codex-next/app-server-control/app-server-control.sock [ gpt-5.6-sol gpt-5.6-luna ] } { ${nextClient}/bin/codex-next-flow-client $HOME/${nextHomeName} $HOME/${nextHomeName}/app-server-control/app-server-control.sock [ gpt-6.1-sol gpt-6-sol gpt-6-luna gpt-6-astra ] } [ { Claude [ / «!» # ] [ esc esc ] [ enter ] } { Codex [ / «!» ] [ esc ] [] } ] [ Psyche ] $XDG_RUNTIME_DIR/message/message.sock ${message}/bin/message-nexus $XDG_RUNTIME_DIR/curriculum/curriculum.sock 60 }"
       configure_one '${models}'
       configure_one '${thresholds}'
       configure_one '${investigation}'
-      # Live declarations are durable configuration, not reset at restart.
-      if "$initialize_metaflows"; then
-        metaflows=$(${pkgs.babashka}/bin/bb ${./metaflows.clj} ${inputs.primary}/config/main-flow '${investigationSeat}')
-      configure_one "$metaflows"
-      fi
+      # Live Metaflow declarations are seeded by the migration replay and are
+      # durable configuration; a service restart never resets them.
       configure_one "Configure.SendServers.[ { ${clientConfiguration.criomosHome.codexNextCandidate.package}/bin/codex ${message}/bin/message-mcp-send } ]"
       queries=$(mktemp)
       trap 'rm -f "$queries"' EXIT
@@ -197,6 +227,7 @@ pkgs.runCommand "flow-deployment"
         investigation
         investigationSeat
         runtime
+        guard
         initialize
         ready
         leaveOutDefaults

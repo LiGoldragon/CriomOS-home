@@ -1,7 +1,7 @@
 { pkgs, inputs, ... }:
 let
-  deployment = pkgs.callPackage ../../packages/flow-deployment { inherit inputs; };
   runtime = inputs.flow.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  deployment = pkgs.callPackage ../../packages/flow-deployment { inherit inputs runtime; };
   module = import ../../modules/home/profiles/min/flow.nix {
     inherit inputs pkgs;
     lib = pkgs.lib;
@@ -14,7 +14,7 @@ let
       criomosHome.flow = {
         enable = true;
         package = runtime;
-        stateDirectory = "flow-03521";
+        stateDirectory = "flow";
         solModel = "gpt-6.1-sol";
         landingRepository = null;
         landingDeployRequest = null;
@@ -31,15 +31,18 @@ let
 in
 # The service resolves its tools through the declared profiles only.
 assert !(builtins.any (entry: pkgs.lib.hasInfix ".local/bin" entry) service.Environment);
-assert service.ExecStartPre == "${deployment.initialize}/bin/initialize-declared-flow";
-assert inputs.flow.sourceInfo.rev == "b878b1b1aa622bb884ba3498a099f1c772716ea7";
+assert service.ExecStartPre == [
+  "${deployment.guard}/bin/refuse-second-flow-owner"
+  "${deployment.initialize}/bin/initialize-declared-flow"
+];
+assert inputs.flow.sourceInfo.rev == "13d41482f36149e08a057041c759a899ffbe0acf";
 assert !(inputs ? flow-next);
 assert
   module.config.content.systemd.user.services.flow-nexus.Service.ExecStartPost
   == "${deployment.ready}/bin/wait-declared-flow-ready";
 assert
   homeStart
-  == "${runtime}/bin/flow-nexus \"{ %t/flow/flow.sock %t/flow/flow-meta.sock %h/.local/state/flow-03521/flow.sema None }\"";
+  == "${runtime}/bin/flow-nexus \"{ %t/flow/flow.sock %t/flow/flow-meta.sock %h/.local/state/flow/flow.sema None }\"";
 pkgs.runCommand "flow-service-path"
   {
     nativeBuildInputs = [
@@ -86,6 +89,22 @@ pkgs.runCommand "flow-service-path"
     ${deployment}/bin/flow --version > cli-version
     ${deployment}/bin/flow-nexus --version > nexus-version
     test "$(cut -d ' ' -f 2 cli-version)" = "$(cut -d ' ' -f 2 nexus-version)"
+    guard=${deployment.guard}/bin/refuse-second-flow-owner
+    export XDG_RUNTIME_DIR="$TMPDIR/guard-runtime"
+    mkdir -p "$XDG_RUNTIME_DIR/flow"
+    python -c 'import os,signal,socket; p=os.environ["XDG_RUNTIME_DIR"]+"/flow/flow.sock"; s=socket.socket(socket.AF_UNIX); s.bind(p); s.listen(); signal.pause()' >guard-owner.log 2>&1 &
+    guard_owner=$!
+    trap 'kill "$guard_owner" 2>/dev/null || true; wait "$guard_owner" || true' EXIT
+    for _attempt in $(seq 1 100); do test -S "$XDG_RUNTIME_DIR/flow/flow.sock" && break; sleep 0.01; done
+    if "$guard" >guard.out 2>guard.err; then
+      echo "second-owner guard accepted a listening Flow socket" >&2
+      exit 1
+    fi
+    grep -F 'refusing to start a second Flow owner; accepted connection:' guard.err
+    kill "$guard_owner"
+    wait "$guard_owner" || true
+    trap - EXIT
+    "$guard"
     initializer=${deployment.initialize}/bin/initialize-declared-flow
     grep -F '[ gpt-5.6-sol gpt-5.6-luna ]' "$initializer"
     if grep -F 'gpt-5.6-terra' "$initializer"; then
@@ -96,9 +115,9 @@ pkgs.runCommand "flow-service-path"
     # never send the single Configure request to a dead socket.
     export HOME="$TMPDIR/refused-home"
     export XDG_RUNTIME_DIR="$TMPDIR/refused-runtime"
-    mkdir -p "$HOME/.local/state/flow-03521" "$XDG_RUNTIME_DIR/flow"
-    printf 'foreign-store-preserve' > "$HOME/.local/state/flow-03521/flow.sema"
-    cp "$HOME/.local/state/flow-03521/flow.sema" foreign-before
+    mkdir -p "$HOME/.local/state/flow" "$XDG_RUNTIME_DIR/flow"
+    printf 'foreign-store-preserve' > "$HOME/.local/state/flow/flow.sema"
+    cp "$HOME/.local/state/flow/flow.sema" foreign-before
     python -c 'import os,socket; s=socket.socket(socket.AF_UNIX); s.bind(os.environ["XDG_RUNTIME_DIR"]+"/flow/flow-meta.sock"); s.close()'
     if "$initializer" > refused.log 2>&1; then
       echo "initializer accepted a foreign store" >&2
@@ -106,7 +125,7 @@ pkgs.runCommand "flow-service-path"
     fi
     grep -F 'Flow configuration child exited before socket readiness' refused.log
     ! grep -F 'Connection refused' refused.log
-    cmp foreign-before "$HOME/.local/state/flow-03521/flow.sema"
+    cmp foreign-before "$HOME/.local/state/flow/flow.sema"
 
     # A real configure-only child must become ready and consume exactly its
     # Configure request; no readiness connection is sent by the initializer.
@@ -116,13 +135,12 @@ pkgs.runCommand "flow-service-path"
     printf 'retained-original-cohort' > "$HOME/.local/state/flow-production/flow.sema"
     cp "$HOME/.local/state/flow-production/flow.sema" original-cohort-before
     "$initializer" > accepted.log 2>&1
-    test "$(grep -Ec '^Configured\.(Replaced|Unchanged)$' accepted.log)" -eq 7
-    # Existing stores keep their live Metaflows family: only six other families run.
+    test "$(grep -Ec '^Configured\.(Replaced|Unchanged)$' accepted.log)" -eq 6
     "$initializer" > unchanged.log 2>&1
     test "$(grep -Fc Configured.Unchanged unchanged.log)" -eq 6
     cmp original-cohort-before "$HOME/.local/state/flow-production/flow.sema"
     # Startup ordering must wait for this actual daemon, not a stale pathname.
-    ${runtime}/bin/flow-nexus "{ $XDG_RUNTIME_DIR/flow/flow.sock $XDG_RUNTIME_DIR/flow/flow-meta.sock $HOME/.local/state/flow-03521/flow.sema None }" >daemon.log 2>&1 &
+    ${runtime}/bin/flow-nexus "{ $XDG_RUNTIME_DIR/flow/flow.sock $XDG_RUNTIME_DIR/flow/flow-meta.sock $HOME/.local/state/flow/flow.sema None }" >daemon.log 2>&1 &
     daemon_pid=$!
     trap 'kill "$daemon_pid" 2>/dev/null || true; wait "$daemon_pid" || true' EXIT
     MAINPID="$daemon_pid" ${deployment.ready}/bin/wait-declared-flow-ready
@@ -153,15 +171,15 @@ pkgs.runCommand "flow-service-path"
     trap - EXIT
     # The activation's store check opens the store this Flow wrote, and
     # refuses one it cannot open, without changing either.
-    cp "$HOME/.local/state/flow-03521/flow.sema" checked-before
-    ${runtime}/bin/flow-store-check "{ $HOME/.local/state/flow-03521/flow.sema }" > store-check.datom
-    grep -Fx "Opens.$HOME/.local/state/flow-03521/flow.sema" store-check.datom
-    cmp checked-before "$HOME/.local/state/flow-03521/flow.sema"
+    cp "$HOME/.local/state/flow/flow.sema" checked-before
+    ${runtime}/bin/flow-store-check "{ $HOME/.local/state/flow/flow.sema }" > store-check.datom
+    grep -Fx "Opens.$HOME/.local/state/flow/flow.sema" store-check.datom
+    cmp checked-before "$HOME/.local/state/flow/flow.sema"
     status=0
-    ${runtime}/bin/flow-store-check "{ $TMPDIR/refused-home/.local/state/flow-03521/flow.sema }" > foreign-check.datom || status=$?
+    ${runtime}/bin/flow-store-check "{ $TMPDIR/refused-home/.local/state/flow/flow.sema }" > foreign-check.datom || status=$?
     test "$status" -ne 0
     grep -F 'Refused.' foreign-check.datom
-    cmp foreign-before "$TMPDIR/refused-home/.local/state/flow-03521/flow.sema"
+    cmp foreign-before "$TMPDIR/refused-home/.local/state/flow/flow.sema"
     python -c 'import os,signal,socket; root=os.environ["XDG_RUNTIME_DIR"]+"/flow/"; sockets=[socket.socket(socket.AF_UNIX) for _ in range(2)]; [(s.bind(root+n),s.listen()) for s,n in zip(sockets,["flow.sock","flow-meta.sock"])]; signal.pause()' >foreign-listener.log 2>&1 &
     foreign_pid=$!
     trap 'kill "$foreign_pid" 2>/dev/null || true; wait "$foreign_pid" || true' EXIT

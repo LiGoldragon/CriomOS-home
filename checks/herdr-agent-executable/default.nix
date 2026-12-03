@@ -38,7 +38,7 @@ assert pkgs.lib.hasPrefix "${
 assert builtins.all (
   entry:
   !(pkgs.lib.hasPrefix "FLOW_" entry)
-  || entry == "FLOW_CORE_PRESENTATION_PROMPT=/home/li/primary/flows/9ef2c5/prompts/presentation-maker.md"
+  || entry == "FLOW_CORE_PRESENTATION_PROMPT=/home/li/primary/flows/e3c8c1/presentation-role.md"
 ) flowEnvironment;
 pkgs.runCommand "herdr-agent-executable-contract" { } ''
   set -eu

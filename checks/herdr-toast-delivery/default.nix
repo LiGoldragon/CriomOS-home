@@ -184,6 +184,10 @@ pkgs.runCommand "herdr-toast-delivery" {
   exact_home="$TMPDIR/exact-home"
   mkdir -p "$exact_home/.config/herdr"
   cp ${legacyConfig} "$exact_home/.config/herdr/config.toml"
+  HOME="$exact_home" DRY_RUN=1 DRY_RUN_CMD=echo ${pkgs.bash}/bin/bash ${herdrAdoptionScript}
+  cmp ${legacyConfig} "$exact_home/.config/herdr/config.toml"
+  test ! -e "$exact_home/.local/state/criomos/herdr-adoption/config.toml.pre-home-manager"
+  test ! -e "$exact_home/.local/state/criomos/herdr-adoption/config.toml.pre-home-manager.sha256"
   HOME="$exact_home" ${pkgs.bash}/bin/bash ${herdrAdoptionScript}
   test ! -e "$exact_home/.config/herdr/config.toml"
   cmp ${legacyConfig} \
@@ -197,6 +201,8 @@ pkgs.runCommand "herdr-toast-delivery" {
   mkdir -p "$predecessor_link_home/.config/herdr"
   ln -s ${priorHomeManagerFiles}/.config/herdr/config.toml \
     "$predecessor_link_home/.config/herdr/config.toml"
+  HOME="$predecessor_link_home" DRY_RUN=1 DRY_RUN_CMD=echo ${pkgs.bash}/bin/bash ${herdrAdoptionScript}
+  test -L "$predecessor_link_home/.config/herdr/config.toml"
   HOME="$predecessor_link_home" ${pkgs.bash}/bin/bash ${herdrAdoptionScript}
   test ! -e "$predecessor_link_home/.config/herdr/config.toml"
   test ! -e "$predecessor_link_home/.local/state/criomos/herdr-adoption/config.toml.pre-home-manager"
@@ -211,6 +217,9 @@ pkgs.runCommand "herdr-toast-delivery" {
     "$rotation_predecessor_home/.local/state/criomos/herdr-adoption/config.toml.pre-home-manager"
   ln -s ${rotationPriorHomeManagerFiles}/.config/herdr/config.toml \
     "$rotation_predecessor_home/.config/herdr/config.toml"
+  HOME="$rotation_predecessor_home" DRY_RUN=1 DRY_RUN_CMD=echo ${pkgs.bash}/bin/bash ${rotationHerdrAdoptionScript}
+  test -L "$rotation_predecessor_home/.config/herdr/config.toml"
+  test ! -e "$rotation_predecessor_home/.local/state/criomos/herdr-adoption/config.toml.pre-home-manager.sha256"
   HOME="$rotation_predecessor_home" ${pkgs.bash}/bin/bash ${rotationHerdrAdoptionScript}
   test ! -e "$rotation_predecessor_home/.config/herdr/config.toml"
   cmp ${legacyConfig} \

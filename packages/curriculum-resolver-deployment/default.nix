@@ -15,6 +15,7 @@ let
     "CURRICULUM_FIELD_CONTEXT_URL=https://github.com/LiGoldragon/field-belief.git"
     "CURRICULUM_CONTEXT_REFRESH_PROGRAM=${refresh}/bin/curriculum-refresh-contexts"
     "CURRICULUM_ROLES_FILE=${inputs.curriculum-source}/roles.datom"
+    "CURRICULUM_RECORDS_DIR=%h/primary/flows"
   ];
   refresh = pkgs.writeShellScriptBin "curriculum-refresh-contexts" ''
     set -eu

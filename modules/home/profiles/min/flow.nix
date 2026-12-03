@@ -8,11 +8,12 @@
 }:
 let
   cfg = config.criomosHome.flow;
-  buildGuard = config.criomosHome.remoteBuildCommandGuard;
+  buildGuard = config.criomosHome.remoteBuildCommandGuard or {
+    enable = false;
+    directory = "";
+  };
   system = pkgs.stdenv.hostPlatform.system;
-  runtime = inputs.flow.packages.${system}.default.overrideAttrs (_: {
-    doCheck = false;
-  });
+  runtime = inputs.flow.packages.${system}.default;
   deployment = pkgs.callPackage ../../../../packages/flow-deployment {
     inherit inputs runtime;
     inherit (cfg) stateDirectory solModel;
@@ -36,8 +37,8 @@ in
       default = config.home.username == "li";
     };
     stateDirectory = lib.mkOption {
-      type = lib.types.strMatching "flow-[a-zA-Z0-9-]+";
-      default = "flow-03521";
+      type = lib.types.strMatching "flow(-[a-zA-Z0-9-]+)?";
+      default = "flow";
       description = "Declared Flow store directory; previous cohorts remain untouched.";
     };
     solModel = lib.mkOption {
@@ -103,14 +104,36 @@ in
         Type = "simple";
         Environment = [
           "PATH=${lib.optionalString buildGuard.enable "${buildGuard.directory}:"}%h/.nix-profile/bin:/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin"
+          "FLOW_CORE_PRESENTATION_PROMPT=/home/li/primary/flows/e3c8c1/presentation-role.md"
         ];
-        ExecStartPre = "${deployment.initialize}/bin/initialize-declared-flow";
+        ExecStartPre = [
+          "${deployment.guard}/bin/refuse-second-flow-owner"
+          "${deployment.initialize}/bin/initialize-declared-flow"
+        ];
         ExecStart = "${runtime}/bin/flow-nexus \"{ %t/flow/flow.sock %t/flow/flow-meta.sock %h/.local/state/${cfg.stateDirectory}/flow.sema ${landingWatch} }\"";
         ExecStartPost = "${deployment.ready}/bin/wait-declared-flow-ready";
         Restart = "on-failure";
         RestartSec = 2;
       };
       Install.WantedBy = [ "default.target" ];
+    };
+    systemd.user.services.field-tracker-heartbeat = {
+      Unit = {
+        Description = "Send the declared Field tracker heartbeat";
+        After = [ "flow-nexus.service" ];
+      };
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${runtime}/bin/flow 'Send.{ Address.{ Field tracker Quaternary } Wake Soft.Order.«Heartbeat» }'";
+      };
+    };
+    systemd.user.timers.field-tracker-heartbeat = {
+      Unit.Description = "Send the Field tracker heartbeat at minutes 17, 37, and 57";
+      Timer = {
+        OnCalendar = "*-*-* *:17,37,57:00";
+        Persistent = false;
+      };
+      Install.WantedBy = [ "timers.target" ];
     };
   };
 }
