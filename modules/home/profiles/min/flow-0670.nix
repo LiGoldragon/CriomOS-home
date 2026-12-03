@@ -29,7 +29,8 @@
 # Its Memory starts unconfigured. Home renders Configure.Nexus, whole, to a
 # file no daemon reads, with a helper that sends it once (as v0609's);
 # the owner's other definitions are replayed by hand through v0670's
-# flow-meta. The bare flow and flow-meta in ~/.local/bin stay v0609's.
+# flow-meta. The bare flow in ~/.local/bin is v0670's since the move;
+# flow-meta stays v0609's.
 #
 # Home imports this module only when it has a flow-0670 input
 # (modules/home/default.nix).
@@ -52,11 +53,22 @@ let
   runtimeHome = "nexus/${place}";
   # Where the request and its helper lie: read by no daemon.
   bootstrapDirectory = "${config.xdg.configHome}/nexus-${place}-bootstrap";
-  beliefs = inputs.primary.inputs;
-  # The Curriculum this Flow revision pins, on sealed content: the roles it
-  # declares and each belief source Home's lock holds, with .git/HEAD holding
-  # that source's locked revision.
-  curriculumSource = inputs.flow-0670.inputs.curriculum;
+  # v0670's Curriculum (dig7, mc2c): the revision whose contract Flow 0.67.0
+  # speaks and whose Nexus reads the current beliefs, built on its own build
+  # base as v0609's tracked Curriculum is, on sealed content: its roles and
+  # each belief head Home's lock holds for it, with .git/HEAD holding that
+  # head's revision.
+  curriculumSource = inputs.curriculum-0670;
+  curriculumContext = curriculumSource.inputs.base.lib.contexts.${system};
+  curriculumPackage =
+    (import "${curriculumSource}/Cargo.nix" {
+      inherit (curriculumContext) pkgs buildRustCrateForPkgs;
+      defaultCrateOverrides = curriculumContext.crateOverrides;
+      rootFeatures = [
+        "default"
+        "datom"
+      ];
+    }).rootCrate.build;
   curriculumContent = pkgs.runCommand "curriculum-content-${place}" { } (
     ''
       mkdir -p "$out"
@@ -71,9 +83,9 @@ let
           printf '%s\n' "${source.rev}" > "$out/${name}/.git/HEAD"
         '')
         {
-          psyche = beliefs.psyche-belief;
-          mind = beliefs.mind-belief;
-          field = beliefs.field-belief;
+          psyche = inputs.curriculum-0670-psyche;
+          mind = inputs.curriculum-0670-mind;
+          field = inputs.curriculum-0670-field;
         }
     )
   );
@@ -382,7 +394,7 @@ in
 
     criomosHome.curriculumInstances = lib.mkIf flow.enable {
       ${place} = {
-        package = inputs.flow-0670.packages.${system}.curriculum;
+        package = curriculumPackage;
         runtimeHome = "${runtimeHome}/curriculum-runtime";
         psychesRepository = "${curriculumContent}/psyche";
         mindContext = "${curriculumContent}/mind";
@@ -419,6 +431,13 @@ in
     home.file = lib.mkIf flow.enable {
       "${lib.removePrefix "${home}/" bootstrapDirectory}/flow-nexus-bootstrap-${place}".source =
         "${bootstrap}/bin/flow-nexus-bootstrap-${place}";
+      # The bare flow is v0670's place clients, as switched at the move (dig7):
+      # declared, and forced over the hand link it replaces. flow-meta stays
+      # v0609's (flow-0607.nix).
+      ".local/bin/flow" = {
+        source = lib.mkForce (config.lib.file.mkOutOfStoreSymlink "${flow.placeClients}/bin/flow");
+        force = true;
+      };
     };
   };
 }

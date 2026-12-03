@@ -143,6 +143,23 @@
     # Flow 0.67.0 at its own place, v0670, beside every running version
     # (modules/home/profiles/min/flow-0670.nix). It follows no Home input.
     flow-0670.url = "github:LiGoldragon/flow";
+    # v0670's Curriculum: the revision whose contract (signal-curriculum-nexus
+    # 0712f35) Flow 0.67.0 speaks and whose Nexus reads the current beliefs,
+    # with its roles, and the three belief heads its content is sealed from.
+    # They follow no Home input.
+    curriculum-0670.url = "github:LiGoldragon/Curriculum/682ba44a885ae28de8bcf4bf5cc3286f5aa11117";
+    curriculum-0670-psyche = {
+      url = "github:LiGoldragon/psyche-belief/77677e450677bd79b53b65f8d23ca408ff813af6";
+      flake = false;
+    };
+    curriculum-0670-mind = {
+      url = "github:LiGoldragon/mind-belief/43d4688286a1830267249ebfe5ec6baa231d248c";
+      flake = false;
+    };
+    curriculum-0670-field = {
+      url = "github:LiGoldragon/field-belief/549a890500d8eeb17948cdeb44e1cc261ea2e52d";
+      flake = false;
+    };
 
     # v0609's tracked Curriculum (modules/home/profiles/min/flow-0609-tracked-curriculum.nix):
     # the Curriculum revision of the verified tracked-cache design, whose
