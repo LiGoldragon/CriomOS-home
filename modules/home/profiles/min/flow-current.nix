@@ -1,7 +1,8 @@
 # Where the bare flow and flow-meta reach: the clients of the current Nexus,
-# kept outside Home in the directory named here. flow-0607.nix links
-# ~/.local/bin/flow and flow-meta to them and keeps its own clients as
-# flow-old and flow-meta-old.
+# in the directory named here (flow-0609.nix names v0609's place clients).
+# ~/.local/bin/flow and flow-meta link to them. flow-0670.nix forces the bare
+# flow to v0670's. These links were declared by flow-0607.nix until 0.60.7
+# was retired (oxlu, hz1u).
 { config, lib, ... }:
 {
   options.criomosHome.flowCurrent = {
@@ -20,5 +21,11 @@
       default = "flow-meta-next";
       description = "The current Nexus's flow-meta client, in that directory.";
     };
+  };
+  config = {
+    home.file.".local/bin/flow".source = config.lib.file.mkOutOfStoreSymlink
+      "${config.criomosHome.flowCurrent.directory}/${config.criomosHome.flowCurrent.flow}";
+    home.file.".local/bin/flow-meta".source = config.lib.file.mkOutOfStoreSymlink
+      "${config.criomosHome.flowCurrent.directory}/${config.criomosHome.flowCurrent.flowMeta}";
   };
 }

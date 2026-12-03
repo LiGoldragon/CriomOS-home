@@ -7,8 +7,7 @@
 # pins.
 # It reaches no unit, socket, directory or link of the incumbent, and falls
 # back to none. The bare flow and flow-meta are its own place clients
-# (flowCurrent, below); flow-hook, flow-old and flow-meta-old stay where
-# flow-0607.nix puts them.
+# (flowCurrent, below, linked by flow-current.nix).
 #
 # Its Memory starts unconfigured. Home renders its one initial request,
 # Configure.Nexus, whole, from the options of nexusConfiguration: SourceRoot,
@@ -447,7 +446,7 @@ in
     # ready, and otherwise fails closed.
     criomosHome.codexNextCandidate.authReadiness = lib.mkIf flow.enable "require";
 
-    # The bare flow and flow-meta (~/.local/bin, flow-0607.nix) reach
+    # The bare flow and flow-meta (~/.local/bin, flow-current.nix) reach
     # v0609: its place clients, by their bare names.
     criomosHome.flowCurrent = lib.mkIf flow.enable {
       directory = "${flow.placeClients}/bin";
