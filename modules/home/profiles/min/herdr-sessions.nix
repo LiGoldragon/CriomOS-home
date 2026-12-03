@@ -64,7 +64,9 @@ let
     server = cfg.${name};
   }) (lib.attrNames (lib.filterAttrs (name: server: server.userManagerUnit) configuredSessions));
   invocationVariable = session: "herdrSessionInvocation${toString session.index}";
-  systemctl = "${pkgs.systemd}/bin/systemctl";
+  # The user manager, reached as reloadSystemd reaches it: a Lojix
+  # activation runs without XDG_RUNTIME_DIR.
+  systemctl = ''env XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" ${pkgs.systemd}/bin/systemctl'';
   absolute = lib.types.strMatching "/.+";
   session =
     { name, config, ... }:
@@ -190,8 +192,12 @@ in
               verboseEcho "Herdr session ${session.name}: its server started anew in this activation; it read its configuration at start"
             else
               echo "Herdr session ${session.name}: configuration changed; reloading its running server"
-              run env XDG_CONFIG_HOME=${lib.escapeShellArg session.server.configRoot} \
-                ${session.server.package}/bin/herdr --session ${session.name} server reload-config
+              # A refused reload leaves the server on its old configuration; it
+              # is reported, and the rest of the activation goes on.
+              if ! run env XDG_CONFIG_HOME=${lib.escapeShellArg session.server.configRoot} \
+                ${session.server.package}/bin/herdr --session ${session.name} server reload-config; then
+                errorEcho "Herdr session ${session.name}: the reload was refused; its server keeps the configuration it last loaded"
+              fi
             fi
           ''
         ) reloadedSessions
