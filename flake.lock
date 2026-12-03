@@ -958,17 +958,17 @@
     "curriculum-0670-psyche": {
       "flake": false,
       "locked": {
-        "lastModified": 1796294342,
-        "narHash": "sha256-2ik3oaFDoNwuZgVN8+f5Ly15IATwYt7DG1vlnkhvHuM=",
+        "lastModified": 1796317596,
+        "narHash": "sha256-g5oqqo7i15sVJLZaGosIeGD418XN342RMt+fkuiSQvI=",
         "owner": "LiGoldragon",
         "repo": "psyche-belief",
-        "rev": "dd720bb3aa3c3cdfd10440a2e7b9cdcb00aaa36c",
+        "rev": "4fa85b8298e1bd6422c561b3d471e6a8e74e2e1c",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "psyche-belief",
-        "rev": "dd720bb3aa3c3cdfd10440a2e7b9cdcb00aaa36c",
+        "rev": "4fa85b8298e1bd6422c561b3d471e6a8e74e2e1c",
         "type": "github"
       }
     },
