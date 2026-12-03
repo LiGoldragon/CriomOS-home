@@ -154,7 +154,7 @@
     # They follow no Home input.
     curriculum-0670.url = "github:LiGoldragon/Curriculum/682ba44a885ae28de8bcf4bf5cc3286f5aa11117";
     curriculum-0670-psyche = {
-      url = "github:LiGoldragon/psyche-belief/17a09621bc00fff5367b4c23bedffb68058b1253";
+      url = "github:LiGoldragon/psyche-belief/dd720bb3aa3c3cdfd10440a2e7b9cdcb00aaa36c";
       flake = false;
     };
     curriculum-0670-mind = {
