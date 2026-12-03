@@ -199,7 +199,7 @@ let
       models = lib.mkOption { type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9._-]+"); };
     };
   };
-  # The endpoint no model selects: v0670 runs no Codex.
+  # The endpoint no model selects, including both when Codex is disabled.
   unusedEndpoint = {
     clientPath = "";
     home = "";
@@ -250,6 +250,7 @@ in
     ./isolated-roots.nix
     ./herdr-sessions.nix
     ./curriculum-instances.nix
+    ./flow-0670-codex.nix
     (import ./flow-nexus-place.nix {
       inherit version;
       slug = "0670";
