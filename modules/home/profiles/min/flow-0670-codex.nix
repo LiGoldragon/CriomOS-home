@@ -64,9 +64,11 @@ in
     enable = lib.mkEnableOption "the independent Codex app-server for Flow v0670";
     models = lib.mkOption {
       type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9._-]+");
+      # As v0670 serves them live, in its order.
       default = [
-        "gpt-6.2-sol"
         "gpt-6-luna"
+        "gpt-6.2-sol"
+        "gpt-6.2-astra"
       ];
       description = "Exact native models served from v0670's dedicated Codex endpoint.";
     };
