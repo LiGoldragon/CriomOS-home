@@ -159,8 +159,11 @@
     # with its roles, and the three belief heads its content is sealed from.
     # They follow no Home input.
     curriculum-0670.url = "github:LiGoldragon/Curriculum/682ba44a885ae28de8bcf4bf5cc3286f5aa11117";
+    # The Psyche content is pinned at ca96745b20ba222ea3166d8ab16e42f09bd03f77
+    # (tree f834d4ec): 4fa85b8 plus three reviewed paths, knowledge/flow-messaging/0.md
+    # (SendSeveral), intent/design-conduct/0.md and vision/faculty-design/0.md.
     curriculum-0670-psyche = {
-      url = "github:LiGoldragon/psyche-belief/4fa85b8298e1bd6422c561b3d471e6a8e74e2e1c";
+      url = "github:LiGoldragon/psyche-belief/ca96745b20ba222ea3166d8ab16e42f09bd03f77";
       flake = false;
     };
     curriculum-0670-mind = {
