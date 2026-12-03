@@ -55,6 +55,21 @@ let
       [ "$(stat -c '%u:%a' -- "$auth")" = "$uid:600" ] || fail
     '';
   };
+  # The allowlist names exactly the Flow endpoint's clientPath, in the
+  # session whose configuration root is the Nexus's HerdrConfigRoot: Herdr
+  # compares the requested executable exactly, so any other wrapper would
+  # refuse every v0670 Codex launch (agent_executable_not_allowed). Read from
+  # the merged values, not from sharedExecutable, so an override cannot slip by.
+  herdrSession = config.criomosHome.herdrSessions.${flow.nexusConfiguration.herdrSessionName};
+  allowlistInvariant = {
+    holds =
+      herdrSession.configText == ''
+        [agents]
+        codex_executables = [${builtins.toJSON flow.nexusConfiguration.codexEndpoints.next.clientPath}]
+      ''
+      && herdrSession.configRoot == flow.nexusConfiguration.herdrConfigRoot;
+    message = "criomosHome.flow0670: v0670's Herdr codex_executables is exactly codexEndpoints.next.clientPath, in the session at herdrConfigRoot.";
+  };
   datomDirectory = builtins.dirOf flow.nexusConfiguration.file;
   flowMcp = inputs.flow-mcp-0670.packages.${system}.flow-mcp;
 in
@@ -121,23 +136,18 @@ in
       codex_executables = [${builtins.toJSON sharedExecutable}]
     '';
 
-    # The allowlist names exactly the Flow endpoint's clientPath, in the
-    # session whose configuration root is the Nexus's HerdrConfigRoot: Herdr
-    # compares the requested executable exactly, so any other wrapper would
-    # refuse every v0670 Codex launch (agent_executable_not_allowed).
+    # The invariant (allowlistInvariant, above) is stated once and enforced
+    # twice, where each artifact is evaluated: as an assertion, which the
+    # NixOS host target checks, and as a throw in the Home generation's own
+    # builder text, which the Home-only activationPackage cannot lose (CriomOS
+    # projects it out of the host target without its assertions).
     assertions = [
       {
-        assertion =
-          config.criomosHome.herdrSessions.${flow.nexusConfiguration.herdrSessionName}.configText == ''
-            [agents]
-            codex_executables = [${builtins.toJSON flow.nexusConfiguration.codexEndpoints.next.clientPath}]
-          ''
-          &&
-            config.criomosHome.herdrSessions.${flow.nexusConfiguration.herdrSessionName}.configRoot
-            == flow.nexusConfiguration.herdrConfigRoot;
-        message = "criomosHome.flow0670: v0670's Herdr codex_executables is exactly codexEndpoints.next.clientPath, in the session at herdrConfigRoot.";
+        assertion = allowlistInvariant.holds;
+        message = allowlistInvariant.message;
       }
     ];
+    home.extraBuilderCommands = lib.throwIfNot allowlistInvariant.holds allowlistInvariant.message "";
 
     home.file = {
       # Apply by hand with v0670's meta client after comparing the full

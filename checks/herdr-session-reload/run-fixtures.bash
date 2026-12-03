@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# run-fixtures.bash FUNCTIONS HOME_MANAGER_SH FIXTURES
+# run-fixtures.bash FUNCTIONS HOME_MANAGER_SH FIXTURES BASH
 #
 # Runs the activation's own reload functions (FUNCTIONS is the text
 # modules/home/profiles/min/herdr-sessions.nix sources, not a copy) against a
-# stub herdr that prints a fixture's stdout and stderr and exits with its rc.
+# stub herdr (interpreted by the absolute BASH given: a sandbox has no
+# /usr/bin/env) that prints a fixture's stdout and stderr and exits with its rc.
 # Home Manager's own run, errorEcho and verboseEcho come from HOME_MANAGER_SH.
 # Each case runs in a bash with the activation script's options
 # (set -eu -o pipefail), as the activation does.
@@ -19,6 +20,7 @@ set -u
 functions="$1"
 homeManager="$2"
 fixtures="$3"
+stubBash="$4"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 failures=0
@@ -39,7 +41,7 @@ for dir in "$fixtures"/*/; do
   mkdir -p "$work/root"
   stub="$work/herdr"
   cat > "$stub" <<STUB
-#!/usr/bin/env bash
+#!$stubBash
 cat "$dir/stdout"
 cat "$dir/stderr" >&2
 exit "\$(cat "$dir/rc")"

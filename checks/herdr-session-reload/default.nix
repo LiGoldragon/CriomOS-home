@@ -46,7 +46,7 @@ pkgs.runCommand "herdr-session-reload"
   }
   ''
     set -eu
-    bash ${./run-fixtures.bash} ${functions} ${inputs.home-manager}/lib/bash/home-manager.sh ${./fixtures}
+    ${pkgs.bash}/bin/bash ${./run-fixtures.bash} ${functions} ${inputs.home-manager}/lib/bash/home-manager.sh ${./fixtures} ${pkgs.bash}/bin/bash
     mkdir -p "$out"
     cp ${functions} "$out/functions.bash"
   ''
