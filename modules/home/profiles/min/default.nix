@@ -433,11 +433,6 @@ in
   ];
 
   config = mkIf (sizeAtLeast "Min") {
-    criomosHome.codexPlain = {
-      enable = lib.mkDefault true;
-      autoStart = lib.mkDefault true;
-    };
-
     criomosHome.codexContextWatch = {
       # Held: these watchers act on running Codex threads and start only
       # on the living's word.
