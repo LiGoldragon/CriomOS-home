@@ -234,7 +234,7 @@ let
 
   # The flow-only MCP configuration, as Claude reads it with --mcp-config:
   # Book's proven file, byte for byte, once the runtime root is named.
-  flowMcp = inputs.flow-mcp-0670.packages.${system}.flow-mcp;
+  flowMcp = inputs.flow-0720.packages.${system}.flow-mcp;
   flowOnlyMcpFile = "${config.xdg.configHome}/flow-mcp-${place}/flow-only.json";
   # The clients matched to the daemon, under their versioned names, reaching
   # v0670 through its place configuration.
