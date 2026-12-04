@@ -426,10 +426,11 @@ in
     };
 
     # The daemon's roots: the user's HOME passed through, its own
-    # configuration, state and runtime roots, and a PATH holding
-    # ~/.local/bin, the one place of the bare flow and flow-meta
-    # (flow-current.nix), the Herdr it drives, then the user's profile
-    # (flow-id, which Adopt runs) and the system's (022q).
+    # configuration, state and runtime roots, and a PATH holding its own
+    # clients, the Herdr it drives, then the user's profile (flow-id, which
+    # Adopt runs) and the system's. The place clients stay here: this PATH
+    # is also baked into the Codex wrapper whose store path Flow's memory
+    # names as ClientPath, so changing it changes that path (022q).
     criomosHome.isolatedRoots = lib.mkIf flow.enable {
       ${place} = {
         home = null;
@@ -437,7 +438,7 @@ in
         stateHome = stateRoot;
         inherit runtimeHome;
         path = [
-          "${home}/.local/bin"
+          "${flow.placeClients}/bin"
           "${herdr}/bin"
           "${config.home.profileDirectory}/bin"
           "/run/wrappers/bin"
