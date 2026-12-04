@@ -159,11 +159,15 @@
     # with its roles, and the three belief heads its content is sealed from.
     # They follow no Home input.
     curriculum-0670.url = "github:LiGoldragon/Curriculum/682ba44a885ae28de8bcf4bf5cc3286f5aa11117";
-    # The Psyche content is pinned at ca96745b20ba222ea3166d8ab16e42f09bd03f77
-    # (tree f834d4ec): 4fa85b8 plus three reviewed paths, knowledge/flow-messaging/0.md
-    # (SendSeveral), intent/design-conduct/0.md and vision/faculty-design/0.md.
+    # The Psyche content is pinned at 06b37433593ad51a1204b56d615d550f48cb2a29
+    # (tree 02738f38): ca96745b plus the whole of main, eight commits: four new modules,
+    # intent/committer-conduct/0.md, intent/implementing-the-vision/0.md,
+    # vision/committer-use/0.md and vision/assistance-use/0.md; three changed,
+    # intent/implementer-flow/0.md, intent/narration/0.md and vision/orchestrate/0.md;
+    # three renames, intent/direction to direction-conduct, intent/design-faculty to
+    # design-use and vision/gathering-faculty to gathering-use; and the registry modules.datom.
     curriculum-0670-psyche = {
-      url = "github:LiGoldragon/psyche-belief/ca96745b20ba222ea3166d8ab16e42f09bd03f77";
+      url = "github:LiGoldragon/psyche-belief/06b37433593ad51a1204b56d615d550f48cb2a29";
       flake = false;
     };
     # The Mind content is pinned at d40cbf4c1d0780392a16c2a710810c6a7a94b23a
