@@ -248,8 +248,8 @@ let
     ln -s ${matchedCli "flow-${daemonVersion}" "flow"} $out/bin/flow-${daemonVersion}
     ln -s ${matchedCli "flow-meta-${daemonVersion}" "flow-meta"} $out/bin/flow-meta-${daemonVersion}
   '';
-  # The same matched clients under the bare names, for a PATH whose bare
-  # flow and flow-meta reach v0670 (the shared Codex app-server, dp6u).
+  # The same matched clients under the bare names: the current clients,
+  # flowCurrent (flow-current.nix).
   bareMatchedClients = pkgs.runCommand "flow-${place}-bare-matched-clients-${daemonVersion}" { } ''
     mkdir -p $out/bin
     ln -s ${matchedCli "flow-${daemonVersion}" "flow"} $out/bin/flow
@@ -508,16 +508,14 @@ in
         "${bootstrap}/bin/flow-nexus-bootstrap-${place}";
     };
 
-    # The bare flow and flow-meta (~/.local/bin, flow-current.nix) are the
-    # clients matched to v0670's daemon, over v0609's (zdt7).
-    # The shared Codex app-server's bare flow and flow-meta are v0670's
-    # 0.72.0 clients (dp6u).
-    criomosHome.flow0609.codexFlowClients = lib.mkIf flow.enable "${bareMatchedClients}/bin";
-
+    # The bare flow and flow-meta, wherever they are made from flowCurrent
+    # (flow-current.nix: ~/.local/bin and the shared Codex app-server's
+    # PATH), are the clients matched to v0670's daemon, over v0609's
+    # (zdt7, dp6u, ewc6).
     criomosHome.flowCurrent = lib.mkIf flow.enable {
-      directory = lib.mkForce "${matchedClients}/bin";
-      flow = lib.mkForce "flow-${daemonVersion}";
-      flowMeta = lib.mkForce "flow-meta-${daemonVersion}";
+      directory = lib.mkForce "${bareMatchedClients}/bin";
+      flow = lib.mkForce "flow";
+      flowMeta = lib.mkForce "flow-meta";
     };
   };
 }

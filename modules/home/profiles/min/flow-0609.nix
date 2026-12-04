@@ -6,8 +6,8 @@
 # environment, and composes through its own Curriculum, the one its flake
 # pins.
 # It reaches no unit, socket, directory or link of the incumbent, and falls
-# back to none. The bare flow and flow-meta are its own place clients
-# (flowCurrent, below, linked by flow-current.nix).
+# back to none. It names its own place clients as the bare flow and
+# flow-meta (flowCurrent, below, flow-current.nix), which v0670 forces to its own.
 #
 # Its Memory starts unconfigured. Home renders its one initial request,
 # Configure.Nexus, whole, from the options of nexusConfiguration: SourceRoot,
@@ -271,13 +271,6 @@ in
     description = "The directory of the place's Store under its state root: the Memory the place runs on, kept across Flow revisions, which open it in place. It was named by the first eight characters of the Flow revision that made it.";
   };
 
-  options.criomosHome.flow0609.codexFlowClients = lib.mkOption {
-    type = absolute;
-    default = "${flow.placeClients}/bin";
-    defaultText = lib.literalExpression "v0609's place clients";
-    description = "The directory whose bare flow and flow-meta the shared Codex app-server's tool commands find first on PATH.";
-  };
-
   options.criomosHome.flow0609.codexExecutable = lib.mkOption {
     type = absolute;
     readOnly = true;
@@ -442,13 +435,13 @@ in
     );
 
     # The shared app-server's tool commands run on v0609's own PATH, the
-    # roots' list above, with its first directory replaced by
-    # codexFlowClients, whose bare flow and flow-meta its threads reach
-    # (v0670's 0.72.0 clients, flow-0670.nix, dp6u); then the same Herdr,
+    # roots' list above, with its first directory replaced by the bare
+    # clients of flowCurrent (flow-current.nix), so a bare flow and
+    # flow-meta in its threads reach what ~/.local/bin reaches; then the same Herdr,
     # then the reviewed utility directories, with no ~/.local/bin and no
     # NEXT directory. Its home, listener and Codex stay as they are.
     criomosHome.codexNextCandidate.path = lib.mkIf flow.enable (
-      [ config.criomosHome.flow0609.codexFlowClients ] ++ lib.tail toolPath
+      [ config.criomosHome.flowCurrent.pathDirectory ] ++ lib.tail toolPath
     );
 
     # The app-server uses the auth.json already in its home, and its start
@@ -457,8 +450,8 @@ in
     criomosHome.codexNextCandidate.authReadiness = lib.mkIf flow.enable "require";
 
     # v0609's place clients, by their bare names, as the bare flow and
-    # flow-meta (~/.local/bin, flow-current.nix); flow-0670.nix forces them
-    # to v0670's matched clients (zdt7).
+    # flow-meta (flow-current.nix); flow-0670.nix forces them to v0670's
+    # 0.72.0 clients (zdt7, ewc6).
     criomosHome.flowCurrent = lib.mkIf flow.enable {
       directory = "${flow.placeClients}/bin";
       flow = "flow";
