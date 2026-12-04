@@ -189,6 +189,11 @@ in
       readOnly = true;
       default = "flow-nexus-${slug}";
     };
+    keepOld = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Whether an activation leaves the running daemon as it is (X-SwitchMethod=keep-old): a changed unit then takes effect at the daemon's next start, and no activation restarts it.";
+    };
     place = lib.mkOption {
       type = lib.types.strMatching "[a-z][a-z0-9-]*";
       default = "next";
@@ -378,6 +383,8 @@ in
         # (ComposeStartup at Start, wake and resume); without it no flow starts.
         Wants = cfg.dependencies;
         After = cfg.dependencies ++ [ places.unit ];
+      } // lib.optionalAttrs cfg.keepOld {
+        X-SwitchMethod = "keep-old";
       };
       Service = {
         # Started once both its sockets listen: READY=1.

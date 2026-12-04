@@ -15,8 +15,8 @@
 # Its Herdr server, session v0670, runs in the user manager's environment,
 # so its panes have the user's HOME, runtime directory, graphical session
 # and agents, with only XDG_CONFIG_HOME replaced by the session's own root
-# (herdrConfigRoot), where its sockets lie. Its panes put v0670's place
-# clients first on PATH, so a bare flow and flow-meta in them reach v0670.
+# (herdrConfigRoot), where its sockets lie. Its panes put ~/.local/bin first
+# on PATH, so a bare flow and flow-meta in them are the one wrapper pair.
 #
 # Its routing to the incumbent: flow-incumbent.datom in the Runtime names the
 # incumbent's ordinary socket and a handshake timeout. The 0.67.0 clients
@@ -404,6 +404,9 @@ in
       # living's device login writes ~/.codex-v0670/auth.json.
       codex.enable = true;
       isolation = place;
+      # Keep-old: an activation never restarts the daemon; a change lands at
+      # its next start (022q).
+      keepOld = true;
       # Its own flow-hook, the sibling of its daemon: no bare link.
       stableHook = false;
       nativePromptReceiptWaitMilliseconds = 60000;
@@ -423,9 +426,10 @@ in
     };
 
     # The daemon's roots: the user's HOME passed through, its own
-    # configuration, state and runtime roots, and a PATH holding its own
-    # clients, the Herdr it drives, then the user's profile (flow-id, which
-    # Adopt runs) and the system's.
+    # configuration, state and runtime roots, and a PATH holding
+    # ~/.local/bin, the one place of the bare flow and flow-meta
+    # (flow-current.nix), the Herdr it drives, then the user's profile
+    # (flow-id, which Adopt runs) and the system's (022q).
     criomosHome.isolatedRoots = lib.mkIf flow.enable {
       ${place} = {
         home = null;
@@ -433,7 +437,7 @@ in
         stateHome = stateRoot;
         inherit runtimeHome;
         path = [
-          "${flow.placeClients}/bin"
+          "${home}/.local/bin"
           "${herdr}/bin"
           "${config.home.profileDirectory}/bin"
           "/run/wrappers/bin"
@@ -443,12 +447,15 @@ in
     };
 
     # Its Herdr server in the user manager's environment, at its own root;
-    # its panes reach v0670 by a bare flow.
+    # its panes reach the bare flow and flow-meta in ~/.local/bin, first on
+    # their PATH (flow-current.nix). Keep-old: an activation never ends the
+    # panes; a change lands at the server's next start (022q).
     criomosHome.herdrSessions = lib.mkIf flow.enable {
       ${selection.herdrSessionName} = {
         package = herdr;
         configRoot = selection.herdrConfigRoot;
-        pathPrefix = [ "${flow.placeClients}/bin" ];
+        pathPrefix = [ "${home}/.local/bin" ];
+        keepOld = true;
       };
     };
 

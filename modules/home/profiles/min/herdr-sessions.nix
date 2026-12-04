@@ -300,6 +300,11 @@ let
           default = "${stateHome}/herdr-sessions/${name}/config-not-loaded";
           description = "Present while the session's running server may not hold the configuration (configText) of the current generation: written when an activation's reload is refused, failed or partial, or its comparison of the generations' files failed, with lines generation=, invocation= (the server's InvocationID) and reason=. Removed by a successful reload, and when the activation finds the server started anew or no longer running. A readiness check reads the session as not green while the marker names the running invocation.";
         };
+        keepOld = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "Whether an activation leaves the running server, and so every pane, as it is (X-SwitchMethod=keep-old): a changed unit then takes effect at the server's next start, and no activation restarts it.";
+        };
         userManagerUnit = lib.mkOption {
           type = lib.types.bool;
           default = true;
@@ -434,6 +439,8 @@ in
         Unit = {
           Description = "Herdr server, session ${name}";
           After = [ "systemd-tmpfiles-setup.service" ];
+        } // lib.optionalAttrs server.keepOld {
+          X-SwitchMethod = "keep-old";
         };
         Service = {
           Type = "exec";
