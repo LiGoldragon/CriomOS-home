@@ -216,11 +216,11 @@ let
   # The patched Claude 2.1.333 (packages.claude-code-v0609, the paste
   # formatter patch), which the place's panes run before any other Claude.
   claudeV0609 = inputs.self.packages.${system}.claude-code-v0609;
-  # The PATH the daemon and the shared app-server's tool commands run on:
-  # v0609's place clients first, so a bare flow and flow-meta reach v0609,
-  # then the pinned Herdr client, then the reviewed utility directories,
-  # with no ~/.local/bin. It is the PATH they ran on under the isolated
-  # roots, unchanged, so the app-server keeps its unit.
+  # The PATH the daemon runs on: v0609's place clients first, so a bare
+  # flow and flow-meta reach v0609, then the pinned Herdr client, then the
+  # reviewed utility directories, with no ~/.local/bin. The shared
+  # app-server's tool commands run on it with ~/.local/bin in place of the
+  # place clients (below).
   toolPath = [
     "${flow.placeClients}/bin"
     "${config.criomosHome.herdrSessions.${selection.herdrSessionName}.package}/bin"
@@ -435,13 +435,13 @@ in
     );
 
     # The shared app-server's tool commands run on v0609's own PATH, the
-    # roots' list above, with its first directory replaced by the bare
-    # clients of flowCurrent (flow-current.nix), so a bare flow and
-    # flow-meta in its threads reach what ~/.local/bin reaches; then the same Herdr,
+    # roots' list above, with its first directory replaced by ~/.local/bin,
+    # the one stable place of the bare flow and flow-meta (flow-current.nix),
+    # so a version change reaches its threads with no restart; then the same Herdr,
     # then the reviewed utility directories, with no ~/.local/bin and no
     # NEXT directory. Its home, listener and Codex stay as they are.
     criomosHome.codexNextCandidate.path = lib.mkIf flow.enable (
-      [ config.criomosHome.flowCurrent.pathDirectory ] ++ lib.tail toolPath
+      [ "${config.home.homeDirectory}/.local/bin" ] ++ lib.tail toolPath
     );
 
     # The app-server uses the auth.json already in its home, and its start
