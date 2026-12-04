@@ -29,8 +29,8 @@
 # Its Memory starts unconfigured. Home renders Configure.Nexus, whole, to a
 # file no daemon reads, with a helper that sends it once (as v0609's);
 # the owner's other definitions are replayed by hand through v0670's
-# flow-meta. The bare flow in ~/.local/bin is v0670's since the move;
-# flow-meta stays v0609's.
+# flow-meta. The bare flow and flow-meta in ~/.local/bin are v0670's
+# clients matched to its daemon, flow-0.72.0 and flow-meta-0.72.0 (zdt7).
 #
 # The flow-only MCP configuration (mfc9): one stdio server, flow-mcp 0.2.3
 # on v0670's ordinary socket, and no flow-meta-mcp. It is the configuration
@@ -499,13 +499,14 @@ in
     home.file = lib.mkIf flow.enable {
       "${lib.removePrefix "${home}/" bootstrapDirectory}/flow-nexus-bootstrap-${place}".source =
         "${bootstrap}/bin/flow-nexus-bootstrap-${place}";
-      # The bare flow is v0670's place clients, as switched at the move (dig7):
-      # declared, and forced over the hand link it replaces. flow-meta stays
-      # v0609's (flow-0607.nix).
-      ".local/bin/flow" = {
-        source = lib.mkForce (config.lib.file.mkOutOfStoreSymlink "${flow.placeClients}/bin/flow");
-        force = true;
-      };
+    };
+
+    # The bare flow and flow-meta (~/.local/bin, flow-current.nix) are the
+    # clients matched to v0670's daemon, over v0609's (zdt7).
+    criomosHome.flowCurrent = lib.mkIf flow.enable {
+      directory = lib.mkForce "${matchedClients}/bin";
+      flow = lib.mkForce "flow-${daemonVersion}";
+      flowMeta = lib.mkForce "flow-meta-${daemonVersion}";
     };
   };
 }

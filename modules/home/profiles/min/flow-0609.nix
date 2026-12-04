@@ -446,8 +446,9 @@ in
     # ready, and otherwise fails closed.
     criomosHome.codexNextCandidate.authReadiness = lib.mkIf flow.enable "require";
 
-    # The bare flow and flow-meta (~/.local/bin, flow-current.nix) reach
-    # v0609: its place clients, by their bare names.
+    # v0609's place clients, by their bare names, as the bare flow and
+    # flow-meta (~/.local/bin, flow-current.nix); flow-0670.nix forces them
+    # to v0670's matched clients (zdt7).
     criomosHome.flowCurrent = lib.mkIf flow.enable {
       directory = "${flow.placeClients}/bin";
       flow = "flow";
