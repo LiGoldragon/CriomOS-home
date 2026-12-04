@@ -71,6 +71,8 @@ in {
       declared = import ./codex-permission-defaults.nix;
       modes = { };
     };
-    systemd.user.services.${unit} = { Unit.Description = "Codex Remote Control next candidate ${hash}"; Service = { WorkingDirectory = "${config.home.homeDirectory}/primary"; Environment = [ "CODEX_HOME=${candidateHome}" ] ++ lib.optional (cfg.path != null) "PATH=${lib.concatStringsSep ":" cfg.path}"; ExecStartPre = authPreparation.${cfg.authReadiness}; ExecStart = "${package}/bin/codex app-server --remote-control --listen unix://${socket}"; UMask = "0077"; LimitNOFILE = 524288; Restart = "on-failure"; RestartSec = "2s"; }; Install.WantedBy = [ "default.target" ]; };
+    # keep-old: an activation leaves the app-server, and every Codex seat's
+    # turn it runs, as it is; a changed unit takes effect at its next start (dp6u).
+    systemd.user.services.${unit} = { Unit.Description = "Codex Remote Control next candidate ${hash}"; Unit."X-SwitchMethod" = "keep-old"; Service = { WorkingDirectory = "${config.home.homeDirectory}/primary"; Environment = [ "CODEX_HOME=${candidateHome}" ] ++ lib.optional (cfg.path != null) "PATH=${lib.concatStringsSep ":" cfg.path}"; ExecStartPre = authPreparation.${cfg.authReadiness}; ExecStart = "${package}/bin/codex app-server --remote-control --listen unix://${socket}"; UMask = "0077"; LimitNOFILE = 524288; Restart = "on-failure"; RestartSec = "2s"; }; Install.WantedBy = [ "default.target" ]; };
   };
 }

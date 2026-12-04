@@ -248,6 +248,13 @@ let
     ln -s ${matchedCli "flow-${daemonVersion}" "flow"} $out/bin/flow-${daemonVersion}
     ln -s ${matchedCli "flow-meta-${daemonVersion}" "flow-meta"} $out/bin/flow-meta-${daemonVersion}
   '';
+  # The same matched clients under the bare names, for a PATH whose bare
+  # flow and flow-meta reach v0670 (the shared Codex app-server, dp6u).
+  bareMatchedClients = pkgs.runCommand "flow-${place}-bare-matched-clients-${daemonVersion}" { } ''
+    mkdir -p $out/bin
+    ln -s ${matchedCli "flow-${daemonVersion}" "flow"} $out/bin/flow
+    ln -s ${matchedCli "flow-meta-${daemonVersion}" "flow-meta"} $out/bin/flow-meta
+  '';
   flowOnlyMcpTemplate = pkgs.writeText "flow-only-mcp-${place}.json" (
     builtins.toJSON {
       mcpServers.flow = {
@@ -503,6 +510,10 @@ in
 
     # The bare flow and flow-meta (~/.local/bin, flow-current.nix) are the
     # clients matched to v0670's daemon, over v0609's (zdt7).
+    # The shared Codex app-server's bare flow and flow-meta are v0670's
+    # 0.72.0 clients (dp6u).
+    criomosHome.flow0609.codexFlowClients = lib.mkIf flow.enable "${bareMatchedClients}/bin";
+
     criomosHome.flowCurrent = lib.mkIf flow.enable {
       directory = lib.mkForce "${matchedClients}/bin";
       flow = lib.mkForce "flow-${daemonVersion}";

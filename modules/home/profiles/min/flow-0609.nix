@@ -271,6 +271,13 @@ in
     description = "The directory of the place's Store under its state root: the Memory the place runs on, kept across Flow revisions, which open it in place. It was named by the first eight characters of the Flow revision that made it.";
   };
 
+  options.criomosHome.flow0609.codexFlowClients = lib.mkOption {
+    type = absolute;
+    default = "${flow.placeClients}/bin";
+    defaultText = lib.literalExpression "v0609's place clients";
+    description = "The directory whose bare flow and flow-meta the shared Codex app-server's tool commands find first on PATH.";
+  };
+
   options.criomosHome.flow0609.codexExecutable = lib.mkOption {
     type = absolute;
     readOnly = true;
@@ -435,11 +442,14 @@ in
     );
 
     # The shared app-server's tool commands run on v0609's own PATH, the
-    # roots' list above: v0609's place clients first, so a bare flow and
-    # flow-meta in its threads reach v0609, then the same Herdr, then the
-    # reviewed utility directories, with no ~/.local/bin and no NEXT
-    # directory. Its home, listener and Codex stay as they are.
-    criomosHome.codexNextCandidate.path = lib.mkIf flow.enable toolPath;
+    # roots' list above, with its first directory replaced by
+    # codexFlowClients, whose bare flow and flow-meta its threads reach
+    # (v0670's 0.72.0 clients, flow-0670.nix, dp6u); then the same Herdr,
+    # then the reviewed utility directories, with no ~/.local/bin and no
+    # NEXT directory. Its home, listener and Codex stay as they are.
+    criomosHome.codexNextCandidate.path = lib.mkIf flow.enable (
+      [ config.criomosHome.flow0609.codexFlowClients ] ++ lib.tail toolPath
+    );
 
     # The app-server uses the auth.json already in its home, and its start
     # copies none in: it starts only when that home and its auth.json are
