@@ -71,10 +71,8 @@ let
   # Where the request and its helper lie: read by no daemon.
   bootstrapDirectory = "${config.xdg.configHome}/nexus-${place}-bootstrap";
   # v0670's Curriculum (dig7, mc2c): the revision whose contract Flow 0.67.0
-  # speaks and whose Nexus reads the current beliefs, built on its own build
-  # base as v0609's tracked Curriculum is, on sealed content: its roles and
-  # each belief head Home's lock holds for it, with .git/HEAD holding that
-  # head's revision.
+  # speaks, built on its own build base. Roles stay with that source; the
+  # three context checkouts have no writer besides the Nexus's refresh hook.
   curriculumSource = inputs.curriculum-0670;
   curriculumContext = curriculumSource.inputs.base.lib.contexts.${system};
   curriculumPackage =
@@ -86,26 +84,22 @@ let
         "datom"
       ];
     }).rootCrate.build;
-  curriculumContent = pkgs.runCommand "curriculum-content-${place}" { } (
-    ''
-      mkdir -p "$out"
-      cp "${curriculumSource}/roles.datom" "$out/roles.datom"
-    ''
-    + lib.concatStrings (
-      lib.mapAttrsToList
-        (name: source: ''
-          mkdir -p "$out/${name}"
-          cp -R "${source}/." "$out/${name}/"
-          mkdir "$out/${name}/.git"
-          printf '%s\n' "${source.rev}" > "$out/${name}/.git/HEAD"
-        '')
-        {
-          psyche = inputs.curriculum-0670-psyche;
-          mind = inputs.curriculum-0670-mind;
-          field = inputs.curriculum-0670-field;
-        }
-    )
-  );
+  curriculumCheckouts =
+    lib.mapAttrs
+      (name: origin: {
+        directory = "${stateRoot}/curriculum-context/${name}";
+        inherit origin;
+        branch = "main";
+      })
+      {
+        psyche = "https://github.com/LiGoldragon/psyche-belief.git";
+        mind = "https://github.com/LiGoldragon/mind-belief.git";
+        field = "https://github.com/LiGoldragon/field-belief.git";
+      };
+  curriculumRefresh = import ./flow-0670-curriculum-refresh.nix {
+    inherit lib pkgs;
+    checkouts = curriculumCheckouts;
+  };
   absolute = lib.types.strMatching "/.+";
   pathOrEmpty = lib.types.strMatching "(/.+)?";
 
@@ -455,11 +449,11 @@ in
       ${place} = {
         package = curriculumPackage;
         runtimeHome = "${runtimeHome}/curriculum-runtime";
-        psychesRepository = "${curriculumContent}/psyche";
-        mindContext = "${curriculumContent}/mind";
-        fieldContext = "${curriculumContent}/field";
-        refreshProgram = "${pkgs.coreutils}/bin/true";
-        rolesFile = "${curriculumContent}/roles.datom";
+        psychesRepository = curriculumCheckouts.psyche.directory;
+        mindContext = curriculumCheckouts.mind.directory;
+        fieldContext = curriculumCheckouts.field.directory;
+        refreshProgram = "${curriculumRefresh}";
+        rolesFile = "${curriculumSource}/roles.datom";
         recordsDirectory = "${home}/primary/flows";
       };
     };
