@@ -20,9 +20,10 @@ let
     '';
   };
   # Keep independent Herdr/module evaluations total; the complete Home
-  # profile supplies the candidate package.
-  nextCodexClientPackage =
-    config.criomosHome.codexNextCandidate.clientPackage or config.criomos.corePackages.codex;
+  # profile supplies the Flow seat's client (codex-current.nix).
+  nextCodexClientExecutable =
+    config.criomosHome.codexAppServers.flowSeatServer.clientExecutable
+      or "${config.criomos.corePackages.codex}/bin/codex-next-flow-client";
   # Keep the hook byte-for-byte with the pinned Herdr integration that owns
   # its protocol. The Flow next client sets CODEX_HOME=.codex-next, so the
   # ordinary .codex installation is deliberately not reused for this seat.
@@ -31,7 +32,7 @@ let
     [agents]
     codex_executables = [
       "${stableCodexClientPackage}/bin/codex-stable-flow-client",
-      "${nextCodexClientPackage}/bin/codex-next-flow-client",
+      "${nextCodexClientExecutable}",
       ${lib.optionalString (config.criomosHome.codexPlain.enable or false) ''"${config.criomosHome.codexPlain.clientPackage}/bin/codex-plain-flow-client",''}
       ${lib.concatMapStrings (executable: ''"${executable}",'') cfg.extraCodexExecutables}
     ]

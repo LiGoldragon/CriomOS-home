@@ -19,7 +19,7 @@ let
         ../../modules/home/core-packages.nix
         ../../modules/home/profiles/min/codex-remote-control.nix
         ../../modules/home/profiles/min/codex-next.nix
-        ../../modules/home/profiles/min/codex-next-candidate.nix
+        ../../modules/home/profiles/min/codex-current.nix
         ../../modules/home/profiles/min/codex-plain.nix
         ../../modules/home/profiles/min/herdr.nix
         {
@@ -36,9 +36,9 @@ let
     builtins.filter (package: lib.getName package == lib.getName expectedPathPackage) configuration.home.packages
   );
   stableClient = configuration.criomosHome.herdr.stableCodexClientPackage;
-  nextRaw = configuration.criomosHome.codexNextCandidate.package;
-  nextClient = configuration.criomosHome.codexNextCandidate.clientPackage;
-  nextRemoteClient = configuration.criomosHome.codexNextCandidate.remoteClientPackage;
+  # The Flow seat's version (codex-current.nix), on its own release.
+  seat = configuration.criomosHome.codexAppServers.flowSeatServer;
+  nextRaw = seat.package;
   plainClient = configuration.criomosHome.codexPlain.clientPackage;
   configToml = builtins.readFile configuration.xdg.configFile."herdr/config.toml".source;
 in
@@ -48,12 +48,15 @@ assert
 assert lib.hasInfix (builtins.unsafeDiscardStringContext "\"${plainClient}/bin/codex-plain-flow-client\"") configToml;
 assert builtins.elem plainClient configuration.home.packages;
 assert pathPackage == expectedPathPackage;
-assert nextRaw == expectedPathPackage;
+assert nextRaw == pkgs.callPackage ../../owned-agents/codex {
+  codexRelease = ../../owned-agents/codex/releases + "/${seat.version}.json";
+};
+assert lib.hasInfix (builtins.unsafeDiscardStringContext "\"${seat.clientExecutable}\"") configToml;
 pkgs.runCommand "herdr-agent-executable-contract" { } ''
   set -eu
   stable=${stableClient}/bin/codex-stable-flow-client
-  next=${nextClient}/bin/codex-next-flow-client
-  remote=${nextRemoteClient}/bin/codex-next
+  next=${seat.clientExecutable}
+  remote=${seat.remoteClientExecutable}
 
   grep -F 'export CODEX_HOME=' "$stable"
   grep -F 'exec ${expectedPathPackage}/bin/codex "$@"' "$stable"

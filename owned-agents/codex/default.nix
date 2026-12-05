@@ -1,6 +1,9 @@
-{ lib, stdenvNoCC, fetchurl, jq, writeShellApplication, ... }:
+# codexRelease is the release manifest the package is built from: by
+# default hashes.json, the latest release the updater keeps; a declared
+# app-server version names its own file under releases/ (codex-app-server.nix).
+{ lib, stdenvNoCC, fetchurl, jq, writeShellApplication, codexRelease ? ./hashes.json, ... }:
 let
-  manifest = builtins.fromJSON (builtins.readFile ./hashes.json);
+  manifest = builtins.fromJSON (builtins.readFile codexRelease);
   artifact = manifest.targets.${stdenvNoCC.hostPlatform.system};
   package = stdenvNoCC.mkDerivation {
     pname = "codex-plain";

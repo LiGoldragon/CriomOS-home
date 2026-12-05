@@ -50,7 +50,8 @@ in
     ./profiles/min
     ./profiles/min/codex-plain.nix
     ./profiles/min/codex-next.nix
-    ./profiles/min/codex-next-candidate.nix
+    # The Codex app-servers, by version, and the current one.
+    ./profiles/min/codex-current.nix
     ./profiles/min/codex-remote-control.nix
     ./profiles/min/opencode-harness.nix
     ./profiles/min/field-luna-heartbeat.nix

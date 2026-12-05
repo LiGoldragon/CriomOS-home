@@ -14,7 +14,7 @@ let
   home = config.home.homeDirectory;
   codexHome = "${home}/.codex-v0670";
   socket = "${codexHome}/app-server.sock";
-  native = "${config.criomosHome.codexNextCandidate.package}/bin/codex";
+  native = "${candidate.package}/bin/codex";
   path = lib.concatStringsSep ":" config.criomosHome.isolatedRoots.v0670.path;
   client = pkgs.writeShellApplication {
     name = "codex-v0670";
@@ -27,10 +27,10 @@ let
   };
   executable = "${client}/bin/codex-v0670";
   # v0670's Codex seats, TUI and proxy, run on the one authenticated home
-  # of the shared app-server (codex-next-candidate.nix), as v0609's do; no
+  # of the Flow seat's app-server (codex-current.nix), as v0609's do; no
   # login of their own. Its PATH is v0670's, so anything the TUI spawns
   # reaches v0670. It runs the Codex that app-server runs.
-  candidate = config.criomosHome.codexNextCandidate;
+  candidate = config.criomosHome.codexAppServers.flowSeatServer;
   sharedClient = pkgs.writeShellApplication {
     name = "codex-v0670-shared";
     text = ''

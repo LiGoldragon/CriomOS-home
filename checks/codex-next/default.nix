@@ -12,7 +12,7 @@ let
       modules = [
         ../../modules/home/core-packages.nix
         ../../modules/home/profiles/min/codex-next.nix
-        ../../modules/home/profiles/min/codex-next-candidate.nix
+        ../../modules/home/profiles/min/codex-current.nix
         {
           home.username = user.name;
           home.homeDirectory = "/home/${user.name}";
@@ -22,9 +22,31 @@ let
     }).config;
   service = configuration.systemd.user.services.codex-remote-control-next;
   package = pkgs.callPackage ../../owned-agents/codex-next { };
+  versions = configuration.criomosHome;
+  current = versions.codexCurrent.server;
+  seat = versions.codexAppServers.flowSeatServer;
+  services = configuration.systemd.user.services;
 in
-assert pkgs.lib.hasInfix "--file \"/home/next-test/.codex-next-${configuration.criomosHome.codexNextCandidate.hash}/config.toml\""
-  configuration.home.activation.mergeCodexNextCandidatePermissionDefaults.data;
+# Each declared version has its own home, unit and socket, built from its
+# own release; 0.171.0 keeps the names it runs under on x86_64-linux.
+assert versions.codex0171.version == "0.171.0" && versions.codex0171.package.version == "0.171.0";
+assert versions.codex0174.version == "0.174.0" && versions.codex0174.package.version == "0.174.0";
+assert pkgs.stdenv.hostPlatform.system != "x86_64-linux" || (
+  versions.codex0171.unit == "codex-remote-control-next-i6q2ban20b4h"
+  && versions.codex0171.homeDirectory == "/home/next-test/.codex-next-i6q2ban20b4h"
+  && versions.codex0171.socket == "/home/next-test/.codex-next-i6q2ban20b4h/app-server-control/app-server-control.sock");
+assert versions.codex0174.unit == "codex-app-server-0174";
+assert versions.codex0174.homeDirectory == "/home/next-test/.codex-0174";
+assert services.${versions.codex0174.unit}.Unit.ConditionPathExists == "/home/next-test/.codex-0174/auth.json";
+assert !(services.${versions.codex0171.unit}.Unit ? ConditionPathExists);
+assert builtins.head services.${versions.codex0171.unit}.Service.ExecStart
+  == "${versions.codex0171.package}/bin/codex app-server --remote-control --listen unix://${versions.codex0171.socket}";
+assert current.version == "0.174.0" && seat.version == "0.171.0";
+assert configuration.home.file.".local/bin/codex-next".source == current.remoteClientExecutable;
+assert pkgs.lib.hasInfix "--file \"${versions.codex0171.homeDirectory}/config.toml\""
+  configuration.home.activation.mergeCodex0171PermissionDefaults.data;
+assert pkgs.lib.hasInfix "--file \"${versions.codex0174.homeDirectory}/config.toml\""
+  configuration.home.activation.mergeCodex0174PermissionDefaults.data;
 assert service.Service.Environment == [ "CODEX_HOME=/home/next-test/.codex-next" ];
 assert service.Service.LimitNOFILE == 524288;
 assert service.Unit.Conflicts == [ "codex-remote-control-next-recovery.service" ];
@@ -40,13 +62,15 @@ assert
   == "${package}/bin/codex app-server --remote-control --listen unix:///home/next-test/.codex-next/app-server-control/app-server-control.sock";
 pkgs.runCommand "codex-next-contract" { } ''
   declared="$(grep -o '/nix/store/[^ ]*hexis-declared.json' <<'DECLARED'
-${configuration.home.activation.mergeCodexNextCandidatePermissionDefaults.data}
+${configuration.home.activation.mergeCodex0171PermissionDefaults.data}
 DECLARED
 )"
   ${pkgs.jq}/bin/jq -e '.approval_policy == "never" and .sandbox_mode == "danger-full-access"' "$declared"
   ${package}/bin/codex --version > "$out"
   test "$(cat "$out")" = "codex-cli ${package.version}"
-  test -n "${configuration.criomosHome.codexNextCandidate.hash}"
-  test -x ${configuration.criomosHome.codexNextCandidate.remoteClientPackage}/bin/codex-next
+  test -x ${current.remoteClientExecutable}
+  test -x ${seat.clientExecutable}
+  test "$(${versions.codex0171.package}/bin/codex --version)" = "codex-cli 0.171.0"
+  test "$(${versions.codex0174.package}/bin/codex --version)" = "codex-cli 0.174.0"
   test -x ${package}/bin/codex-code-mode-host
 ''

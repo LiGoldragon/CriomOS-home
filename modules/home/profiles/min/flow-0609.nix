@@ -238,11 +238,11 @@ let
     ];
   });
   # v0609's own Codex wrapper. Its CODEX_HOME is fixed to the one
-  # authenticated home of the shared app-server (codex-next-candidate.nix),
+  # authenticated home of the Flow seat's app-server (codex-current.nix),
   # and nothing is copied into it. Its PATH holds v0609's place clients
   # first, so a pane's flow and flow-meta reach v0609. It runs the Codex
   # that app-server runs.
-  candidate = config.criomosHome.codexNextCandidate;
+  candidate = config.criomosHome.codexAppServers.flowSeatServer;
   codexWrapper = pkgs.writeShellApplication {
     name = "codex-${place}";
     text = ''
@@ -434,20 +434,20 @@ in
       options.criomosHome.nexusPlaces.places.default ++ [ place ]
     );
 
-    # The shared app-server's tool commands run on v0609's own PATH, the
+    # Every Codex app-server's tool commands run on v0609's own PATH, the
     # roots' list above, with its first directory replaced by ~/.local/bin,
     # the one stable place of the bare flow and flow-meta (flow-current.nix),
     # so a version change reaches its threads with no restart; then the same Herdr,
     # then the reviewed utility directories, with no ~/.local/bin and no
     # NEXT directory. Its home, listener and Codex stay as they are.
-    criomosHome.codexNextCandidate.path = lib.mkIf flow.enable (
+    criomosHome.codexAppServers.path = lib.mkIf flow.enable (
       [ "${config.home.homeDirectory}/.local/bin" ] ++ lib.tail toolPath
     );
 
     # The app-server uses the auth.json already in its home, and its start
     # copies none in: it starts only when that home and its auth.json are
     # ready, and otherwise fails closed.
-    criomosHome.codexNextCandidate.authReadiness = lib.mkIf flow.enable "require";
+    criomosHome.codexAppServers.authReadiness = lib.mkIf flow.enable "require";
 
     # v0609's place clients, by their bare names, as the bare flow and
     # flow-meta (flow-current.nix); flow-0670.nix forces them to v0670's
