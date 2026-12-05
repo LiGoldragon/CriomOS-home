@@ -316,6 +316,8 @@ let
 
   AIPackages = [
     pkgs.gemini-cli
+    # Cline, for the user; no Flow seat runs it.
+    pkgs.cline
     (config.criomosHome.herdr.package or inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.herdr)
     pkgs.orca-ide
     directClaude

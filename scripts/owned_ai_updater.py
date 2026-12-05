@@ -16,6 +16,7 @@ import stat
 import subprocess
 import tarfile
 import tempfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,16 @@ def fetch_bytes(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request) as response:
         return bytes(response.read())
+
+
+def fetch_optional_bytes(url: str) -> bytes | None:
+    """Fetch a document a repository may leave out: None when it answers 404."""
+    try:
+        return fetch_bytes(url)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
 
 
 def fetch_text(url: str) -> str:

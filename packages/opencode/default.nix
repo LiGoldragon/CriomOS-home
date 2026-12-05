@@ -2,11 +2,11 @@
 let inherit (pkgs) lib stdenvNoCC fetchurl; in
 stdenvNoCC.mkDerivation (final: {
   pname = "opencode";
-  version = "2.4.1";
+  version = "2.4.5";
   src = fetchurl (let
     sources = {
-      x86_64-linux = { name = "cli-linux-x64-baseline"; hash = "sha512-hYF+w2CQU/Jx4Px2VNxHrfUybR6xze1FeOCmPXXsPWXWkk0BILJkxI0fQVA1FzlGPy6avHWJzzJ1fCf9wwkupw=="; };
-      aarch64-linux = { name = "cli-linux-arm64"; hash = "sha512-olNKfoAuHaDtHrWrlqxh2RPSonSfAZPGJlru7tMNeNTlHyLSrTbDe/+HJ6vdYRp7g4yKLSQ8SG264U/IC7Pgtw=="; };
+      x86_64-linux = { name = "cli-linux-x64-baseline"; hash = "sha512-sJn71wR2ue+dbYnmykn8yQ8CCJCp+zRGQA9T0lI5dIiNKDoD41CQCwxwXEpYx8TnjLoZ4yuyeMFNXxRdbe9Z2A=="; };
+      aarch64-linux = { name = "cli-linux-arm64"; hash = "sha512-FmY8zIyPf9D2S6XepCmZPWxkIm6f7KR4Jgj8D5J2XKX4JH1A+pbxgzFDyXLM+haJOJWIukOg7XqIRXog0+hqiA=="; };
     };
     source = sources.${stdenvNoCC.hostPlatform.system};
   in {

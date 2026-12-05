@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "scripts"))
 from owned_ai_updater import (  # noqa: E402
     dearmor_key,
     fetch_bytes,
+    fetch_optional_bytes,
     hex_to_sri,
     load_json,
     resolve_checkout_root,
@@ -89,32 +90,37 @@ def verify_repository(gpg: str, gpgv: str, key_file: Path) -> str:
 
         verify_key_fingerprint(gpg, key_file, KEY_FINGERPRINT)
         dearmor_key(gpg, key_file, keyring)
-        inrelease = fetch_bytes(f"{APT_BASE}/dists/stable/InRelease")
-        inrelease_file.write_bytes(inrelease)
-        inrelease_verification = subprocess.run(
-            [
-                gpgv,
-                "--keyring",
-                str(keyring),
-                "--status-fd",
-                "1",
-                "--output",
-                str(release_from_inrelease),
-                str(inrelease_file),
-            ],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        if inrelease_verification.returncode != 0:
-            raise RuntimeError(
-                "Claude Desktop InRelease signature verification failed:\n"
-                f"{inrelease_verification.stderr}"
+        # The repository publishes the detached Release.gpg; the clear-signed
+        # InRelease is optional in APT and is no longer served (404 since
+        # December 2026). When it is served, it is verified as well and must
+        # carry the same Release.
+        inrelease = fetch_optional_bytes(f"{APT_BASE}/dists/stable/InRelease")
+        if inrelease is not None:
+            inrelease_file.write_bytes(inrelease)
+            inrelease_verification = subprocess.run(
+                [
+                    gpgv,
+                    "--keyring",
+                    str(keyring),
+                    "--status-fd",
+                    "1",
+                    "--output",
+                    str(release_from_inrelease),
+                    str(inrelease_file),
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
             )
-        if KEY_FINGERPRINT not in verified_fingerprints(inrelease_verification.stdout):
-            raise RuntimeError(
-                "Claude Desktop InRelease signer changed; explicit trust change required"
-            )
+            if inrelease_verification.returncode != 0:
+                raise RuntimeError(
+                    "Claude Desktop InRelease signature verification failed:\n"
+                    f"{inrelease_verification.stderr}"
+                )
+            if KEY_FINGERPRINT not in verified_fingerprints(inrelease_verification.stdout):
+                raise RuntimeError(
+                    "Claude Desktop InRelease signer changed; explicit trust change required"
+                )
 
         release = fetch_bytes(f"{APT_BASE}/dists/stable/Release")
         release_signature_bytes = fetch_bytes(f"{APT_BASE}/dists/stable/Release.gpg")
@@ -143,7 +149,7 @@ def verify_repository(gpg: str, gpgv: str, key_file: Path) -> str:
             raise RuntimeError(
                 "Claude Desktop Release signer changed; explicit trust change required"
             )
-        if not same_release_content(release_from_inrelease.read_bytes(), release):
+        if inrelease is not None and not same_release_content(release_from_inrelease.read_bytes(), release):
             raise ValueError("Claude Desktop InRelease and Release contents differ")
         return release.decode()
 
