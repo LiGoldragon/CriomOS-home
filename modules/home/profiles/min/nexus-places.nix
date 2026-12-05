@@ -13,9 +13,11 @@
 # - Runtime is a tmpfs emptied at logout and reboot; a Home activation step
 #   runs only at a switch. systemd-tmpfiles-setup.service runs at every start
 #   of the user manager, before basic.target, so the places exist before any
-#   Nexus unit starts. When the rules change, activation applies this file
-#   at once, naming the user's runtime root, since a Lojix activation runs
-#   without XDG_RUNTIME_DIR.
+#   Nexus unit starts. When the rules change, activation has the user
+#   manager apply this file at once, in a unit of its own: a Lojix
+#   activation runs without XDG_RUNTIME_DIR, and in a user namespace
+#   (PrivateTmp) where /home and /run/user are owned by nobody, so
+#   systemd-tmpfiles run inside it refuses every path.
 # - %t and %S are the user manager's own XDG roots, so no uid or path is
 #   written here.
 # - Home Manager's systemd.user.tmpfiles is not used: it installs its own
@@ -66,6 +68,7 @@ in
       text = lib.concatMapStrings (path: directory path + "\n") (roots ++ lib.concatMap place cfg.places);
       onChange = ''
         run env XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
+          ${pkgs.systemd}/bin/systemd-run --user --wait --pipe --collect --quiet --service-type=exec -- \
           ${pkgs.systemd}/bin/systemd-tmpfiles --user --create "${config.xdg.configHome}/user-tmpfiles.d/nexus-places.conf"
       '';
     };
