@@ -42,12 +42,12 @@ assert unit.Unit."X-SwitchMethod" == "keep-old";
 assert lib.hasInfix ".codex-plain-" cfg.homeDirectory;
 assert unit.Service.Environment == [ "CODEX_HOME=${cfg.homeDirectory}" ];
 pkgs.runCommand "codex-plain-contract" {} ''
-  ${package}/bin/codex --version | grep -Fx 'codex-cli 0.171.0'
+  ${package}/bin/codex --version | grep -Fx 'codex-cli ${package.version}'
   if env -u CODEX_HOME ${package.flowClient}/bin/codex-plain-flow-client --version; then
     echo 'private-home precondition was not enforced' >&2
     exit 1
   fi
-  CODEX_HOME="$TMPDIR/private-home" ${package.flowClient}/bin/codex-plain-flow-client --version | grep -Fx 'codex-cli 0.171.0'
+  CODEX_HOME="$TMPDIR/private-home" ${package.flowClient}/bin/codex-plain-flow-client --version | grep -Fx 'codex-cli ${package.version}'
   mkdir "$out"
   ln -s ${package} "$out/server"
   ln -s ${package.flowClient} "$out/client"
