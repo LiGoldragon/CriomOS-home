@@ -7,8 +7,8 @@
 # moves only that link, at activation, and no unit. A running app-server
 # and its threads stay on their own version.
 #
-# flowSeat names the version Flow's Codex seats run on (flow-0609.nix,
-# flow-0670-codex.nix, herdr.nix): the home, socket and client Flow's
+# flowSeat names the version Flow's Codex seats run on (flow-0670-codex.nix,
+# herdr.nix): the home, socket and client Flow's
 # memory names as its Codex endpoint, and Herdr's allowlist with it. It
 # moves only together with Flow's own configuration of that endpoint, a
 # Configure applied by hand, so it is its own pointer.

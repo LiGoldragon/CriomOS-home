@@ -1,9 +1,6 @@
 { flake, inputs, ... }:
 
 let
-  # Flow 0.60.9 at its own place, imported only where Home has its input: a
-  # lock without flow-0609 evaluates nothing of it.
-  flow0609 = if inputs ? "flow-0609" then [ ./profiles/min/flow-0609.nix ] else [ ];
   # Flow 0.67.0 at its own place, v0670, the same way.
   flow0670 = if inputs ? "flow-0670" then [ ./profiles/min/flow-0670.nix ] else [ ];
 in
@@ -133,7 +130,6 @@ in
     ./profiles/max/browser-use.nix
     ./neovim/neovim
   ]
-  ++ flow0609
   ++ flow0670;
 
   config = {

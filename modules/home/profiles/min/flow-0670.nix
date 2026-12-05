@@ -1,8 +1,7 @@
 # Flow 0.67.0 at a place of its own, v0670, beside every running version
 # and touching none of it (onbn, o2yp, 7hyg): a fresh Store, its own sockets,
 # its own Curriculum and its own Herdr session with a configuration root of
-# its own. It is the new place of the first move of a Claude thread from
-# v0609.
+# its own.
 #
 # The daemon runs under its own isolated roots: XDG_CONFIG_HOME, state and
 # runtime roots of its own and a PATH of its own, with the user's HOME passed
@@ -27,7 +26,7 @@
 # it again at every start of the user manager.
 #
 # Its Memory starts unconfigured. Home renders Configure.Nexus, whole, to a
-# file no daemon reads, with a helper that sends it once (as v0609's);
+# file no daemon reads, with a helper that sends it once;
 # the owner's other definitions are replayed by hand through v0670's
 # flow-meta. The bare flow and flow-meta in ~/.local/bin are v0670's
 # clients matched to its daemon, flow-0.72.0 and flow-meta-0.72.0 (zdt7).
@@ -218,8 +217,9 @@ let
   };
   under = directory: path: lib.hasPrefix "${directory}/" path;
 
-  # The Herdr 0.8.2 (9eb5214) v0609 runs, with the same patch: one package for
-  # the session's server and the daemon's PATH.
+  # The Herdr 0.8.2 (9eb5214), patched to launch Codex from an exact executable
+  # its configuration allows: one package for the session's server and the
+  # daemon's PATH. The input keeps its herdr-0609 name (flake.nix).
   herdr = inputs.herdr-0609.packages.${system}.herdr.overrideAttrs (previous: {
     patches = (previous.patches or [ ]) ++ [
       ../../../../patches/herdr/next-9eb5/codex-executable-selection.patch
@@ -281,6 +281,8 @@ in
   options.criomosHome.flow0670.incumbent = {
     socket = lib.mkOption {
       type = lib.types.strMatching "[A-Za-z0-9._-][A-Za-z0-9/._-]*";
+      # Kept as it was, so v0670's incumbent file, its tmpfiles rule and its
+      # activation text stay byte-identical; the v0609 place is retired.
       default = "nexus/v0609/flow.sock";
       description = "The incumbent's ordinary socket, as a path under the user's runtime directory: the place 0.67.0's clients fall back to and its daemon bridges Notices to.";
     };
@@ -516,10 +518,27 @@ in
         "${bootstrap}/bin/flow-nexus-bootstrap-${place}";
     };
 
+    # Every Codex app-server's tool commands, the Flow seat's, which v0670's
+    # Codex seats run on, included, run on this PATH: ~/.local/bin, the one
+    # stable place of the bare flow and flow-meta (flow-current.nix), so a
+    # version change reaches its threads with no restart; then the same
+    # Herdr, then the reviewed utility directories, with no NEXT directory.
+    # The app-server uses the auth.json already in its home, and its start
+    # copies none in: it starts only when that home and its auth.json are
+    # ready, and otherwise fails closed. These two settings were made by the
+    # retired v0609 place and are kept unchanged.
+    criomosHome.codexAppServers.path = lib.mkIf flow.enable [
+      "${home}/.local/bin"
+      "${herdr}/bin"
+      "${config.home.profileDirectory}/bin"
+      "/run/wrappers/bin"
+      "/run/current-system/sw/bin"
+    ];
+    criomosHome.codexAppServers.authReadiness = lib.mkIf flow.enable "require";
+
     # The bare flow and flow-meta, wherever they are made from flowCurrent
     # (flow-current.nix: ~/.local/bin and the shared Codex app-server's
-    # PATH), are the clients matched to v0670's daemon, over v0609's
-    # (zdt7, dp6u, ewc6).
+    # PATH), are the clients matched to v0670's daemon (zdt7, dp6u, ewc6).
     criomosHome.flowCurrent = lib.mkIf flow.enable {
       directory = lib.mkForce "${bareMatchedClients}/bin";
       flow = lib.mkForce "flow";

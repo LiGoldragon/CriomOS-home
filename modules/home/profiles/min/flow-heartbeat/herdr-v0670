@@ -1,8 +1,8 @@
 #!/bin/sh
 # Permits only: agent list | agent read <pane> [opts] | agent prompt <pane> <text>
 # Values come from the environment the watcher sets, with these defaults.
-session="${WATCHER_HERDR_SESSION:-v0609}"
-xdg="${WATCHER_XDG_CONFIG_HOME:-/home/li/.config}"
+session="${WATCHER_HERDR_SESSION:-v0670}"
+xdg="${WATCHER_XDG_CONFIG_HOME:-/home/li/.config/herdr-v0670}"
 bin="${WATCHER_HERDR_BIN:-/home/li/.local/bin/herdr}"
 
 [ "$1" = agent ] || exit 2

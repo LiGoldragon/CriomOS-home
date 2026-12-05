@@ -31,7 +31,7 @@ let
   # The helper is found by name through the watcher's pathPrepend, so it sits
   # alone in a bin directory of its own.
   helperBin = pkgs.runCommand "flow-outside-watcher-bin" { } ''
-    install -Dm755 ${scriptDirectory}/herdr-v0609 $out/bin/herdr-v0609
+    install -Dm755 ${scriptDirectory}/herdr-v0670 $out/bin/herdr-v0670
   '';
   configFileName = "flow-outside-watcher/config.json";
 
@@ -102,9 +102,9 @@ let
       maxTurns = 20;
       timeoutSeconds = 600;
       allowedTools = [
-        "Bash(herdr-v0609 agent list*)"
-        "Bash(herdr-v0609 agent read*)"
-        "Bash(herdr-v0609 agent prompt*)"
+        "Bash(herdr-v0670 agent list*)"
+        "Bash(herdr-v0670 agent read*)"
+        "Bash(herdr-v0670 agent prompt*)"
         "Bash(flow 'Current.*)"
         "Bash(flow 'Queues')"
         "Bash(flow 'Answer.*)"
@@ -126,7 +126,7 @@ let
         5. End with a one-paragraph report of what you saw and did.'';
       testPrompt = "Read only. Run {helper} agent list and flow 'Current.{ Psyche direction Opus }'. Prompt nobody. Report in exactly two lines: line one what agent list showed (pane count and statuses), line two what Current answered.";
       testAllowedTools = [
-        "Bash(herdr-v0609 agent list*)"
+        "Bash(herdr-v0670 agent list*)"
         "Bash(flow 'Current.*)"
       ];
       testMaxTurns = 8;
@@ -148,10 +148,10 @@ let
       ];
     };
     helper = {
-      path = "${helperBin}/bin/herdr-v0609";
+      path = "${helperBin}/bin/herdr-v0670";
       env = {
-        WATCHER_HERDR_SESSION = "v0609";
-        WATCHER_XDG_CONFIG_HOME = config.xdg.configHome;
+        WATCHER_HERDR_SESSION = "v0670";
+        WATCHER_XDG_CONFIG_HOME = "${config.xdg.configHome}/herdr-v0670";
         WATCHER_HERDR_BIN = "${home}/.local/bin/herdr";
       };
     };

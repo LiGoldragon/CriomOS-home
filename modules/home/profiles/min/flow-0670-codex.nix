@@ -27,7 +27,7 @@ let
   };
   executable = "${client}/bin/codex-v0670";
   # v0670's Codex seats, TUI and proxy, run on the one authenticated home
-  # of the Flow seat's app-server (codex-current.nix), as v0609's do; no
+  # of the Flow seat's app-server (codex-current.nix); no
   # login of their own. Its PATH is v0670's, so anything the TUI spawns
   # reaches v0670. It runs the Codex that app-server runs.
   candidate = config.criomosHome.codexAppServers.flowSeatServer;
@@ -105,8 +105,8 @@ in
       Unit = {
         Description = "Codex app-server for Flow v0670";
         ConditionPathExists = "${codexHome}/auth.json";
-        # As v0609's server (codex-next.nix): it holds the running v0670
-        # Codex sessions, so an activation never restarts it.
+        # It holds the running v0670 Codex sessions, so an activation never
+        # restarts it.
         X-SwitchMethod = "keep-old";
       };
       Service = {

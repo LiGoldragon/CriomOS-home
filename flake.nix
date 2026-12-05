@@ -129,17 +129,6 @@
     # every repository on the base shares.
     flow-0607.url = "github:LiGoldragon/flow";
 
-    # Flow 0.60.9 at its own place, v0609, beside every running version
-    # (modules/home/profiles/min/flow-0609.nix). It follows no Home input.
-    flow-0609.url = "github:LiGoldragon/flow";
-
-    # v0609's clients and flow-hook: the Flow revision they were first built
-    # from, while a later daemon-only revision runs the Nexus
-    # (criomosHome.flow0609.clientRuntime). Its flow, flow-meta and flow-hook
-    # are byte-identical to the daemon revision's, so the clients' store paths
-    # and the shared app-server's PATH stay as they are. It follows no input.
-    flow-0609-clients.url = "github:LiGoldragon/flow";
-
     # Flow 0.67.0 at its own place, v0670, beside every running version
     # (modules/home/profiles/min/flow-0670.nix). It follows no Home input.
     flow-0670.url = "github:LiGoldragon/flow";
@@ -179,25 +168,6 @@
     };
     curriculum-0670-field = {
       url = "github:LiGoldragon/field-belief/549a890500d8eeb17948cdeb44e1cc261ea2e52d";
-      flake = false;
-    };
-
-    # v0609's tracked Curriculum (modules/home/profiles/min/flow-0609-tracked-curriculum.nix):
-    # the Curriculum revision of the verified tracked-cache design, whose
-    # Nexus, CLI, cohort refresh program and roles it runs on its own build
-    # base, and the three belief heads its first cohort is sealed from. They
-    # follow no Home input.
-    curriculum-tracked-0609.url = "github:LiGoldragon/Curriculum/682ba44a885ae28de8bcf4bf5cc3286f5aa11117";
-    curriculum-tracked-0609-psyche = {
-      url = "github:LiGoldragon/psyche-belief/d305979951a424c4d09ac150db8fbf6adc5ef414";
-      flake = false;
-    };
-    curriculum-tracked-0609-mind = {
-      url = "github:LiGoldragon/mind-belief/19d5acd45c8debbb555f9637b023eb7aec357117";
-      flake = false;
-    };
-    curriculum-tracked-0609-field = {
-      url = "github:LiGoldragon/field-belief/f813f68f51a0dc60562678052c5b098525b97453";
       flake = false;
     };
 
@@ -245,8 +215,9 @@
     # VSIX inputs versioned separately from those package derivations.
     # Herdr supplies its official tagged flake; Orca uses official Linux artifacts.
     herdr.url = "github:herdrdev/herdr";
-    # The Herdr 0.8.2 the Flow 0.60.9 place pins, with its own lock, and
-    # patches for its own server and PATH (modules/home/profiles/min/flow-0609.nix).
+    # The Herdr 0.8.2 the Flow v0670 place pins, with its own lock, and
+    # patches for its own server and PATH (modules/home/profiles/min/flow-0670.nix).
+    # The input keeps its herdr-0609 name: renaming it would move its lock node.
     herdr-0609.url = "github:herdrdev/herdr/9eb521456ac0d19d3ab3d9d7cea3cca10baa8a4c";
 
     # Google Workspace CLI for no-MCP assistant access to Gmail, Drive,
@@ -541,13 +512,6 @@
           };
         in
         basePackages
-        // lib.optionalAttrs (system == "x86_64-linux") {
-          # Separate package output for proof and explicit downstream selection.
-          # Home profile selection is not changed here.
-          claude-code-v0609 = ownedPkgs.callPackage ./owned-agents/claude-code-v0609 {
-            inherit inputs;
-          };
-        }
         //
           lib.optionalAttrs (ownedAgentPackages ? chatgptPackage && ownedAgentPackages ? claudeDesktopPackage)
             {

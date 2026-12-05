@@ -376,6 +376,9 @@ let
       bat
       broot
       eva # tui calculator
+      # A delete the harness admits, where rm -f is refused (fem0): trash-put
+      # moves a file or directory to the user's trash.
+      trash-cli
     ]
     ++ modernGraphicalPackages # (Todo configure)
     ++ unixDeveloperPackages

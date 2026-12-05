@@ -162,6 +162,6 @@ else
     set -eu
     # The outside watcher and its helper are the ones the units run.
     test -f ${../../modules/home/profiles/min/flow-heartbeat/watcher.py}
-    test -x ${../../modules/home/profiles/min/flow-heartbeat/herdr-v0609}
+    test -x ${../../modules/home/profiles/min/flow-heartbeat/herdr-v0670}
     touch $out
   ''
