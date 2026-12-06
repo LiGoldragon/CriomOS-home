@@ -8,7 +8,7 @@ let
     ln -s ${cfg.translatorPackage}/bin/orchestrate-meta "$out/bin/orchestrate-meta"
   '';
   snapshot = pkgs.writeShellScriptBin "orchestrate-locks" ''
-    exec ${pkgs.python3}/bin/python3 ${../../../../packages/orchestrate-locks/snapshot.py} ${profile}/bin/orchestrate
+    exec ${pkgs.python3}/bin/python3 ${./snapshot.py} ${profile}/bin/orchestrate
   '';
   requireSeed = pkgs.writeShellScript "orchestrate-require-seed" ''
     seed=${lib.escapeShellArg cfg.deploymentFile}
