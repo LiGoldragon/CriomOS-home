@@ -75,6 +75,8 @@ in
       type = lib.types.listOf lib.types.str;
       default = [
         "target"
+        # Build output named apart from target, as target-<flow> (ylga).
+        "target-*"
         "result"
         "result-*"
         ".direnv"

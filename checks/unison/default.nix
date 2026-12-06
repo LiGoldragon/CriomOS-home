@@ -78,6 +78,7 @@ pkgs.runCommand "unison-user-module-contract"
     grep -F -- '-oIdentityAgent=SSH_AUTH_SOCK' ${profile}
     grep -F -- '-oStrictHostKeyChecking=yes' ${profile}
     grep -Fx 'ignore = Name target' ${profile}
+    grep -Fx 'ignore = Name target-*' ${profile}
     grep -Fx 'ignore = Name result' ${profile}
     grep -Fx 'ignore = Name result-*' ${profile}
     grep -Fx 'ignore = Name .direnv' ${profile}
