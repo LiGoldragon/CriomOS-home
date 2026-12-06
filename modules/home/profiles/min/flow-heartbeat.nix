@@ -7,8 +7,9 @@
   ...
 }:
 # Flow heartbeat — two timers that were made by hand and are declared here so
-# they survive a reboot and a Home generation: the Operator beat (a Question
-# sent to the Field operator every twenty minutes) and the outside watcher (a
+# they survive a reboot and a Home generation: the heartbeat (a Question that
+# wakes the Field operator every thirty minutes, direction's rroj) and the
+# outside watcher (a
 # script, bound to no Flow Nexus, that wakes the Operator and Direction panes
 # when the beat or Flow's Current probe goes unanswered). Off unless enabled;
 # it enables itself by default for the user li on the node ouranos, the host
@@ -43,8 +44,8 @@ let
   beatRequest = "Send.{ { ${cfg.operatorBeat.address} } MiddleAbrupt.Question.«${cfg.operatorBeat.question}» }";
 
   unitNames = [
-    "field-operator-twenty-minute.service"
-    "field-operator-twenty-minute.timer"
+    "field-operator-heartbeat.service"
+    "field-operator-heartbeat.timer"
     "flow-outside-watcher.service"
     "flow-outside-watcher.timer"
   ];
@@ -84,7 +85,7 @@ let
       timeoutSeconds = 20;
     };
     operatorBeat = {
-      unit = "field-operator-twenty-minute.service";
+      unit = "field-operator-heartbeat.service";
       journalSince = "-2h";
       linePattern = "^(\\S+) \\S+ flow\\[\\d+\\]: SendAccepted\\.\\{ (\\w+) \\d+ Queued \\}";
       graceMinutes = 9;
@@ -176,8 +177,8 @@ in
     operatorBeat = {
       onCalendar = mkOption {
         type = types.str;
-        default = "*-*-* *:09,29,49:00";
-        description = "When the Operator beat Question is sent.";
+        default = "*-*-* *:09,39:00";
+        description = "When the heartbeat Question is sent.";
       };
       address = mkOption {
         type = types.str;
@@ -186,8 +187,8 @@ in
       };
       question = mkOption {
         type = types.str;
-        default = "Run one Operator beat: check every item of ${home}/primary/flows/operator-checklist.md, push on whatever has stopped, and answer this Question once, in one line, with a Flow Result that names this Question's id (MiddleAbrupt.Result.{ id text }, sent with flow Send), not only in your pane.";
-        defaultText = lib.literalExpression ''"Run one Operator beat: check every item of ''${config.home.homeDirectory}/primary/flows/operator-checklist.md, ..."'';
+        default = "Run one heartbeat as your role module role:heartbeat:0 says: write its entry in ${home}/primary/flows/heartbeat/ledger.md, report to direction, and answer this Question in one line.";
+        defaultText = lib.literalExpression ''"Run one heartbeat as your role module role:heartbeat:0 says: write its entry in ''${config.home.homeDirectory}/primary/flows/heartbeat/ledger.md, ..."'';
         description = "Text of the Question the beat sends.";
       };
     };
@@ -212,8 +213,8 @@ in
       criomosHome.flowHeartbeat.enable = mkDefault (horizon.node.name == "ouranos" && user.name == "li");
     }
     (mkIf cfg.enable {
-      systemd.user.services.field-operator-twenty-minute = {
-        Unit.Description = "Send the periodic Operator beat Question to Field operator Luna";
+      systemd.user.services.field-operator-heartbeat = {
+        Unit.Description = "Send the heartbeat Question to Field operator Luna";
         Service = {
           Type = "oneshot";
           # The bare current flow: Home re-points ~/.local/bin/flow at migration.
@@ -221,13 +222,13 @@ in
           Restart = "no";
         };
       };
-      systemd.user.timers.field-operator-twenty-minute = {
-        Unit.Description = "Ask the Field Operator for one beat every twenty minutes";
+      systemd.user.timers.field-operator-heartbeat = {
+        Unit.Description = "Wake the Field operator for one heartbeat every thirty minutes";
         Timer = {
           OnCalendar = cfg.operatorBeat.onCalendar;
           AccuracySec = "1s";
           Persistent = false;
-          Unit = "field-operator-twenty-minute.service";
+          Unit = "field-operator-heartbeat.service";
         };
         Install.WantedBy = [ "timers.target" ];
       };

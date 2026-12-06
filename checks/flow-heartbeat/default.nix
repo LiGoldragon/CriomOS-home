@@ -59,7 +59,7 @@ let
     };
 
   units = [
-    "field-operator-twenty-minute"
+    "field-operator-heartbeat"
     "flow-outside-watcher"
   ];
   declared =
@@ -96,8 +96,8 @@ let
     plain onOuranos.xdg.configFile."flow-outside-watcher/config.json".text
   );
 
-  # The Question the hand-made unit sent, word for word.
-  expectedQuestion = "Run one Operator beat: check every item of /home/li/primary/flows/operator-checklist.md, push on whatever has stopped, and answer this Question once, in one line, with a Flow Result that names this Question's id (MiddleAbrupt.Result.{ id text }, sent with flow Send), not only in your pane.";
+  # The heartbeat Question, word for word (direction's rroj).
+  expectedQuestion = "Run one heartbeat as your role module role:heartbeat:0 says: write its entry in /home/li/primary/flows/heartbeat/ledger.md, report to direction, and answer this Question in one line.";
   expectedBeatExecStart = "%h/.local/bin/flow \"Send.{ { Field operator Luna } MiddleAbrupt.Question.«${expectedQuestion}» }\"";
 
   checks = [
@@ -115,17 +115,17 @@ let
     }
     {
       ok =
-        (text timers.field-operator-twenty-minute.Timer.OnCalendar) == "*-*-* *:09,29,49:00"
+        (text timers.field-operator-heartbeat.Timer.OnCalendar) == "*-*-* *:09,39:00"
         && (text timers.flow-outside-watcher.Timer.OnCalendar) == "*-*-* *:19,39,59:00"
-        && (text timers.field-operator-twenty-minute.Timer.Persistent) == ""
-        && (text timers.field-operator-twenty-minute.Timer.AccuracySec) == "1s"
-        && (text timers.field-operator-twenty-minute.Install.WantedBy) == "timers.target"
+        && (text timers.field-operator-heartbeat.Timer.Persistent) == ""
+        && (text timers.field-operator-heartbeat.Timer.AccuracySec) == "1s"
+        && (text timers.field-operator-heartbeat.Install.WantedBy) == "timers.target"
         && (text timers.flow-outside-watcher.Install.WantedBy) == "timers.target";
       msg = "a heartbeat timer differs from the hand-made one";
     }
     {
       ok =
-        (plain (text services.field-operator-twenty-minute.Service.ExecStart)) == expectedBeatExecStart;
+        (plain (text services.field-operator-heartbeat.Service.ExecStart)) == expectedBeatExecStart;
       msg = "the Operator beat ExecStart differs from the hand-made one";
     }
     {
@@ -142,13 +142,13 @@ let
         && settings.helper.env.WATCHER_HERDR_BIN == "/home/li/.local/bin/herdr"
         && hasPrefix "/nix/store/" settings.helper.path
         && lib.elem (builtins.dirOf settings.helper.path) settings.outside.pathPrepend
-        && settings.operatorBeat.unit == "field-operator-twenty-minute.service";
+        && settings.operatorBeat.unit == "field-operator-heartbeat.service";
       msg = "the outside watcher configuration differs from the hand-made one";
     }
     {
       ok =
         onOuranos.home.activation ? flowHeartbeatHandMadeUnits
-        && hasInfix "field-operator-twenty-minute.timer" onOuranos.home.activation.flowHeartbeatHandMadeUnits.data
+        && hasInfix "field-operator-heartbeat.timer" onOuranos.home.activation.flowHeartbeatHandMadeUnits.data
         && hasInfix "flow-outside-watcher/config.json" onOuranos.home.activation.flowHeartbeatHandMadeUnits.data;
       msg = "hand-made-unit removal missing while the heartbeat is on";
     }
