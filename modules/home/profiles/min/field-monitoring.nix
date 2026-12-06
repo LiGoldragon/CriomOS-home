@@ -89,9 +89,9 @@ in
       type = types.attrsOf types.str;
       readOnly = true;
       default = {
-        core-checkup-source = "d3002f4bf9ae81852c3b7e5e65f4793afbc1e3da";
-        field-monitoring-source = "1e8eee26974c68857a3caf9d95ceff4570146294";
-        field-luna-research-source = "34fe6c8899684de4f892142d4357a3ca3d67895b";
+        core-checkup-source = coreCheckupSource.rev;
+        field-monitoring-source = fieldMonitoringSource.rev;
+        field-luna-research-source = fieldSource.rev;
       };
       description = "Pinned script source revisions carried by the flake inputs of the same names.";
     };
@@ -206,6 +206,7 @@ in
                 pkgs.nodejs
                 herdrPackage
                 messengerCljPackage
+                config.criomosHome.orchestrate.lockSnapshot
                 pkgs.systemd
                 pkgs.coreutils
               ]

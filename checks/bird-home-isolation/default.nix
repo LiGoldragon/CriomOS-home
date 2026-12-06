@@ -5,7 +5,7 @@ let
   ownedAgentModule = { ... }: { _module.args.ownedAgentPackages = ownedAgentPackages; };
   piModelsModule = ../../modules/home/profiles/min/pi-models.nix;
   codexRemoteControlModule = ../../modules/home/profiles/min/codex-remote-control.nix;
-  orchestrateModule = ../../modules/home/profiles/min/orchestrate.nix;
+  orchestrate = import ../orchestrate-fixture.nix { inherit inputs pkgs; };
   spiritModule = ../../modules/home/profiles/min/spirit.nix;
 
   remoteHorizon = {
@@ -36,7 +36,13 @@ let
     size = "Min";
   };
   fakeOrchestrate = {
-    packages.${system}.default = pkgs.writeShellScriptBin "orchestrate" "exit 0";
+    orchestrate-nexus = pkgs.writeShellScriptBin "orchestrate-nexus" "exit 0";
+    orchestrate-translator = pkgs.symlinkJoin {
+      name = "fake-orchestrate-translator";
+      paths = map (name: pkgs.writeShellScriptBin name "exit 0") [
+        "orchestrate-pair" "orchestrate-translator" "orchestrate" "orchestrate-meta"
+      ];
+    };
   };
   fakeAgent = {
     packages.${system}.default = pkgs.writeShellScriptBin "agent" "exit 0";
@@ -93,6 +99,7 @@ let
       ++ modules
       ++ [
         {
+          xdg.enable = true;
           home = {
             username = remoteUser.name;
             homeDirectory = "/home/${remoteUser.name}";
@@ -105,11 +112,13 @@ let
   remoteConfiguration = mkHome remoteHorizon { } [
     piModelsModule
     codexRemoteControlModule
-    orchestrateModule
+    orchestrate.module
+    { criomosHome.orchestrate = orchestrate.settings fakeOrchestrate; }
     spiritModule
   ];
-  orchestrateConfiguration = mkHome remoteHorizon { orchestrate = fakeOrchestrate; } [
-    orchestrateModule
+  orchestrateConfiguration = mkHome remoteHorizon { } [
+    orchestrate.module
+    { criomosHome.orchestrate = orchestrate.settings fakeOrchestrate; }
   ];
   localSpiritConfiguration = mkHome localPersonaHorizon {
     agent = fakeAgent;
@@ -138,6 +147,12 @@ assert !(remoteConfiguration.config.systemd.user.services ? codex-remote-control
 assert !(remoteConfiguration.config.systemd.user.services ? spirit-judge);
 assert !(remoteConfiguration.config.systemd.user.services ? spirit-daemon);
 assert orchestrateConfiguration.config.systemd.user.services ? orchestrate-nexus;
+assert
+  let cfg = orchestrateConfiguration.config;
+  in
+  builtins.elem cfg.criomosHome.orchestrate.clients cfg.home.packages
+  && cfg.xdg.configFile."nexus/orchestrate.datom".text == "{ ${cfg.criomosHome.orchestrate.place} }
+";
 assert localSpiritConfiguration.config.systemd.user.services ? spirit-judge;
 assert localSpiritConfiguration.config.systemd.user.services ? spirit-daemon;
 pkgs.runCommand "bird-home-role-isolation" { } ''

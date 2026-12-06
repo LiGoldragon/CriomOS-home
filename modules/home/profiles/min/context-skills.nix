@@ -13,11 +13,6 @@ let
   curriculum = pkgs.callPackage ../../../../packages/curriculum-resolver-deployment {
     inherit inputs;
   };
-  orchestrate = pkgs.writeShellScript "context-skills-orchestrate" ''
-    export ORCHESTRATE_SOCKET="''${XDG_RUNTIME_DIR:-/run/user/$(${pkgs.coreutils}/bin/id -u)}/orchestrate-nexus/orchestrate.sock"
-    exec ${inputs.orchestrate.packages.${system}.default}/bin/orchestrate "$@"
-  '';
-
   # The one configuration the writer runs with, here and from the command.
   configuration = pkgs.writeText "context-skills.json" (builtins.toJSON ({
     babashka = "${pkgs.babashka}/bin/bb";
@@ -28,7 +23,7 @@ let
     ownership = cfg.ownership;
     surfaces = regenerate.surfaces;
     sources = cfg.sources;
-    orchestrate = toString orchestrate;
+    orchestrateSnapshot = "${config.criomosHome.orchestrate.lockSnapshot}/bin/orchestrate-locks";
     executor = cfg.executor;
     operatorLocks = [ ];
   } // lib.optionalAttrs (cfg.preimageMigration != null) {

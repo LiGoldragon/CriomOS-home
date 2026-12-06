@@ -3,6 +3,7 @@
 # services, without schedules, when enabled.
 let
   inherit (pkgs) lib;
+  lockSnapshot = pkgs.writeShellScriptBin "orchestrate-locks" "exit 1";
   # Regex-based string predicates refuse store-path context; compare text only.
   plain = builtins.unsafeDiscardStringContext;
   hasInfix = infix: text: lib.hasInfix (plain infix) (plain text);
@@ -42,6 +43,12 @@ let
         ../../modules/home/profiles/min/codex-next.nix
         ../../modules/home/profiles/min/default.nix
         ../../modules/home/profiles/min/field-monitoring.nix
+        {
+          options.criomosHome.orchestrate.lockSnapshot = lib.mkOption {
+            type = lib.types.package;
+            default = lockSnapshot;
+          };
+        }
         {
           home = {
             username = "field-monitoring-check";
@@ -116,6 +123,7 @@ let
         && (text services.field-census.Service.WorkingDirectory) == primaryRoot
         && has "FIELD_CENSUS_STATE=${stateHome}/field-census" services.field-census.Service.Environment
         && has "FIELD_CENSUS_CONFIG=${configHome}/field-census/recipients.json" services.field-census.Service.Environment
+        && hasInfix "${lockSnapshot}/bin" (text services.field-census.Service.Environment)
         && (text services.field-census.Service.UMask) == "0077";
       msg = "field-census callable service contents differ";
     }

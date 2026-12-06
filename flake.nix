@@ -624,7 +624,7 @@
           orchestrate-service-path = checkPkgs.callPackage ./checks/orchestrate-service-path {
             inherit inputs;
           };
-          orchestrate-wrapper-fallback = checkPkgs.callPackage ./checks/orchestrate-wrapper-fallback {
+          orchestrate-client-place = checkPkgs.callPackage ./checks/orchestrate-client-place {
             inherit inputs;
           };
           remote-build-command-guard = checkPkgs.callPackage ./checks/remote-build-command-guard {

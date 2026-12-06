@@ -1,126 +1,61 @@
 { inputs, pkgs, ... }:
-
 let
-  inherit (pkgs) lib;
-  system = pkgs.stdenv.hostPlatform.system;
-  orchestrateModule = ../../modules/home/profiles/min/orchestrate.nix;
-
-  homeDirectory = "/build/orchestrate-nexus-home";
-  stateHome = "${homeDirectory}/.local/state";
-  stateDirectory = "${stateHome}/orchestrate-nexus";
-  runtimeDirectory = "/build/orchestrate-nexus-runtime";
-  nexusRuntimeDirectory = "${runtimeDirectory}/orchestrate-nexus";
-  ordinarySocketPath = "${nexusRuntimeDirectory}/orchestrate.sock";
-  metaSocketPath = "${nexusRuntimeDirectory}/orchestrate-meta.sock";
-
-  moduleResult = import orchestrateModule {
-    inherit inputs lib pkgs;
-    config = {
-      home.homeDirectory = homeDirectory;
-      xdg.stateHome = stateHome;
-    };
-  };
-
-  moduleConfiguration =
-    if moduleResult ? config && moduleResult.config ? content then
-      moduleResult.config.content
-    else if moduleResult ? content then
-      moduleResult.content
-    else
-      moduleResult;
-  service = moduleConfiguration.systemd.user.services.orchestrate-nexus.Service;
-  orchestrateProfilePackage = builtins.head moduleConfiguration.home.packages;
-  orchestratePackage = inputs.orchestrate.packages.${system}.default;
-  assertions = [
-    {
-      condition = service.StateDirectory == "orchestrate-nexus";
-      message = "Orchestrate Nexus must own its fresh state directory.";
-    }
-    {
-      condition = service.StateDirectoryMode == "0700";
-      message = "Orchestrate Nexus state must be owner-only.";
-    }
-    {
-      condition = service.RuntimeDirectory == "orchestrate-nexus";
-      message = "Orchestrate Nexus must own its runtime directory.";
-    }
-    {
-      condition = service.RuntimeDirectoryMode == "0700";
-      message = "Orchestrate Nexus runtime must be owner-only.";
-    }
-    {
-      condition = service.ExecStart == "${orchestratePackage}/bin/orchestrate-nexus";
-      message = "Orchestrate Nexus must start with its zero-argument default configuration.";
-    }
-    {
-      condition = !(service ? ExecStartPre);
-      message = "Orchestrate Nexus must not use a bootstrap writer or configuration file.";
-    }
-    {
-      condition = builtins.length moduleConfiguration.home.packages == 1;
-      message = "Home must install one Orchestrate client wrapper package.";
-    }
-  ];
-  failures = builtins.filter (assertion: !assertion.condition) assertions;
+  cfg = (import ../orchestrate-fixture.nix { inherit inputs pkgs; }).config;
+  orch = cfg.criomosHome.orchestrate;
+  unit = cfg.systemd.user.services.orchestrate-nexus;
+  svc = unit.Service;
+  prep = pkgs.lib.toList svc.ExecStartPre;
+  start = pkgs.lib.toList svc.ExecStart;
+  client = "${orch.clients}/bin/orchestrate";
+  meta = "${orch.clients}/bin/orchestrate-meta";
+  placeFile = cfg.xdg.configFile."nexus/orchestrate.datom".source;
 in
-if failures != [ ] then
-  throw (lib.concatMapStringsSep "\n" (assertion: assertion.message) failures)
-else
-  pkgs.runCommand "orchestrate-nexus-service-path" { nativeBuildInputs = [ pkgs.coreutils ]; } ''
-    set -eu
+assert svc.StateDirectory == orch.stateDirectory;
+assert svc.RuntimeDirectory == "nexus/${orch.place}";
+assert svc.RuntimeDirectoryMode == "0700" && svc.StateDirectoryMode == "0700";
+assert svc.RuntimeDirectoryPreserve == "no" && svc.Restart == "on-failure";
+assert builtins.length prep == 1 && builtins.length start == 1;
+assert unit.Install.WantedBy == [ "default.target" ];
+assert builtins.elem orch.clients cfg.home.packages;
+pkgs.runCommand "orchestrate-matched-service-path" { } ''
+  set -eu
+  umask 077
+  export HOME="$TMPDIR/home"
+  export XDG_CONFIG_HOME="$HOME/.config"
+  export XDG_RUNTIME_DIR="$TMPDIR/run"
+  export XDG_STATE_HOME="$HOME/.local/state"
+  export RUNTIME_DIRECTORY="$XDG_RUNTIME_DIR/${svc.RuntimeDirectory}"
+  export STATE_DIRECTORY="$XDG_STATE_HOME/${svc.StateDirectory}"
+  export ORCHESTRATE_SOCKET="$TMPDIR/retired.sock"
+  export ORCHESTRATE_META_SOCKET="$TMPDIR/retired-meta.sock"
+  mkdir -p "$RUNTIME_DIRECTORY" "$STATE_DIRECTORY" "$XDG_CONFIG_HOME/nexus"
+  install -m 0600 ${placeFile} "$XDG_CONFIG_HOME/nexus/orchestrate.datom"
+  ${builtins.head prep}
+  ${builtins.head start} >"$TMPDIR/pair.log" 2>&1 &
+  pair=$!
+  trap 'kill "$pair" 2>/dev/null || :; wait "$pair" 2>/dev/null || :' EXIT
+  for attempt in $(seq 1 100); do
+    if test -S "$RUNTIME_DIRECTORY/orchestrate-translator.sock" &&
+       test -S "$RUNTIME_DIRECTORY/orchestrate-meta-translator.sock"; then
+      break
+    fi
+    kill -0 "$pair" 2>/dev/null || { cat "$TMPDIR/pair.log" >&2; exit 1; }
+    sleep .05
+  done
+  ordinary() { timeout 2s ${client} "$1"; }
+  admin() { timeout 2s ${meta} "$1" | tr '\n' ' ' | xargs; }
 
-    test -x "${orchestratePackage}/bin/orchestrate-nexus"
-    test -x "${orchestrateProfilePackage}/bin/orchestrate"
-    test -x "${orchestrateProfilePackage}/bin/orchestrate-meta"
-    test -x "${orchestratePackage}/bin/orchestrate-upgrade-preflight"
-    test -x "${orchestratePackage}/bin/orchestrate-relocate"
-    test ! -e "${orchestrateProfilePackage}/bin/meta-orchestrate"
-    test ! -e "${orchestrateProfilePackage}/bin/orchestrate-daemon"
-    test ! -e "${orchestratePackage}/bin/orchestrate-write-configuration"
-
-    export HOME=${lib.escapeShellArg homeDirectory}
-    export XDG_STATE_HOME=${lib.escapeShellArg stateHome}
-    export XDG_RUNTIME_DIR=${lib.escapeShellArg runtimeDirectory}
-    mkdir -p "$XDG_STATE_HOME" "$XDG_RUNTIME_DIR"
-    legacy_store="$XDG_STATE_HOME/orchestrate/orchestrate.sema"
-    mkdir -p "$(dirname "$legacy_store")"
-    touch "$legacy_store"
-    test ! -e ${lib.escapeShellArg "${stateDirectory}/orchestrate-nexus.sema"}
-    preflight="$(${orchestratePackage}/bin/orchestrate-upgrade-preflight)"
-    test "$preflight" = 'active legacy PathLock rows: 0'
-    test ! -e ${lib.escapeShellArg "${stateDirectory}/orchestrate-nexus.sema"}
-
-    "${service.ExecStart}" > "$TMPDIR/orchestrate-nexus.log" 2>&1 &
-    nexus_pid=$!
-    trap 'kill "$nexus_pid" 2>/dev/null || true; wait "$nexus_pid" 2>/dev/null || true' EXIT
-    for attempt in $(seq 1 100); do
-      test -S ${lib.escapeShellArg ordinarySocketPath} && test -S ${lib.escapeShellArg metaSocketPath} && break
-      sleep 0.05
-    done
-    kill -0 "$nexus_pid"
-    test -f ${lib.escapeShellArg "${stateDirectory}/orchestrate-nexus.memory"}
-    test ! -e ${lib.escapeShellArg "${stateDirectory}/orchestrate-nexus.sema"}
-    test -f "$legacy_store"
-    test -S ${lib.escapeShellArg ordinarySocketPath}
-    test -S ${lib.escapeShellArg metaSocketPath}
-
-    claimed_path=${lib.escapeShellArg "${homeDirectory}/claimed"}
-    lock="{ 1 home-nexus-check home-nexus-check [ $claimed_path ] home-nexus-check }"
-    registration="Lock.{ home-nexus-check home-nexus-check [ $claimed_path ] home-nexus-check }"
-    registered="$(${orchestrateProfilePackage}/bin/orchestrate "$registration")"
-    test "$registered" = "Locked.$lock"
-    observed="$(${orchestrateProfilePackage}/bin/orchestrate 'Observe.Locks')"
-    test "$observed" = "Observed.Locks.[ $lock ]"
-    released="$(${orchestrateProfilePackage}/bin/orchestrate 'Release.1')"
-    test "$released" = "Released.$lock"
-    observed_empty="$(${orchestrateProfilePackage}/bin/orchestrate 'Observe.Locks')"
-    test "$observed_empty" = 'Observed.Locks.[]'
-    # The meta reply is a ConfigurationReceipt: the configuration nested in
-    # its own product, then MetaConfigureDone. A fresh store opens with the
-    # ordinary bootstrap window still available, so this first meta Configure
-    # is what shuts it.
-    configured="$(${orchestrateProfilePackage}/bin/orchestrate-meta 'Configure.{ ${ordinarySocketPath} ${metaSocketPath} }')"
-    test "$configured" = 'Configured.{ { ${ordinarySocketPath} ${metaSocketPath} } True }'
-
-    touch "$out"
-  ''
+  test "$(ordinary Observe)" = 'Observed.[]'
+  test "$(admin Read)" = 'Current.{ 100000 64 }'
+  test -s "$STATE_DIRECTORY/orchestrate.matrix"
+  test ! -e "$ORCHESTRATE_SOCKET"
+  test ! -e "$ORCHESTRATE_META_SOCKET"
+  test "$(ordinary 'Lock.{ Review original [ «/fixture/with space» ] «review  fixture» }')" =     'Locked.{ 1 Review original [ «/fixture/with space» ] «review  fixture» }'
+  test "$(ordinary 'Give.{ 1 successor }')" =     'Given.{ 1 Review successor [ «/fixture/with space» ] «review  fixture» }'
+  test "$(ordinary 'Lock.{ Conflicting competitor [ «/fixture/with space/child» ] child }')" =     'Overlapped.{ 1 Review successor [ «/fixture/with space» ] «review  fixture» }'
+  test "$(ordinary Observe)" = 'Observed.[ { 1 Review successor [ «/fixture/with space» ] «review  fixture» } ]'
+  test "$(ordinary 'ReleaseAll.successor')" = 'ReleasedAll.[ { 1 Review successor [ «/fixture/with space» ] «review  fixture» } ]'
+  test "$(ordinary 'Release.1')" = 'Unknown.1'
+  test "$(ordinary Observe)" = 'Observed.[]'
+  touch "$out"
+''

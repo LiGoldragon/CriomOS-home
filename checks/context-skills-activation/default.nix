@@ -2,6 +2,7 @@
 
 let
   inherit (pkgs) lib;
+  lockSnapshot = pkgs.writeShellScriptBin "orchestrate-locks" "exit 1";
   homeDirectory = "/build/context-skills-home";
   stateHome = "${homeDirectory}/.local/state";
   moduleResult = import ../../modules/home/profiles/min/context-skills.nix {
@@ -10,6 +11,7 @@ let
       home.homeDirectory = homeDirectory;
       xdg.stateHome = stateHome;
       criomosHome.curriculum.enable = true;
+      criomosHome.orchestrate.lockSnapshot = lockSnapshot;
       criomosHome.contextSkills = {
         enable = true;
         output = "${homeDirectory}/primary";
@@ -82,6 +84,8 @@ else
       (.surfaces | sort) == [".agents/skills", ".claude/skills", ".opencode/skills", ".pi/skills"]
       and (.sources | map(.ref) | unique) == ["refs/remotes/origin/main"]
       and .executor == "context-skills"
+      and .orchestrateSnapshot == "${lockSnapshot}/bin/orchestrate-locks"
+      and (has("orchestrate") | not)
       and (has("preimageMigration") | not)
     ' "$configuration"
     touch "$out"

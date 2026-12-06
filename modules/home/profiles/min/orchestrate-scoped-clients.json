@@ -1,0 +1,5 @@
+[
+  { "destination": ".local/bin/orchestrate", "bundle": "clients", "executable": "orchestrate" },
+  { "destination": ".local/bin/orchestrate-meta", "bundle": "clients", "executable": "orchestrate-meta" },
+  { "destination": ".local/bin/orchestrate-locks", "bundle": "lockSnapshot", "executable": "orchestrate-locks" }
+]

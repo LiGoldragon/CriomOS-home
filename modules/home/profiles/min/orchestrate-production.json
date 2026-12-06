@@ -1,0 +1,13 @@
+{
+  "place": "orchestrate-v1",
+  "stateDirectory": "orchestrate-v1",
+  "seed": { "nodes": 65536, "depth": 32 },
+  "launch": {
+    "deadlineMilliseconds": 15000,
+    "frameCapacityBytes": 8388608,
+    "retryMilliseconds": 50,
+    "metaNodes": 32,
+    "metaDepth": 8
+  },
+  "restart": { "delay": "2s", "startLimitInterval": "60s", "startLimitBurst": 5 }
+}

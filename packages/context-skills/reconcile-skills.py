@@ -60,16 +60,16 @@ def atomic(path,data,mode,replace):
  finally:
   if os.path.lexists(n):os.unlink(n)
 def authorize(changed):
- if not cfg.get('orchestrate'):return
- s=subprocess.check_output([cfg['orchestrate'],'Observe.Locks'],text=True,timeout=12)
- assert s.startswith('Observed.Locks.[')
+ if not cfg.get('orchestrateSnapshot'):return
+ held=json.loads(subprocess.check_output([cfg['orchestrateSnapshot']],text=True,timeout=12))
  heard=set()
- for lock,owner,paths in re.findall(r'\{ (\d+) \S+ (\S+) \[ ([^\]]*) \] ',s):
+ for row in held:
+  lock,owner=row['id'],row['holder']
   heard.add(lock)
   if owner==cfg['executor']:continue
   for n in changed:
    a=root/n
-   for b in map(Path,paths.split()):
+   for b in map(Path,row['paths']):
     assert not (a==b or a in b.parents or b in a.parents),(a,lock,owner)
  assert set(cfg['operatorLocks'])<=heard
 def open_output(file):
