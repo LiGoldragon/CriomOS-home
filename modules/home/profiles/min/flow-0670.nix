@@ -368,6 +368,17 @@ in
       default = "${config.xdg.configHome}/herdr-${place}";
       description = "HerdrConfigRoot: the session's own configuration root, where its sockets lie, apart from the user's configuration home and every other session's.";
     };
+    herdrClientDefault = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      default = import ../../../../lib/herdr-client-default.nix {
+        inherit pkgs;
+        executable = "${herdr}/bin/herdr";
+        configRoot = selection.herdrConfigRoot;
+        sessionName = selection.herdrSessionName;
+      };
+      description = "Immutable bare Herdr client for this place, installable independently of Home activation.";
+    };
     file = lib.mkOption {
       type = absolute;
       readOnly = true;
