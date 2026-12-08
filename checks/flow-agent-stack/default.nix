@@ -84,7 +84,7 @@ assert lib.any
 assert lib.any
   (lib.hasSuffix "! -L /home/fixture/.local/state/nexus/${data.place}/${data.matrixFile}")
   pre;
-assert strings svc.Unit.X-SwitchMethod == [ "keep-old" ];
+assert (svc.Unit.X-SwitchMethod or null) == null;
 assert svc.Install.WantedBy == [ "default.target" ];
 assert !(stack.systemd.user.services ? "curriculum-${data.place}");
 assert

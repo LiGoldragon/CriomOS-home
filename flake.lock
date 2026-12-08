@@ -2541,11 +2541,11 @@
         "translator": "translator_4"
       },
       "locked": {
-        "lastModified": 1796740652,
-        "narHash": "sha256-kt305jriaOiBLp2NWqUWr5RZ4y3YSj/uk1K7ByznQRE=",
+        "lastModified": 1796748510,
+        "narHash": "sha256-v61uKtvgQkboVVQ/0k/1N7tIRV4epgnaT/ffNrq8zJM=",
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "039282cfbfe8bf30c039c8dff4129111bb77caf2",
+        "rev": "cacd9ddd2913bfd570387fb4e28cacc5a7a6072c",
         "type": "github"
       },
       "original": {

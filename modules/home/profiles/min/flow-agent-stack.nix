@@ -115,9 +115,6 @@ in
         Description = "Flow Nexus at ${place}";
         Wants = prerequisites;
         After = prerequisites ++ [ "systemd-tmpfiles-setup.service" ];
-        # The pinned release is already serving the existing Matrix. The
-        # declaration should not restart it merely because its unit moves.
-        X-SwitchMethod = "keep-old";
       };
       Service = {
         Type = "notify";
