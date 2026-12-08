@@ -3,7 +3,7 @@ let
   inherit (pkgs) lib;
   profile = ../../modules/home/profiles/min;
   data = builtins.fromJSON (builtins.readFile (profile + "/flow-agent-stack.json"));
-  unit = "flow-nexus-${lib.removePrefix "v" data.place}";
+  unit = "flow-nexus-${data.place}";
   oldUnit = "flow-nexus-${lib.removePrefix "v" data.legacyPlace}";
   system = pkgs.stdenv.hostPlatform.system;
   runtime = inputs.${data.source}.packages.${system}.default;
@@ -21,12 +21,14 @@ let
       };
       modules = [
         (profile + "/isolated-roots.nix")
+        (profile + "/nexus-places.nix")
+        (profile + "/curriculum-instances.nix")
+        (profile + "/flow-current.nix")
         (profile + "/flow-agent-stack.nix")
         ../../modules/home/core-packages.nix
         {
           options.criomosHome = {
             herdrSessions = lib.mkOption { type = lib.types.attrs; };
-            curriculumInstances = lib.mkOption { type = lib.types.attrs; };
             flowHeartbeat.nexus = lib.mkOption {
               type = lib.types.attrs;
               default = { };
@@ -42,7 +44,6 @@ let
               unit = "herdr-${data.legacyPlace}";
               package = pkgs.coreutils;
             };
-            criomosHome.curriculumInstances.${data.legacyPlace}.unit = "curriculum-${data.legacyPlace}";
           };
         }
       ];
@@ -53,10 +54,15 @@ let
   plain = builtins.unsafeDiscardStringContext;
   strings = value: map plain (if builtins.isList value then value else [ value ]);
   start = lib.concatStringsSep " " (strings svc.Service.ExecStart);
+  state = "/home/fixture/.local/state/nexus";
+  previous = "${state}/${data.previousPlace}";
   pre = strings svc.Service.ExecStartPre;
-  backupDeclaration = "nexus-${data.place}/nexus/${data.place}/${data.storeBackup.declaration}";
-  backupDirectory = "/home/fixture/.local/state/nexus/${data.place}/${data.storeBackup.directory}";
+  curriculum = stack.criomosHome.curriculumInstances.${data.place};
+  expectedBackups = "${previous}/${data.storeBackup.directory}";
   backupTmpfiles = "user-tmpfiles.d/${data.storeBackup.tmpfiles}";
+  runtimeUnitOptions = builtins.attrNames svc.Service;
+  matching = builtins.elem;
+  forwarding = stack.xdg.configFile."user-tmpfiles.d/${data.forwardingTmpfiles}".text;
   legacy =
     import (profile + "/flow-nexus-place.nix")
       {
@@ -76,43 +82,53 @@ let
       };
 in
 assert !(basic.systemd.user.services ? ${unit});
-assert !(basic.xdg.configFile ? ${backupDeclaration});
 assert !(basic.xdg.configFile ? ${backupTmpfiles});
+assert !(basic.home.file ? ".local/bin/flow");
 assert !legacy.config.content.systemd.user.services.${oldUnit}.condition;
+assert stack.criomosHome.nexusPlaces.places == [ data.place data.candidatePlace ];
+assert !(stack.systemd.user.services ? "flow-nexus-${data.candidatePlace}");
+assert !(stack.criomosHome.curriculumInstances ? ${data.candidatePlace});
+assert !(stack.criomosHome.curriculumInstances ? ${data.previousPlace});
+assert !(stack.systemd.user.services ? "flow-nexus-${lib.removePrefix "v" data.previousPlace}");
+assert !(lib.any (key: lib.hasPrefix "RuntimeDirectory" key) runtimeUnitOptions);
 assert lib.hasSuffix (plain "${runtime}/bin/flow-nexus-daemon ${data.place}") start;
+assert lib.hasInfix " -i " start;
 assert lib.hasInfix "XDG_RUNTIME_DIR=%t/nexus/${data.place}" start;
-assert lib.hasInfix "HOME=/home/fixture/.local/state/nexus/${data.place}/${data.executionHome}"
-  start;
-assert lib.any
-  (lib.hasSuffix "-f /home/fixture/.local/state/nexus/${data.place}/${data.matrixFile}")
-  pre;
-assert lib.any
-  (lib.hasSuffix "! -L /home/fixture/.local/state/nexus/${data.place}/${data.matrixFile}")
-  pre;
+assert lib.hasInfix "XDG_CONFIG_HOME=/home/fixture/.config" start;
+assert lib.hasInfix "HOME=${previous}/${data.executionHome}" start;
+assert lib.hasInfix "CLAUDE_CONFIG_DIR=/home/fixture/.claude" start;
+assert lib.any (lib.hasSuffix "-f ${state}/${data.place}/${data.matrixFile}") pre;
+assert lib.any (lib.hasSuffix "! -L ${state}/${data.place}/${data.matrixFile}") pre;
 assert builtins.length pre == 2;
-assert builtins.elem backupDirectory stack.criomosHome.ownedDirectories.absolute;
-assert stack.xdg.configFile.${backupDeclaration}.text == "«${backupDirectory}»\n";
-assert stack.xdg.configFile.${backupTmpfiles}.text == "d ${backupDirectory} 0700 - - -\n";
+assert matching expectedBackups stack.criomosHome.ownedDirectories.absolute;
+assert !(matching "${state}/${data.place}/${data.storeBackup.directory}" stack.criomosHome.ownedDirectories.absolute);
+assert stack.xdg.configFile.${backupTmpfiles}.text == "d ${expectedBackups} 0700 - - -\n";
+assert lib.hasInfix (lib.escapeShellArg expectedBackups) stack.home.activation.flowAgentStackBindings.data;
 assert (svc.Unit.X-SwitchMethod or null) == null;
 assert svc.Install.WantedBy == [ "default.target" ];
-assert !(stack.systemd.user.services ? "curriculum-${data.place}");
-assert
-  stack.home.file.flowAgentStackCurriculumRecords.target
-  == ".local/state/${data.curriculum.stateSubdirectory}/${data.curriculum.launchEnvironment}";
-assert
-  stack.home.file.flowAgentStackCurriculumRecords.text
-  == "CURRICULUM_RECORDS_DIR=/home/fixture/${data.curriculum.recordsDirectory}\n";
+assert stack.xdg.configFile."nexus/${data.clientSelector}".text == "{ ${data.place} }\n";
 assert
   svc.Unit.Wants == [
     "herdr-${data.legacyPlace}.service"
-    "curriculum-${data.legacyPlace}.service"
+    "${curriculum.unit}.service"
   ];
+assert matching stack.criomosHome.nexusPlaces.unit svc.Unit.After;
+assert curriculum.socket == "nexus/${data.place}/${data.curriculum.runtimeSubdirectory}/curriculum/curriculum.sock";
+assert curriculum.recordsDirectory == "/home/fixture/${data.curriculum.recordsDirectory}";
+assert lib.hasSuffix "${data.curriculum.selector}" curriculum.environment.CURRICULUM_B_REFRESH_DATA;
+assert curriculum.environment.CURRICULUM_B_REFRESH_SHA == data.curriculum.selectorSha256;
+assert !(stack.systemd.user.services.${curriculum.unit}.Service ? RuntimeDirectory);
 assert
-  stack.xdg.configFile."user-tmpfiles.d/flow-agent-stack-forward.conf".text
-  == "L %t/nexus/${data.legacyPlace}/${data.ordinarySocket} - - - - %t/nexus/${data.place}/${data.ordinarySocket}\n";
+  forwarding == ''
+    L %t/nexus/v0670/flow.sock - - - - %t/nexus/main/flow.sock
+    L %t/nexus/v0810/flow.sock - - - - %t/nexus/main/flow.sock
+    L %t/nexus/v0810/flow-meta.sock - - - - %t/nexus/main/flow-meta.sock
+  '';
 assert
   stack.criomosHome.flowHeartbeat.nexus.clientDirectory
-  == "/home/fixture/.local/state/nexus/${data.place}/current/bin";
+  == "${state}/${data.place}/current/bin";
 pkgs.runCommand "flow-agent-stack" { } ''
+  grep -F -- 'exec ${runtime}/bin/flow "$@"' "${stack.criomosHome.flowCurrent.directory}/flow"
+  grep -F -- 'exec ${runtime}/bin/flow-meta "$@"' "${stack.criomosHome.flowCurrent.directory}/flow-meta"
   touch "$out"
 ''

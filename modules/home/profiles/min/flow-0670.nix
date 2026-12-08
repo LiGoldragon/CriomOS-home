@@ -557,11 +557,12 @@ in
 
     # The bare flow and flow-meta, wherever they are made from flowCurrent
     # (flow-current.nix: ~/.local/bin and the shared Codex app-server's
-    # PATH), are the clients matched to v0670's daemon (zdt7, dp6u, ewc6).
+    # PATH), fall back to the clients matched to v0670's daemon until a
+    # stable place explicitly declares its clients.
     criomosHome.flowCurrent = lib.mkIf flow.enable {
-      directory = lib.mkForce "${bareMatchedClients}/bin";
-      flow = lib.mkForce "flow";
-      flowMeta = lib.mkForce "flow-meta";
+      directory = lib.mkDefault "${bareMatchedClients}/bin";
+      flow = lib.mkDefault "flow";
+      flowMeta = lib.mkDefault "flow-meta";
     };
   };
 }

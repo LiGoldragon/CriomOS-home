@@ -59,6 +59,16 @@ let
           type = absolute;
           description = "CURRICULUM_CONTEXT_REFRESH_PROGRAM: run before the registry is read.";
         };
+        environment = lib.mkOption {
+          type = lib.types.attrsOf lib.types.str;
+          default = { };
+          description = "The instance's additional environment, including any declared state roots and refresh selector.";
+        };
+        workingDirectory = lib.mkOption {
+          type = lib.types.nullOr absolute;
+          default = null;
+          description = "An optional working directory outside the instance runtime.";
+        };
         rolesFile = lib.mkOption {
           type = lib.types.nullOr absolute;
           default = null;
@@ -116,9 +126,9 @@ in
         Service = {
           Type = "simple";
           UMask = "0077";
-          WorkingDirectory = "%t/${curriculum.runtimeHome}";
+          WorkingDirectory = if curriculum.workingDirectory != null then curriculum.workingDirectory else "%t/${curriculum.runtimeHome}";
           ExecStart = isolatedCommand {
-            variables = {
+            variables = curriculum.environment // {
               XDG_RUNTIME_DIR = "%t/${curriculum.runtimeHome}";
               CURRICULUM_CONTEXT_LAYOUT = "2";
               CURRICULUM_PSYCHES_REPOSITORY_DIR = curriculum.psychesRepository;

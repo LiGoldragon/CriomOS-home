@@ -1,23 +1,59 @@
 {
   "capability": "AgentStack",
-  "place": "v0810",
+  "place": "main",
+  "candidatePlace": "next",
+  "previousPlace": "v0810",
   "source": "flow-0810",
   "legacyPlace": "v0670",
-  "ordinarySocket": "flow.sock",
   "matrixFile": "flow.sema",
+  "clients": {
+    "ordinary": "flow",
+    "meta": "flow-meta"
+  },
   "storeBackup": {
     "directory": "backups",
-    "declaration": "flow-nexus-store-backup-directory.datom",
     "tmpfiles": "flow-agent-stack-backup.conf",
-    "mode": "0700"
+    "mode": "0700",
+    "declaration": "flow-nexus-store-backup-directory.datom"
   },
   "executionHome": "execution-home",
   "promptReceiptMilliseconds": 60000,
   "memoryMax": "3G",
   "memorySwapMax": "0",
   "curriculum": {
-    "stateSubdirectory": "nexus/v0810-curriculum",
-    "launchEnvironment": "curriculum-launch.env",
-    "recordsDirectory": "primary/flows"
-  }
+    "runtimeSubdirectory": "curriculum-runtime",
+    "recordsDirectory": "primary/flows",
+    "previousStateSubdirectory": "nexus/v0810-curriculum",
+    "previousLaunchEnvironment": "curriculum-launch.env",
+    "packageInput": "curriculum-main",
+    "packageName": "curriculum",
+    "features": [
+      "default",
+      "datom"
+    ],
+    "rolesInput": "curriculum-0670",
+    "rolesFile": "roles.datom",
+    "executionHome": "home",
+    "contextDirectory": "context",
+    "contexts": {
+      "psyche": "psyche",
+      "mind": "mind",
+      "field": "field"
+    },
+    "selector": "refresh.json",
+    "selectorSha256": "9fc70b830e0716f9ea0a8923fd111b2c41419a31ed625a6b7e025ea696579562"
+  },
+  "socketAliases": {
+    "v0670": [
+      "flow.sock"
+    ],
+    "v0810": [
+      "flow.sock",
+      "flow-meta.sock"
+    ]
+  },
+  "clientSelector": "flow-nexus.datom",
+  "placeFile": "flow-nexus.signal",
+  "promptReceiptFile": "flow-nexus-native-prompt-receipt-wait-ms.datom",
+  "forwardingTmpfiles": "flow-agent-stack-forward.conf"
 }
