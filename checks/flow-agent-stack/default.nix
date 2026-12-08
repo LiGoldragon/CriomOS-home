@@ -130,7 +130,7 @@ assert
   stack.criomosHome.flowHeartbeat.nexus.clientDirectory
   == "${state}/${data.place}/current/bin";
 pkgs.runCommand "flow-agent-stack" { } ''
-  grep -F -- 'exec ${runtime}/bin/flow "$@"' "${stack.criomosHome.flowCurrent.directory}/flow"
-  grep -F -- 'exec ${runtime}/bin/flow-meta "$@"' "${stack.criomosHome.flowCurrent.directory}/flow-meta"
+  grep -F -- 'exec ${state}/${data.place}/current/bin/flow "$@"' "${stack.criomosHome.flowCurrent.directory}/flow"
+  grep -F -- 'exec ${state}/${data.place}/current/bin/flow-meta "$@"' "${stack.criomosHome.flowCurrent.directory}/flow-meta"
   touch "$out"
 ''

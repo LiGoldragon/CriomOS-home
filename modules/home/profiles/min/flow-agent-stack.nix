@@ -60,7 +60,7 @@ let
       client:
       pkgs.writeShellScriptBin client ''
         export XDG_CONFIG_HOME=${q xdg}
-        exec ${q "${runtime}/bin/${client}"} "$@"
+        exec ${q "${state}/current/bin/${client}"} "$@"
       ''
     ) (lib.attrValues data.clients);
   };
