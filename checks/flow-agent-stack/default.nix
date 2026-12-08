@@ -54,6 +54,9 @@ let
   strings = value: map plain (if builtins.isList value then value else [ value ]);
   start = lib.concatStringsSep " " (strings svc.Service.ExecStart);
   pre = strings svc.Service.ExecStartPre;
+  backupDeclaration = "nexus-${data.place}/nexus/${data.place}/${data.storeBackup.declaration}";
+  backupDirectory = "/home/fixture/.local/state/nexus/${data.place}/${data.storeBackup.directory}";
+  backupTmpfiles = "user-tmpfiles.d/${data.storeBackup.tmpfiles}";
   legacy =
     import (profile + "/flow-nexus-place.nix")
       {
@@ -73,6 +76,8 @@ let
       };
 in
 assert !(basic.systemd.user.services ? ${unit});
+assert !(basic.xdg.configFile ? ${backupDeclaration});
+assert !(basic.xdg.configFile ? ${backupTmpfiles});
 assert !legacy.config.content.systemd.user.services.${oldUnit}.condition;
 assert lib.hasSuffix (plain "${runtime}/bin/flow-nexus-daemon ${data.place}") start;
 assert lib.hasInfix "XDG_RUNTIME_DIR=%t/nexus/${data.place}" start;
@@ -84,6 +89,10 @@ assert lib.any
 assert lib.any
   (lib.hasSuffix "! -L /home/fixture/.local/state/nexus/${data.place}/${data.matrixFile}")
   pre;
+assert builtins.length pre == 2;
+assert builtins.elem backupDirectory stack.criomosHome.ownedDirectories.absolute;
+assert stack.xdg.configFile.${backupDeclaration}.text == "«${backupDirectory}»\n";
+assert stack.xdg.configFile.${backupTmpfiles}.text == "d ${backupDirectory} 0700 - - -\n";
 assert (svc.Unit.X-SwitchMethod or null) == null;
 assert svc.Install.WantedBy == [ "default.target" ];
 assert !(stack.systemd.user.services ? "curriculum-${data.place}");

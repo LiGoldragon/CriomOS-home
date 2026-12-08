@@ -27,6 +27,10 @@ let
   clientConfig = "${xdg}/nexus";
   compiledConfig = "${clientConfig}/${place}";
   matrix = "${state}/${data.matrixFile}";
+  backupDirectory = "${state}/${data.storeBackup.directory}";
+  backupDeclaration = lib.removePrefix "${config.xdg.configHome}/" (
+    "${compiledConfig}/${data.storeBackup.declaration}"
+  );
   handMadeBase = "${state}-payload/${unit}.service";
   forwarded = "nexus/${legacyPlace}/${data.ordinarySocket}";
   ordinary = "${roots.runtimeHome}/${data.ordinarySocket}";
@@ -108,7 +112,14 @@ in
     criomosHome.ownedDirectories.absolute = [
       clientConfig
       compiledConfig
+      backupDirectory
     ];
+
+    # Home declares where the Nexus may back up its Matrix. Only the Nexus
+    # copies and verifies the store, before opening it for an upgrade.
+    xdg.configFile.${backupDeclaration}.text = "«${backupDirectory}»\n";
+    xdg.configFile."user-tmpfiles.d/${data.storeBackup.tmpfiles}".text =
+      "d ${backupDirectory} ${data.storeBackup.mode} - - -\n";
 
     systemd.user.services.${unit} = {
       Unit = {

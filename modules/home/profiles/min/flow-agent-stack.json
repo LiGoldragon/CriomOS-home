@@ -5,6 +5,12 @@
   "legacyPlace": "v0670",
   "ordinarySocket": "flow.sock",
   "matrixFile": "flow.sema",
+  "storeBackup": {
+    "directory": "backups",
+    "declaration": "flow-nexus-store-backup-directory.datom",
+    "tmpfiles": "flow-agent-stack-backup.conf",
+    "mode": "0700"
+  },
   "executionHome": "execution-home",
   "promptReceiptMilliseconds": 60000,
   "memoryMax": "3G",
