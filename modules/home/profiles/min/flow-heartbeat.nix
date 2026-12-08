@@ -41,6 +41,10 @@ let
   systemdWord =
     text: "\"" + lib.replaceStrings [ "\\" "\"" "%" "$" ] [ "\\\\" "\\\"" "%%" "$$" ] text + "\"";
 
+  flowClient = "${cfg.nexus.clientDirectory}/flow";
+  flowMetaClient = "${cfg.nexus.clientDirectory}/flow-meta";
+  flowEnvironment = systemdWord "XDG_CONFIG_HOME=${cfg.nexus.configHome}";
+
   beatRequest = "Send.{ { ${cfg.operatorBeat.address} } MiddleAbrupt.Question.«${cfg.operatorBeat.question}» }";
 
   unitNames = [
@@ -61,7 +65,7 @@ let
       outsideCwd = "${home}/.local/state/flow-outside-watcher/work";
     };
     commands = {
-      flow = "${home}/.local/bin/flow";
+      flow = flowClient;
       claude = "${home}/.nix-profile/bin/claude";
       journalctl = [
         "/run/current-system/sw/bin/journalctl"
@@ -87,7 +91,7 @@ let
     operatorBeat = {
       unit = "field-operator-heartbeat.service";
       journalSince = "-2h";
-      linePattern = "^(\\S+) \\S+ flow\\[\\d+\\]: SendAccepted\\.\\{ (\\w+) \\d+ Queued \\}";
+      linePattern = "^(\\S+) \\S+ ${lib.escapeRegex cfg.nexus.journalIdentifier}\\[\\d+\\]: SendAccepted\\.\\{ (\\w+) \\d+ Queued \\}";
       graceMinutes = 9;
     };
     panes = {
@@ -106,11 +110,11 @@ let
         "Bash(herdr-v0670 agent list*)"
         "Bash(herdr-v0670 agent read*)"
         "Bash(herdr-v0670 agent prompt*)"
-        "Bash(flow 'Current.*)"
-        "Bash(flow 'Queues')"
-        "Bash(flow 'Answer.*)"
-        "Bash(flow-meta 'Inspect.*)"
-        "Bash(flow-meta 'DebugDelivery.*)"
+        "Bash(${flowClient} 'Current.*)"
+        "Bash(${flowClient} 'Queues')"
+        "Bash(${flowClient} 'Answer.*)"
+        "Bash(${flowMetaClient} 'Inspect.*)"
+        "Bash(${flowMetaClient} 'DebugDelivery.*)"
         "Read"
       ];
       prompt = ''
@@ -120,15 +124,15 @@ let
         Operator beat id (if any): {beat_id}; sent at {beat_time}.
 
         What to do:
-        1. Read Flow's state: run flow 'Current.{ Psyche direction Opus }' and flow 'Queues'.
+        1. Read Flow's state: run ${flowClient} 'Current.{ Psyche direction Opus }' and ${flowClient} 'Queues'.
         2. Read the panes: run {helper} agent list, then {helper} agent read <pane> for the pane whose title contains '{operator_title}' and for the pane whose title contains '{direction_title}'. Find panes by title, never by remembered id.
         3. Decide which of the two panes needs to be brought back to work. For each such pane send at most one {helper} agent prompt <pane> "<text>", plainly saying that you are the outside watcher's helper, bound to no flow, and what is waiting (for example the unanswered Operator beat).
         4. Never stop, close, kill or restart anything. Use no command but the allowed ones.
         5. End with a one-paragraph report of what you saw and did.'';
-      testPrompt = "Read only. Run {helper} agent list and flow 'Current.{ Psyche direction Opus }'. Prompt nobody. Report in exactly two lines: line one what agent list showed (pane count and statuses), line two what Current answered.";
+      testPrompt = "Read only. Run {helper} agent list and ${flowClient} 'Current.{ Psyche direction Opus }'. Prompt nobody. Report in exactly two lines: line one what agent list showed (pane count and statuses), line two what Current answered.";
       testAllowedTools = [
         "Bash(herdr-v0670 agent list*)"
-        "Bash(flow 'Current.*)"
+        "Bash(${flowClient} 'Current.*)"
       ];
       testMaxTurns = 8;
       removeEnvPrefixes = [
@@ -174,6 +178,24 @@ in
   options.criomosHome.flowHeartbeat = {
     enable = mkEnableOption "the Operator beat timer and the outside watcher timer of the Flow Nexus";
 
+    nexus = {
+      clientDirectory = mkOption {
+        type = types.str;
+        default = "${home}/.local/state/nexus/v0810/current/bin";
+        description = "Stable bin directory maintained by the Flow place this heartbeat monitors.";
+      };
+      configHome = mkOption {
+        type = types.str;
+        default = "${config.xdg.configHome}/nexus-v0810";
+        description = "XDG configuration home of the monitored Flow place.";
+      };
+      journalIdentifier = mkOption {
+        type = types.str;
+        default = "field-operator-heartbeat-next";
+        description = "Journal identity for this place's heartbeat admissions (not the previous Nexus's).";
+      };
+    };
+
     operatorBeat = {
       onCalendar = mkOption {
         type = types.str;
@@ -217,8 +239,10 @@ in
         Unit.Description = "Send the heartbeat Question to Field operator Luna";
         Service = {
           Type = "oneshot";
-          # The bare current flow: Home re-points ~/.local/bin/flow at migration.
-          ExecStart = "%h/.local/bin/flow ${systemdWord beatRequest}";
+          Environment = [ flowEnvironment ];
+          ExecStart = "${systemdWord flowClient} ${systemdWord beatRequest}";
+          # A cutover must not interpret an earlier Nexus's request id on Next.
+          SyslogIdentifier = cfg.nexus.journalIdentifier;
           Restart = "no";
         };
       };
@@ -237,6 +261,7 @@ in
         Unit.Description = "Outside watcher of the Flow Nexus";
         Service = {
           Type = "oneshot";
+          Environment = [ flowEnvironment ];
           ExecStart = "${pkgs.python3}/bin/python3 -I ${watcherScript} --config %h/.config/${configFileName} run";
         };
       };

@@ -98,7 +98,10 @@ let
 
   # The heartbeat Question, word for word (direction's rroj).
   expectedQuestion = "Run one heartbeat as your role module role:heartbeat:0 says: write its entry in /home/li/primary/flows/heartbeat/ledger.md, report to direction, and answer this Question in one line.";
-  expectedBeatExecStart = "%h/.local/bin/flow \"Send.{ { Field operator Luna } MiddleAbrupt.Question.«${expectedQuestion}» }\"";
+  nextClient = "/home/li/.local/state/nexus/v0810/current/bin/flow";
+  nextEnvironment = "\"XDG_CONFIG_HOME=/home/li/.config/nexus-v0810\"";
+  nextJournalIdentifier = "field-operator-heartbeat-next";
+  expectedBeatExecStart = "\"${nextClient}\" \"Send.{ { Field operator Luna } MiddleAbrupt.Question.«${expectedQuestion}» }\"";
 
   checks = [
     {
@@ -125,16 +128,19 @@ let
     }
     {
       ok =
-        (plain (text services.field-operator-heartbeat.Service.ExecStart)) == expectedBeatExecStart;
-      msg = "the Operator beat ExecStart differs from the hand-made one";
+        (plain (text services.field-operator-heartbeat.Service.ExecStart)) == expectedBeatExecStart
+        && (text services.field-operator-heartbeat.Service.Environment) == nextEnvironment
+        && (text services.field-operator-heartbeat.Service.SyslogIdentifier) == nextJournalIdentifier;
+      msg = "the Operator beat does not send the existing Question on Flow Next";
     }
     {
       ok =
         hasPrefix "${pkgs.python3}/bin/python3 -I " (text services.flow-outside-watcher.Service.ExecStart)
         && hasInfix "/watcher.py --config %h/.config/flow-outside-watcher/config.json run" (
           text services.flow-outside-watcher.Service.ExecStart
-        );
-      msg = "the outside watcher ExecStart differs from the hand-made one";
+        )
+        && (text services.flow-outside-watcher.Service.Environment) == nextEnvironment;
+      msg = "the outside watcher does not run with the Flow Next environment";
     }
     {
       ok =
@@ -142,7 +148,11 @@ let
         && settings.helper.env.WATCHER_HERDR_BIN == "/home/li/.local/bin/herdr"
         && hasPrefix "/nix/store/" settings.helper.path
         && lib.elem (builtins.dirOf settings.helper.path) settings.outside.pathPrepend
-        && settings.operatorBeat.unit == "field-operator-heartbeat.service";
+        && settings.operatorBeat.unit == "field-operator-heartbeat.service"
+        && settings.commands.flow == nextClient
+        && hasInfix nextJournalIdentifier settings.operatorBeat.linePattern
+        && hasInfix nextClient settings.outside.prompt
+        && hasInfix nextClient settings.outside.testPrompt;
       msg = "the outside watcher configuration differs from the hand-made one";
     }
     {
@@ -163,5 +173,8 @@ else
     # The outside watcher and its helper are the ones the units run.
     test -f ${../../modules/home/profiles/min/flow-heartbeat/watcher.py}
     test -x ${../../modules/home/profiles/min/flow-heartbeat/herdr-v0670}
+    ${pkgs.python3}/bin/python3 -B ${./next_route.py} \
+      ${../../modules/home/profiles/min/flow-heartbeat/watcher.py} \
+      ${pkgs.writeText "flow-heartbeat-config.json" (builtins.toJSON settings)}
     touch $out
   ''
