@@ -187,6 +187,13 @@ lib.mkIf behavesAs.edge {
 
   services.mako = {
     enable = true;
+    # Append after the urgency rules so the same timeout applies even when
+    # Chrome marks a Remote Control notification critical and never-expiring.
+    extraConfig = ''
+      [summary~="^Remote control enabled(:|$)"]
+      ignore-timeout=1
+      default-timeout=${toString config.services.mako.settings.default-timeout}
+    '';
     settings = {
       font = lib.mkForce "IosevkaTerm Nerd Font 11";
       background-color = lib.mkForce "${colors.base01}ee";
