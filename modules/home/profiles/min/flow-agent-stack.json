@@ -8,5 +8,10 @@
   "executionHome": "execution-home",
   "promptReceiptMilliseconds": 60000,
   "memoryMax": "3G",
-  "memorySwapMax": "0"
+  "memorySwapMax": "0",
+  "curriculum": {
+    "stateSubdirectory": "nexus/v0810-curriculum",
+    "launchEnvironment": "curriculum-launch.env",
+    "recordsDirectory": "primary/flows"
+  }
 }

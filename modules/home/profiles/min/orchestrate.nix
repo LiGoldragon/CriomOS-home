@@ -2,11 +2,26 @@
 let
   cfg = config.criomosHome.orchestrate;
   packages = inputs.orchestrate.packages.${pkgs.stdenv.hostPlatform.system};
-  profile = pkgs.runCommand "orchestrate-v1-clients" { } ''
-    install -d "$out/bin"
-    ln -s ${cfg.translatorPackage}/bin/orchestrate "$out/bin/orchestrate"
-    ln -s ${cfg.translatorPackage}/bin/orchestrate-meta "$out/bin/orchestrate-meta"
+  # The mate of Home's declared place file follows the binding, not a
+  # caller's isolated Herdr/Flow configuration home. Both the aggregate
+  # profile and the scoped links use these exact executables.
+  runtimeRoot =
+    if cfg.clientRuntimeDirectory == null then
+      ''/run/user/$UID''
+    else
+      lib.escapeShellArg cfg.clientRuntimeDirectory;
+  bindClient = name: pkgs.writeShellScriptBin name ''
+    export XDG_CONFIG_HOME=${lib.escapeShellArg cfg.clientConfigHome}
+    export XDG_RUNTIME_DIR=${runtimeRoot}
+    exec ${cfg.translatorPackage}/bin/${name} "$@"
   '';
+  profile = pkgs.symlinkJoin {
+    name = "orchestrate-v1-clients";
+    paths = map bindClient [
+      "orchestrate"
+      "orchestrate-meta"
+    ];
+  };
   snapshot = pkgs.writeShellScriptBin "orchestrate-locks" ''
     exec ${pkgs.python3}/bin/python3 ${./snapshot.py} ${profile}/bin/orchestrate
   '';
@@ -46,6 +61,17 @@ in
   options.criomosHome.orchestrate = {
     nexusPackage = lib.mkOption { type = lib.types.package; default = packages.orchestrate-nexus; };
     translatorPackage = lib.mkOption { type = lib.types.package; default = packages.orchestrate-translator; };
+    clientConfigHome = lib.mkOption {
+      type = lib.types.strMatching "/.+";
+      readOnly = true;
+      default = config.xdg.configHome;
+      description = "Configuration root of the declared Orchestrate binding; the clients read its place irrespective of their caller's XDG_CONFIG_HOME.";
+    };
+    clientRuntimeDirectory = lib.mkOption {
+      type = lib.types.nullOr (lib.types.strMatching "/.+");
+      default = null;
+      description = "Runtime root of the deployed binding. Null means the current UID's user-manager runtime; a caller's nested runtime is not the Orchestrate runtime.";
+    };
     clients = lib.mkOption {
       type = lib.types.package;
       readOnly = true;

@@ -86,6 +86,13 @@ assert lib.any
   pre;
 assert strings svc.Unit.X-SwitchMethod == [ "keep-old" ];
 assert svc.Install.WantedBy == [ "default.target" ];
+assert !(stack.systemd.user.services ? "curriculum-${data.place}");
+assert
+  stack.home.file.flowAgentStackCurriculumRecords.target
+  == ".local/state/${data.curriculum.stateSubdirectory}/${data.curriculum.launchEnvironment}";
+assert
+  stack.home.file.flowAgentStackCurriculumRecords.text
+  == "CURRICULUM_RECORDS_DIR=/home/fixture/${data.curriculum.recordsDirectory}\n";
 assert
   svc.Unit.Wants == [
     "herdr-${data.legacyPlace}.service"

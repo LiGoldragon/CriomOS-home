@@ -18,7 +18,7 @@ let
   configure = packages.nexus-configure;
   roots = config.criomosHome.isolatedRoots.${place};
   herdr = config.criomosHome.herdrSessions.${legacyPlace};
-  curriculum = config.criomosHome.curriculumInstances.${legacyPlace};
+  legacyCurriculum = config.criomosHome.curriculumInstances.${legacyPlace};
   unit = "flow-nexus-${lib.removePrefix "v" place}";
   legacyUnit = "flow-nexus-${lib.removePrefix "v" legacyPlace}";
   unitPath = "${config.xdg.configHome}/systemd/user/${unit}.service";
@@ -31,11 +31,14 @@ let
   forwarded = "nexus/${legacyPlace}/${data.ordinarySocket}";
   ordinary = "${roots.runtimeHome}/${data.ordinarySocket}";
   q = lib.escapeShellArg;
+  curriculumLaunchHome = "${config.xdg.stateHome}/${data.curriculum.stateSubdirectory}";
+  curriculumLaunchFile = "${curriculumLaunchHome}/${data.curriculum.launchEnvironment}";
+  curriculumAssignment = "CURRICULUM_RECORDS_DIR=${q "${home}/${data.curriculum.recordsDirectory}"}";
   isolatedCommand = import ../../../../lib/isolated-command.nix { inherit lib pkgs; };
   core = "${pkgs.coreutils}/bin";
   prerequisites = [
     "${herdr.unit}.service"
-    "${curriculum.unit}.service"
+    "${legacyCurriculum.unit}.service"
   ];
   # Read only. In particular, never start A to check it or move its state.
   legacyPreflight = ''
@@ -65,7 +68,27 @@ let
         *) errorEcho "AgentStack: the Flow fragment is neither the bootstrap nor Home-managed."; exit 1 ;;
       esac
     fi
-    unset runtimeRoot legacyState forward target fragment
+    # Adopt only the existing one-field launch input for Next's external
+    # Curriculum. Refuse an unknown source or any other environment keys.
+    curriculumHome=${q curriculumLaunchHome}
+    curriculumFile=${q curriculumLaunchFile}
+    if [[ -L $curriculumHome || ( -e $curriculumHome && ( ! -d $curriculumHome || ! -O $curriculumHome ) ) ]]; then
+      errorEcho "AgentStack: refusing an unowned Curriculum launch directory."
+      exit 1
+    fi
+    if [[ -L $curriculumFile ]]; then
+      case $(readlink -- "$curriculumFile") in
+        /nix/store/*-home-manager-files/*) ;;
+        *) errorEcho "AgentStack: unknown Curriculum launch link."; exit 1 ;;
+      esac
+    elif [[ -e $curriculumFile ]]; then
+      if [[ ! -f $curriculumFile || ! -O $curriculumFile ]] ||
+        [[ $(${pkgs.gnugrep}/bin/grep -Ev '^[[:space:]]*(#|$)' -- "$curriculumFile") != ${q curriculumAssignment} ]]; then
+        errorEcho "AgentStack: Curriculum launch file is not the expected records-only input."
+        exit 1
+      fi
+    fi
+    unset runtimeRoot legacyState forward target fragment curriculumHome curriculumFile
   '';
 in
 {
@@ -126,6 +149,14 @@ in
         };
       };
       Install.WantedBy = [ "default.target" ];
+    };
+
+    # Next still owns the live Curriculum launch and socket. Home declares
+    # only the input it sources on startup; do not replace the transient unit.
+    home.file.flowAgentStackCurriculumRecords = {
+      target = lib.removePrefix "${home}/" curriculumLaunchFile;
+      text = curriculumAssignment + "\n";
+      force = true; # Its preflight above proves exactly what may be adopted.
     };
 
     xdg.configFile."systemd/user/${unit}.service".force = true;

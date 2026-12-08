@@ -20,16 +20,17 @@ assert builtins.elem orch.clients cfg.home.packages;
 pkgs.runCommand "orchestrate-matched-service-path" { } ''
   set -eu
   umask 077
-  export HOME="$TMPDIR/home"
-  export XDG_CONFIG_HOME="$HOME/.config"
-  export XDG_RUNTIME_DIR="$TMPDIR/run"
+  export HOME=${pkgs.lib.escapeShellArg cfg.home.homeDirectory}
+  binding=${pkgs.lib.escapeShellArg orch.clientConfigHome}
+  export XDG_CONFIG_HOME="$TMPDIR/caller"
+  export XDG_RUNTIME_DIR=${pkgs.lib.escapeShellArg orch.clientRuntimeDirectory}
   export XDG_STATE_HOME="$HOME/.local/state"
   export RUNTIME_DIRECTORY="$XDG_RUNTIME_DIR/${svc.RuntimeDirectory}"
   export STATE_DIRECTORY="$XDG_STATE_HOME/${svc.StateDirectory}"
   export ORCHESTRATE_SOCKET="$TMPDIR/retired.sock"
   export ORCHESTRATE_META_SOCKET="$TMPDIR/retired-meta.sock"
-  mkdir -p "$RUNTIME_DIRECTORY" "$STATE_DIRECTORY" "$XDG_CONFIG_HOME/nexus"
-  install -m 0600 ${placeFile} "$XDG_CONFIG_HOME/nexus/orchestrate.datom"
+  mkdir -p "$RUNTIME_DIRECTORY" "$STATE_DIRECTORY" "$binding/nexus"
+  install -m 0600 ${placeFile} "$binding/nexus/orchestrate.datom"
   ${builtins.head prep}
   ${builtins.head start} >"$TMPDIR/pair.log" 2>&1 &
   pair=$!
@@ -47,6 +48,15 @@ pkgs.runCommand "orchestrate-matched-service-path" { } ''
 
   test "$(ordinary Observe)" = 'Observed.[]'
   test "$(admin Read)" = 'Current.{ 100000 64 }'
+  for shell in herdr-v0670 nexus-v0810; do
+    export XDG_CONFIG_HOME="$TMPDIR/$shell"
+    export XDG_RUNTIME_DIR="$TMPDIR/$shell/runtime"
+    mkdir -p "$XDG_CONFIG_HOME/nexus"
+    printf '%s\n' '{ unrelated-place }' >"$XDG_CONFIG_HOME/nexus/orchestrate.datom"
+    test "$(ordinary Observe)" = 'Observed.[]'
+    test "$(admin Read)" = 'Current.{ 100000 64 }'
+    test "$(timeout 2s ${orch.lockSnapshot}/bin/orchestrate-locks)" = '[]'
+  done
   test -s "$STATE_DIRECTORY/orchestrate.matrix"
   test ! -e "$ORCHESTRATE_SOCKET"
   test ! -e "$ORCHESTRATE_META_SOCKET"
