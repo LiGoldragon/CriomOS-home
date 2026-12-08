@@ -409,6 +409,9 @@ in
 
     criomosHome.flow0670 = {
       inherit place daemonVersion;
+      # v0670 still supplies the inherited clients, Herdr and Curriculum.
+      # A daemon must not be able to take the forwarded ordinary socket back.
+      runDaemon = false;
       # The daemon from exact 0.72.0; the clients, hook and place clients
       # from 0.67.0's own build.
       source = "flow-0720";
@@ -489,7 +492,7 @@ in
     # The request and the incumbent file, written at every activation, before
     # units are reloaded; the incumbent file after the owned directories are
     # made, since it lies in the Runtime.
-    home.activation.flowNexusRequest0670 = lib.mkIf flow.enable (
+    home.activation.flowNexusRequest0670 = lib.mkIf (flow.enable && flow.runDaemon) (
       lib.hm.dag.entryBetween [ "reloadSystemd" ] [ "writeBoundary" config.criomosHome.ownedDirectories.step ] ''
         runtimeRoot="/run/user/$(id -u)"
         request="$(mktemp)"
@@ -517,14 +520,19 @@ in
     );
 
     # At every start of the user manager, after the Runtime is made.
-    xdg.configFile = lib.mkIf flow.enable {
-      "user-tmpfiles.d/flow-${place}-incumbent.conf".text =
-        "f+ %t/${runtimeHome}/flow-incumbent.datom 0600 - - - { %t/${flow.incumbent.socket} ${toString flow.incumbent.handshakeMilliseconds} }\n";
-    };
+    xdg.configFile = lib.mkIf flow.enable (
+      lib.optionalAttrs (!flow.runDaemon) {
+        "systemd/user/${flow.unit}.service".source = config.lib.file.mkOutOfStoreSymlink "/dev/null";
+      }
+      // lib.optionalAttrs flow.runDaemon {
+        "user-tmpfiles.d/flow-${place}-incumbent.conf".text =
+          "f+ %t/${runtimeHome}/flow-incumbent.datom 0600 - - - { %t/${flow.incumbent.socket} ${toString flow.incumbent.handshakeMilliseconds} }\n";
+      }
+    );
 
     home.packages = lib.mkIf flow.enable [ matchedClients ];
 
-    home.file = lib.mkIf flow.enable {
+    home.file = lib.mkIf (flow.enable && flow.runDaemon) {
       "${lib.removePrefix "${home}/" bootstrapDirectory}/flow-nexus-bootstrap-${place}".source =
         "${bootstrap}/bin/flow-nexus-bootstrap-${place}";
     };

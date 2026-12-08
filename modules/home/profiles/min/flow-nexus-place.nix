@@ -189,6 +189,11 @@ in
       readOnly = true;
       default = "flow-nexus-${slug}";
     };
+    runDaemon = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Declare this place's daemon independently of its compatibility clients and place files.";
+    };
     keepOld = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -376,7 +381,7 @@ in
     home.file = lib.mkIf cfg.stableHook {
       ${stableHookPath}.source = "${runtime}/bin/flow-hook";
     };
-    systemd.user.services.${cfg.unit} = {
+    systemd.user.services.${cfg.unit} = lib.mkIf cfg.runDaemon {
       Unit = {
         Description = "Flow Nexus ${cfg.daemonVersion} at ${cfg.place}";
         # The Nexus composes every launch's context through Curriculum

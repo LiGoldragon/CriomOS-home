@@ -1,0 +1,12 @@
+{
+  "capability": "AgentStack",
+  "place": "v0810",
+  "source": "flow-0810",
+  "legacyPlace": "v0670",
+  "ordinarySocket": "flow.sock",
+  "matrixFile": "flow.sema",
+  "executionHome": "execution-home",
+  "promptReceiptMilliseconds": 60000,
+  "memoryMax": "3G",
+  "memorySwapMax": "0"
+}
