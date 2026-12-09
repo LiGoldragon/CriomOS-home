@@ -1,0 +1,25 @@
+{
+  "owner": "block",
+  "repo": "buzz",
+  "rev": "e21606bf968b561106d6ca7272d1c6be4031366d",
+  "sourceHash": "sha256-Vn+jsAIhIsMDJg2cU6aV1Byzb8rOkhpYLGNf15TjRyA=",
+  "cargoHash": "sha256-9WxRj42Kpcskme3rMgIPtHVVHa9kzHW3oCf5gu8OQpQ=",
+  "rustVersion": "1.98.1",
+  "platforms": ["x86_64-linux"],
+  "clients": {
+    "buzz-acp": "buzz-acp",
+    "buzz-admin": "buzz-admin",
+    "buzz-agent": "buzz-agent",
+    "buzz-dev-mcp": "buzz-dev-mcp",
+    "buzz-pairing-cli": "buzz-pair",
+    "git-credential-nostr": "git-credential-nostr",
+    "git-sign-nostr": "git-sign-nostr",
+    "sprig": "sprig"
+  },
+  "infrastructure": {
+    "buzz-backend-kubernetes": "buzz-backend-kubernetes",
+    "buzz-pair-relay": "buzz-pair-relay",
+    "buzz-push-gateway": "buzz-push-gateway",
+    "buzz-relay": "buzz-relay"
+  }
+}
