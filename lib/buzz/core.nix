@@ -32,6 +32,8 @@ rustPlatform.buildRustPackage {
   env = {
     BUZZ_SOURCE_SHA = release.rev;
     SQLX_OFFLINE = "true";
+    # The locked AWS-LC sys crate builds its own source, not system OpenSSL.
+    AWS_LC_SYS_USE_SYSTEM = "0";
   };
   cargoBuildFlags =
     [ "--locked" ]
