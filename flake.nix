@@ -541,7 +541,7 @@
           systemPackages =
             if lib.elem system ownedPackageSystems then packages // ownedPackagesForSystem system else packages;
         in
-        systemPackages
+        systemPackages // (import ./lib/buzz { pkgs = mkCriomOSPkgsForSystem system; })
       ) bp.packages;
       blueprintGeneratedChecks =
         system:
