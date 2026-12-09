@@ -3,6 +3,7 @@
   "upstream": "https://github.com/block/buzz-app",
   "launcher": "buzz-desktop",
   "desktopEntry": "Buzz Foundation.desktop",
+  "desktopMimeTypes": ["x-scheme-handler/buzz"],
   "payloadDirectory": "Buzz Foundation",
   "upstreamExecutable": "Buzz",
   "bundledCli": "buzz",

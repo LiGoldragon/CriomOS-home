@@ -2,6 +2,7 @@
 let
   inherit (pkgs) lib;
   asset = release.assets.${pkgs.stdenv.hostPlatform.system};
+  mimeTypeEntry = "MimeType=${lib.concatStringsSep ";" release.desktopMimeTypes};";
 in
 pkgs.stdenvNoCC.mkDerivation {
   pname = release.launcher;
@@ -41,8 +42,15 @@ pkgs.stdenvNoCC.mkDerivation {
     mkdir -p "$out/lib" "$out/share"
     cp -a "usr/lib/${release.payloadDirectory}" "$out/lib/"
     cp -a usr/share/{applications,icons} "$out/share/"
-    substituteInPlace "$out/share/applications/${release.desktopEntry}" \
-      --replace-fail "Exec=${release.upstreamExecutable}" "Exec=$out/bin/${release.launcher}"
+    entry="$out/share/applications/${release.desktopEntry}"
+    substituteInPlace "$entry" \
+      --replace-fail "Exec=${release.upstreamExecutable}" "Exec=$out/bin/${release.launcher} %u"
+    # Use the same handler types as the Home association.
+    if grep -q '^MimeType=' "$entry"; then
+      sed -i 's|^MimeType=.*|${mimeTypeEntry}|' "$entry"
+    else
+      printf '%s\n' ${lib.escapeShellArg mimeTypeEntry} >> "$entry"
+    fi
 
     runHook postInstall
   '';
@@ -56,7 +64,9 @@ pkgs.stdenvNoCC.mkDerivation {
   installCheckPhase = ''
     runHook preInstallCheck
     test -x "$out/bin/${release.launcher}"
-    grep -Fx "Exec=$out/bin/${release.launcher}" "$out/share/applications/${release.desktopEntry}"
+    entry="$out/share/applications/${release.desktopEntry}"
+    grep -Fx "Exec=$out/bin/${release.launcher} %u" "$entry"
+    grep -Fx ${lib.escapeShellArg mimeTypeEntry} "$entry"
     for sidecar in ${lib.escapeShellArgs release.appSidecars}; do
       test -x "$out/lib/${release.payloadDirectory}/bin/$sidecar"
     done
