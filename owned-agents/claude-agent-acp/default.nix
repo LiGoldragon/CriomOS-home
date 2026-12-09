@@ -38,8 +38,8 @@ pkgs.stdenvNoCC.mkDerivation {
     {
       printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}'
       sleep 2
-    } | timeout 10 "${command}" | jq -e --arg version ${pkgs.lib.escapeShellArg release.version} '
-      .id == 1 and .result.protocolVersion == 1 and .result.agentInfo.version == $version
+    } | timeout 10 "${command}" | jq -se --arg version ${pkgs.lib.escapeShellArg release.version} '
+      any(.[]; .id == 1 and .result.protocolVersion == 1 and .result.agentInfo.version == $version)
     '
     runHook postInstallCheck
   '';
