@@ -25,6 +25,7 @@ pkgs.stdenvNoCC.mkDerivation {
     gsettings-desktop-schemas
     gtk3
     libsoup_3
+    sqlite
     stdenv.cc.cc.lib
     webkitgtk_4_1
     gst_all_1.gst-libav

@@ -71,6 +71,8 @@ rustPlatform.buildRustPackage {
     librsvg
     openssl
     opus
+    # A consuming Rust package set can select system SQLite for libsqlite3-sys.
+    sqlite
     webkitgtk_4_1
     xdotool
   ];
