@@ -541,7 +541,12 @@
           systemPackages =
             if lib.elem system ownedPackageSystems then packages // ownedPackagesForSystem system else packages;
         in
-        systemPackages // (import ./lib/buzz { pkgs = inputs.nixpkgs.legacyPackages.${system}; })
+        systemPackages
+        // (import ./lib/buzz {
+          pkgs = inputs.nixpkgs.legacyPackages.${system};
+          rustOverlay = inputs.rust-overlay;
+          includeInfrastructure = true;
+        })
       ) bp.packages;
       blueprintGeneratedChecks =
         system:
