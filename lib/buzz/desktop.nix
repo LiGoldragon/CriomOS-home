@@ -61,7 +61,7 @@ pkgs.stdenvNoCC.mkDerivation {
       test -x "$out/lib/${release.payloadDirectory}/bin/$sidecar"
     done
     export HOME="$TMPDIR"
-    "$out/bin/${release.bundledCli}" --version
+    "$out/bin/${release.bundledCli}" --help | grep -F "Usage: ${release.bundledCli} "
     runHook postInstallCheck
   '';
   meta = {
