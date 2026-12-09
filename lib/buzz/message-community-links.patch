@@ -1,0 +1,252 @@
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index af85c1d..172f9ea 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -23,6 +23,10 @@ import {
+ import { ModalWindowDragProvider } from "../shared/design-system/ui/ModalWindowDrag";
+ import { modalWindowDragHandlers } from "./shell/title-bar";
+ import { isTauri } from "@tauri-apps/api/core";
++import { parseCommunityMessageLink } from "../features/communities/invite-link";
++import { LinkCommunityContext } from "../features/conversation/LinkLabelContext";
++import { coversCommunity } from "../features/federated-identity/community-hosts";
++import { signInServers } from "../features/federated-identity/service";
+ import { PairingPrompt } from "../features/credential-pairing/PairingPrompt";
+ import { Dialog } from "../shared/design-system/ui/Dialog";
+ import { UpdateNotice } from "../features/updates/UpdateNotice";
+@@ -73,7 +77,10 @@ import { PanelLaunchers } from "./shell/PanelLaunchers";
+ import { ShellBackdrops } from "../features/backdrops/ShellBackdrops";
+ import { PanelCard } from "../features/panels/PanelCard";
+ import { targetKey } from "../features/navigation/targets";
+-import { communityDestination } from "../features/communities/destination";
++import {
++  communityDestination,
++  resolveCommunity,
++} from "../features/communities/destination";
+ import {
+   joinOpening,
+   type JoinForm,
+@@ -212,6 +219,36 @@ function selectedSettingsScope(services: AppServices) {
+ }
+ 
+ function ConnectedApp({ services }: { services: AppServices }) {
++  const communityHosts = useRef<readonly string[]>([]);
++  useEffect(() => {
++    if (!isTauri()) return;
++    let current = true;
++    void signInServers()
++      .then((servers) => {
++        if (current)
++          communityHosts.current = servers.flatMap(
++            ({ authority }) => authority?.communityHosts ?? [],
++          );
++      })
++      .catch(() => {}); // Saved memberships still work if native lookup fails.
++    return () => {
++      current = false;
++    };
++  }, []);
++  const openCommunity = (url: string) => {
++    const { viewer, memberships } = services.communities.snapshot();
++    if (!viewer) return false;
++    const invite = parseCommunityMessageLink(
++      url,
++      (origin) =>
++        memberships.some(({ id }) => id === resolveCommunity(origin).id) ||
++        coversCommunity(communityHosts.current, origin),
++    );
++    if (!invite) return false;
++    // An invitation opens the existing form, never a submitted join.
++    services.invites.open(invite, viewer);
++    return true;
++  };
+   return (
+     <ToastProvider
+       portalContainer={document.getElementById("buzz-toast-root") ?? undefined}
+@@ -225,7 +262,11 @@ function ConnectedApp({ services }: { services: AppServices }) {
+           navigation={services.navigation}
+         >
+           <ReportMessageProvider relay={services.relay}>
+-            <ConnectedAppContent services={services} />
++            <LinkCommunityContext.Provider
++              value={isTauri() ? openCommunity : undefined}
++            >
++              <ConnectedAppContent services={services} />
++            </LinkCommunityContext.Provider>
+           </ReportMessageProvider>
+         </PluginUpdates>
+       </AgentsContext.Provider>
+diff --git a/src/features/communities/invite-link.test.ts b/src/features/communities/invite-link.test.ts
+index 5b3e4cc..9d534ea 100644
+--- a/src/features/communities/invite-link.test.ts
++++ b/src/features/communities/invite-link.test.ts
+@@ -1,5 +1,6 @@
+ import { expect, it } from "vitest";
+ import {
++  parseCommunityMessageLink,
+   parseInviteLink,
+   parsePastedInvite,
+   pastedInviteError,
+@@ -146,3 +147,26 @@ it.each(["not a relay", "v2.relay.example/x", `wss://${code}/x`])(
+     expect(pastedInviteError(input, "fallback")).toBe("fallback");
+   },
+ );
++
++it("routes known HTTPS origins and minted invites, including on a custom relay", () => {
++  const known = (origin: string) => origin === "https://relay.example";
++  expect(
++    parseCommunityMessageLink("HTTPS://RELAY.example:443/", known),
++  ).toEqual({ community: "https://relay.example", code: "" });
++  expect(
++    parseCommunityMessageLink(`https://custom.example/invite/${code}/`, known),
++  ).toEqual({ community: "https://custom.example", code });
++  for (const url of [
++    "https://custom.example/",
++    "http://relay.example/",
++    "https://user@relay.example/",
++    "https://relay.example/docs/..",
++    "https://relay.example/?",
++    "https://relay.example/#",
++    "https://relay.example/invite/not-a-buzz-code",
++    `https://relay.example/INVITE/${code}`,
++    `https://relay.example/invite/${code}?tracking=yes`,
++    `https://relay.example/invite/${code}/extra`,
++  ])
++    expect(parseCommunityMessageLink(url, known), url).toBeNull();
++});
+diff --git a/src/features/communities/invite-link.ts b/src/features/communities/invite-link.ts
+index f07362a..5d917c6 100644
+--- a/src/features/communities/invite-link.ts
++++ b/src/features/communities/invite-link.ts
+@@ -80,16 +80,43 @@ export function parsePastedInvite(input: string): InviteLink | null {
+   }
+ }
+ 
++/**
++ * Message clicks are not typed input: do not reinterpret ordinary web
++ * addresses as relays. An unknown origin needs a minted Buzz invite, while
++ * a known origin can be opened without a code.
++ */
++export function parseCommunityMessageLink(
++  input: string,
++  isKnown: (origin: string) => boolean,
++): InviteLink | null {
++  if (input.length > 4096) return null;
++  // Match the written path: URL normalization can collapse a non-root path.
++  const form = /^(https:\/\/[^/?#\\\s@%]+)(?:\/invite\/([\w.-]+))?\/?$/.exec(
++    input.replace(/^https:/i, "https:"),
++  );
++  if (!form) return null;
++  const [, origin, code] = form;
++  if (!origin || (code && !v2InviteCode.test(code))) return null;
++  try {
++    const { url: community } = resolveCommunity(origin);
++    return code || isKnown(community) ? { community, code: code ?? "" } : null;
++  } catch {
++    return null;
++  }
++}
++
+ /** The relay mints a code as `v2.` (buzz-core `V2_PREFIX`) and 32 random
+  * bytes as unpadded base64url: 43 characters. A scheme-less value whose
+  * normalized hostname has that shape is a code pasted without its link,
+  * whatever its case, final dot, port or root slash; `v2.dev`,
+  * `v2.relay.example` and `wss://v2.<code>` stay addresses. */
++const v2InviteCode = /^v2\.[\w-]{43}$/;
++
+ function isBareInviteCode(value: string) {
+   try {
+     return (
+       !value.includes("://") &&
+-      /^v2\.[\w-]{43}$/.test(new URL(enteredRelayOrigin(value)).hostname)
++      v2InviteCode.test(new URL(enteredRelayOrigin(value)).hostname)
+     );
+   } catch {
+     return false;
+diff --git a/src/features/conversation/LinkLabelContext.ts b/src/features/conversation/LinkLabelContext.ts
+index 6fafcad..a724291 100644
+--- a/src/features/conversation/LinkLabelContext.ts
++++ b/src/features/conversation/LinkLabelContext.ts
+@@ -51,6 +51,11 @@ export const LinkAccessibleNameContext = createContext<
+   ((name: string | undefined) => void) | undefined
+ >(undefined);
+ 
++/** Desktop host opener for a community link; false leaves web navigation alone. */
++export const LinkCommunityContext = createContext<
++  ((url: string) => boolean) | undefined
++>(undefined);
++
+ /** Host workspace opener for a message link's thread tab; false when it cannot. */
+ export const LinkThreadTabContext = createContext<
+   | ((channelId: string, messageId: string, rootId: string) => boolean)
+diff --git a/src/features/conversation/MessageLink.test.tsx b/src/features/conversation/MessageLink.test.tsx
+index 10430da..a1dc6ad 100644
+--- a/src/features/conversation/MessageLink.test.tsx
++++ b/src/features/conversation/MessageLink.test.tsx
+@@ -24,7 +24,10 @@ import { soloChatLinkMessage } from "../solo/share";
+ import { MessageMarkdown } from "../messages/MessageMarkdown";
+ import { useReferenceDirectory } from "../messages/ReferenceText";
+ import { ConversationPresentation } from "./ConversationPresentation";
+-import { LinkThreadTabContext } from "./LinkLabelContext";
++import {
++  LinkCommunityContext,
++  LinkThreadTabContext,
++} from "./LinkLabelContext";
+ 
+ afterEach(() => {
+   cleanup();
+@@ -795,3 +798,26 @@ it("lets registered renderers own chat link presentation like other links", () =
+   const link = screen.getByRole("link", { name: "Chat: Work" });
+   expect(link).toHaveTextContent("Link face");
+ });
++
++it("intercepts a regular HTTPS message click only when the host opens it", () => {
++  const openCommunity = vi
++    .fn()
++    .mockReturnValueOnce(true)
++    .mockReturnValueOnce(false);
++  const onOpenLink = vi.fn(() => false);
++  render(
++    <ToastProvider>
++      <LinkCommunityContext.Provider value={openCommunity}>
++        <MessageLink url={url} registry={undefined} onOpenLink={onOpenLink} />
++      </LinkCommunityContext.Provider>
++    </ToastProvider>,
++  );
++  const anchor = screen.getByRole("link");
++  expect(fireEvent.click(anchor)).toBe(false);
++  expect(openCommunity).toHaveBeenCalledWith(url);
++  expect(onOpenLink).not.toHaveBeenCalled();
++  expect(fireEvent.click(anchor)).toBe(true);
++  expect(onOpenLink).toHaveBeenCalledWith(url);
++  expect(fireEvent.click(anchor, { ctrlKey: true })).toBe(true);
++  expect(openCommunity).toHaveBeenCalledTimes(2);
++});
+diff --git a/src/features/conversation/MessageLink.tsx b/src/features/conversation/MessageLink.tsx
+index 169a202..3aab6be 100644
+--- a/src/features/conversation/MessageLink.tsx
++++ b/src/features/conversation/MessageLink.tsx
+@@ -43,6 +43,7 @@ import { safeLinkUrl } from "../relay/message-content";
+ import { canonicalDetailsName } from "../relay/channel-details-protocol";
+ import {
+   LinkChannelKindContext,
++  LinkCommunityContext,
+   LinkDescriptionContext,
+   LinkAccessibleNameContext,
+   LinkDismissContext,
+@@ -265,6 +266,7 @@ export function MessageLink({
+   if (!active && menuOpen) setMenuOpen(false);
+   if (!active && notice) setNotice(undefined);
+   const external = /^https?:\/\//i.test(url);
++  const openCommunity = useContext(LinkCommunityContext);
+   const dismissLink = useContext(LinkDismissContext);
+   const messageId = useContext(LinkMessageIdContext);
+   const dismiss =
+@@ -341,7 +343,7 @@ export function MessageLink({
+         !event.ctrlKey &&
+         !event.shiftKey &&
+         !event.altKey &&
+-        onOpenLink(url)
++        ((external && openCommunity?.(url)) || onOpenLink(url))
+       )
+         event.preventDefault();
+     },

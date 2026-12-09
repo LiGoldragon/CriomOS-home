@@ -11,6 +11,9 @@
 
     rust-overlay.url = "github:oxalica/rust-overlay";
     rust-overlay.inputs.nixpkgs.follows = "nixpkgs";
+    # Buzz Desktop uses the release toolchain, independently of Buzz core.
+    buzz-desktop-rust.url = "github:oxalica/rust-overlay/f88aa8dea8f4136a0897fd7baddb3a07481f29f6";
+    buzz-desktop-rust.inputs.nixpkgs.follows = "nixpkgs";
 
     home-manager.url = "github:nix-community/home-manager";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
@@ -553,6 +556,7 @@
         // (import ./lib/buzz {
           pkgs = inputs.nixpkgs.legacyPackages.${system};
           rustOverlay = inputs.rust-overlay;
+          desktopRustOverlay = inputs.buzz-desktop-rust;
           includeInfrastructure = true;
         })
       ) bp.packages;

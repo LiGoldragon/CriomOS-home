@@ -430,6 +430,27 @@
         "type": "github"
       }
     },
+    "buzz-desktop-rust": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795860178,
+        "narHash": "sha256-ohgonNy3+RvquNpQVDOiI7lanO246mw1qZ/RaBIXUFE=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "f88aa8dea8f4136a0897fd7baddb3a07481f29f6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "f88aa8dea8f4136a0897fd7baddb3a07481f29f6",
+        "type": "github"
+      }
+    },
     "chroma": {
       "inputs": {
         "flake-utils": "flake-utils_3",
@@ -4270,6 +4291,7 @@
         "annas-mcp": "annas-mcp",
         "base": "base",
         "blueprint": "blueprint",
+        "buzz-desktop-rust": "buzz-desktop-rust",
         "chroma": "chroma",
         "chroma-emacs": "chroma-emacs",
         "claude-answers": "claude-answers",
