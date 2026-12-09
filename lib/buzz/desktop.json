@@ -13,5 +13,30 @@
       "file": "Buzz_1.0.14_amd64.deb",
       "hash": "sha256-vXDTB2NH86EpgruDrQ+7rRftwfpvUwyttjwmIQXPkBU="
     }
+  },
+  "source": {
+    "owner": "block",
+    "repo": "buzz-app",
+    "rev": "0920b7b29addbaefa1a961c2d3220c69a4dd80e1",
+    "sourceHash": "sha256-YRke8lEaIQrPNP/p/5rgRFVAW6SBf8lBpiGtogwI9D0=",
+    "cargoHash": "sha256-tJitejV+owY726U491r2jQ1eLiKHIof+u3rWYtNCFpE=",
+    "rustVersion": "1.100.1",
+    "pnpm": {
+      "version": "11.28.8",
+      "hash": "sha256-Ar9s7Ef+KPMKIkIE+SQXXC2HUMYOhOMVoly6V86E2mo=",
+      "depsHash": "sha256-qcu9pOHEcJvPqVKzh92wJVcN11qdcIEh6WLMEwtUHXA=",
+      "fetcherVersion": 4
+    },
+    "patches": [
+      "message-community-links.patch"
+    ],
+    "frontendTests": [
+      "src/features/communities/invite-link.test.ts",
+      "src/features/conversation/MessageLink.test.tsx"
+    ],
+    "buildEnvironment": {
+      "BUZZ_NSEC_BACKUP_SERVICE_URL": "https://app.builderlab.xyz/api/goose",
+      "BUZZ_NSEC_BACKUP_NAMESPACE": "backup/bb-public/production"
+    }
   }
 }

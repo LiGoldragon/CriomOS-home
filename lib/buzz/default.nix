@@ -1,6 +1,7 @@
 {
   pkgs,
   rustOverlay,
+  desktopRustOverlay,
   includeInfrastructure ? false,
 }:
 let
@@ -13,6 +14,7 @@ pkgs.lib.optionalAttrs (builtins.hasAttr system desktop.assets) {
   ${desktop.launcher} = import ./desktop.nix {
     inherit pkgs;
     release = desktop;
+    rustOverlay = desktopRustOverlay;
   };
 }
 // pkgs.lib.optionalAttrs (builtins.elem system coreRelease.platforms) (

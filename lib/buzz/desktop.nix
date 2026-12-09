@@ -1,6 +1,7 @@
-{ pkgs, release }:
+{ pkgs, release, rustOverlay }:
 let
   inherit (pkgs) lib;
+  app = import ./desktop-app.nix { inherit pkgs release rustOverlay; };
   asset = release.assets.${pkgs.stdenv.hostPlatform.system};
   mimeTypeEntry = "MimeType=${lib.concatStringsSep ";" release.desktopMimeTypes};";
 in
@@ -38,7 +39,9 @@ pkgs.stdenvNoCC.mkDerivation {
     runHook preInstall
 
     # Keep usr/{bin,lib} relative to each other for Tauri's resource_dir().
-    install -Dm755 "usr/bin/${release.upstreamExecutable}" "$out/bin/${release.upstreamExecutable}"
+    # Tauri embeds the patched web UI in the rebuilt executable. The signed
+    # release's Linux asset still supplies the icons, desktop entry and sidecars.
+    install -Dm755 "${app}/bin/${release.upstreamExecutable}" "$out/bin/${release.upstreamExecutable}"
     mkdir -p "$out/lib" "$out/share"
     cp -a "usr/lib/${release.payloadDirectory}" "$out/lib/"
     cp -a usr/share/{applications,icons} "$out/share/"

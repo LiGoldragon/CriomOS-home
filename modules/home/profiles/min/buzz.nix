@@ -4,6 +4,7 @@ let
   packages = import ../../../../lib/buzz {
     pkgs = inputs.nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
     rustOverlay = inputs.rust-overlay;
+    desktopRustOverlay = inputs.buzz-desktop-rust;
   };
 in
 {
