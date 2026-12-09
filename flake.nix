@@ -448,8 +448,10 @@
       # only the owned AI derivations and the declared archive extractor may pass
       # package metadata evaluation. This set is used only to construct the local
       # package outputs; it does not alter the profile-wide package policy.
+      claudeAcpRelease = builtins.fromJSON (builtins.readFile ./owned-agents/claude-agent-acp/release.json);
       ownedUnfreeNames = [
         "claude-code"
+        claudeAcpRelease.name
         "claude-desktop"
         "chatgpt"
         "chatgpt-unwrapped"
@@ -518,6 +520,12 @@
           };
         in
         basePackages
+        // lib.optionalAttrs (builtins.hasAttr system claudeAcpRelease.assets) {
+          ${claudeAcpRelease.name} = import ./owned-agents/claude-agent-acp {
+            pkgs = ownedPkgs;
+            release = claudeAcpRelease;
+          };
+        }
         //
           lib.optionalAttrs (ownedAgentPackages ? chatgptPackage && ownedAgentPackages ? claudeDesktopPackage)
             {
