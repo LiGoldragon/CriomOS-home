@@ -2601,11 +2601,11 @@
         "translator": "translator_4"
       },
       "locked": {
-        "lastModified": 1796768299,
-        "narHash": "sha256-7dpTm/foRx3ra6XvKDKhONxxPb5tnNxUmY+Ov0vw2JI=",
+        "lastModified": 1796776635,
+        "narHash": "sha256-G8C8I6EuJx51JuhpdL67AD8ujNj8+kgiCZsOh6W12vU=",
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "5386bc2820e457db53662e572c4b49b086ccbd1e",
+        "rev": "83d6c5700b1898fada2609118906f86e75c001c1",
         "type": "github"
       },
       "original": {
