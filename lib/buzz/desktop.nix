@@ -1,0 +1,74 @@
+{ pkgs, release }:
+let
+  inherit (pkgs) lib;
+  asset = release.assets.${pkgs.stdenv.hostPlatform.system};
+in
+pkgs.stdenvNoCC.mkDerivation {
+  pname = release.launcher;
+  inherit (release) version;
+  src = pkgs.fetchurl {
+    url = "${release.upstream}/releases/download/v${release.version}/${asset.file}";
+    inherit (asset) hash;
+  };
+  nativeBuildInputs = with pkgs; [
+    autoPatchelfHook
+    dpkg
+    wrapGAppsHook3
+  ];
+  buildInputs = with pkgs; [
+    cairo
+    gdk-pixbuf
+    glib
+    glib-networking
+    gsettings-desktop-schemas
+    gtk3
+    libsoup_3
+    stdenv.cc.cc.lib
+    webkitgtk_4_1
+    gst_all_1.gst-libav
+    gst_all_1.gst-plugins-base
+    gst_all_1.gst-plugins-good
+  ];
+
+  dontWrapGApps = true;
+  sourceRoot = ".";
+  unpackPhase = "dpkg-deb -x \"$src\" .";
+  installPhase = ''
+    runHook preInstall
+
+    # Keep usr/{bin,lib} relative to each other for Tauri's resource_dir().
+    install -Dm755 "usr/bin/${release.upstreamExecutable}" "$out/bin/${release.upstreamExecutable}"
+    mkdir -p "$out/lib" "$out/share"
+    cp -a "usr/lib/${release.payloadDirectory}" "$out/lib/"
+    cp -a usr/share/{applications,icons} "$out/share/"
+    substituteInPlace "$out/share/applications/${release.desktopEntry}" \
+      --replace-fail "Exec=${release.upstreamExecutable}" "Exec=$out/bin/${release.launcher}"
+
+    runHook postInstall
+  '';
+  preFixup = ''
+    mv "$out/bin/${release.upstreamExecutable}" "$out/bin/.${release.upstreamExecutable}"
+    makeWrapper "$out/bin/.${release.upstreamExecutable}" "$out/bin/${release.launcher}" \
+      "''${gappsWrapperArgs[@]}"
+    ln -s "../lib/${release.payloadDirectory}/bin/${release.bundledCli}" "$out/bin/${release.bundledCli}"
+  '';
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+    test -x "$out/bin/${release.launcher}"
+    grep -Fx "Exec=$out/bin/${release.launcher}" "$out/share/applications/${release.desktopEntry}"
+    for sidecar in ${lib.escapeShellArgs release.appSidecars}; do
+      test -x "$out/lib/${release.payloadDirectory}/bin/$sidecar"
+    done
+    export HOME="$TMPDIR"
+    "$out/bin/${release.bundledCli}" --help | grep -F "Usage: ${release.bundledCli} "
+    runHook postInstallCheck
+  '';
+  meta = {
+    description = "Buzz desktop and its bundled command-line client";
+    homepage = release.upstream;
+    license = lib.licenses.asl20;
+    mainProgram = release.launcher;
+    platforms = builtins.attrNames release.assets;
+  };
+}

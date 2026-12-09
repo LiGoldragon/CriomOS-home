@@ -1,0 +1,16 @@
+{
+  "version": "1.0.14",
+  "upstream": "https://github.com/block/buzz-app",
+  "launcher": "buzz-desktop",
+  "desktopEntry": "Buzz Foundation.desktop",
+  "payloadDirectory": "Buzz Foundation",
+  "upstreamExecutable": "Buzz",
+  "bundledCli": "buzz",
+  "appSidecars": ["goose-acp", "buzz-agent-command"],
+  "assets": {
+    "x86_64-linux": {
+      "file": "Buzz_1.0.14_amd64.deb",
+      "hash": "sha256-vXDTB2NH86EpgruDrQ+7rRftwfpvUwyttjwmIQXPkBU="
+    }
+  }
+}
