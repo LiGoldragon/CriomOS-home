@@ -56,6 +56,7 @@ let
   flowClientName = if legacy then "codex-next-flow-client" else "codex-${slug}-flow-client";
   ownLogin = !legacy;
   codexHome = "${config.home.homeDirectory}/${home}";
+  codexStatusLine = builtins.fromJSON (builtins.readFile ./codex-status-line.json);
   socket = "${codexHome}/app-server-control/app-server-control.sock";
   # The versioned remote client, `codex-<version>`, reaching this version's
   # app-server; ~/.local/bin/codex-next is the current version's.
@@ -144,8 +145,8 @@ in
       inherit lib pkgs;
       hexis = inputs.hexis.packages.${pkgs.stdenv.hostPlatform.system}.default;
       file = "${codexHome}/config.toml";
-      declared = import ./codex-permission-defaults.nix;
-      modes = { };
+      declared = (import ./codex-permission-defaults.nix) // { inherit (codexStatusLine) tui; };
+      inherit (codexStatusLine) modes;
     };
     # keep-old: an activation leaves the app-server, and every Codex seat's
     # turn it runs, as it is; a changed unit takes effect at its next start (dp6u).

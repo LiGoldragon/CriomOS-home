@@ -47,6 +47,8 @@ assert pkgs.lib.hasInfix "--file \"${versions.codex0171.homeDirectory}/config.to
   configuration.home.activation.mergeCodex0171PermissionDefaults.data;
 assert pkgs.lib.hasInfix "--file \"${versions.codex0174.homeDirectory}/config.toml\""
   configuration.home.activation.mergeCodex0174PermissionDefaults.data;
+assert pkgs.lib.hasInfix "/home/next-test/.codex-next/config.toml"
+  configuration.home.activation.mergeCodexNextStatusLine.data;
 assert service.Service.Environment == [ "CODEX_HOME=/home/next-test/.codex-next" ];
 assert service.Service.LimitNOFILE == 524288;
 assert service.Unit.Conflicts == [ "codex-remote-control-next-recovery.service" ];
@@ -65,7 +67,10 @@ pkgs.runCommand "codex-next-contract" { } ''
 ${configuration.home.activation.mergeCodex0171PermissionDefaults.data}
 DECLARED
 )"
-  ${pkgs.jq}/bin/jq -e '.approval_policy == "never" and .sandbox_mode == "danger-full-access"' "$declared"
+  ${pkgs.jq}/bin/jq -e '
+    .approval_policy == "never" and .sandbox_mode == "danger-full-access"
+    and .tui.status_line[0:2] == ["context-used", "context-window-size"]
+  ' "$declared"
   ${package}/bin/codex --version > "$out"
   test "$(cat "$out")" = "codex-cli ${package.version}"
   test -x ${current.remoteClientExecutable}

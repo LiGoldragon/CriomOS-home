@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   user,
@@ -11,6 +12,14 @@ let
   # The user's key here carrying StableCodex keeps the stable core Codex and its own account data.
   stableCodex = builtins.elem "StableCodex" user.capabilities;
   nextHome = "${config.home.homeDirectory}/.codex-next";
+  codexStatusLine = builtins.fromJSON (builtins.readFile ./codex-status-line.json);
+  statusMerge = inputs.hexis.lib.mkManagedConfig {
+    inherit lib pkgs;
+    hexis = inputs.hexis.packages.${pkgs.stdenv.hostPlatform.system}.default;
+    file = "${nextHome}/config.toml";
+    declared = { inherit (codexStatusLine) tui; };
+    inherit (codexStatusLine) modes;
+  };
   socket = "${nextHome}/app-server-control/app-server-control.sock";
   recoveryUnit = "codex-remote-control-next-recovery.service";
   serverPackage = config.criomos.corePackages.codexNextServer;
@@ -67,6 +76,16 @@ in
 
   config = lib.mkIf enabled {
     home.packages = [ client ];
+    # A new non-stable legacy home still inherits the standard Codex config
+    # through the existing bootstrap. Apply the shared rule to existing files.
+    home.activation.mergeCodexNextStatusLine = statusMerge // {
+      data =
+        if stableCodex then statusMerge.data else ''
+          if test -f ${lib.escapeShellArg "${nextHome}/config.toml"}; then
+            ${statusMerge.data}
+          fi
+        '';
+    };
     systemd.user.services.codex-remote-control-next = {
       # The declared server is the single systemd owner of the next endpoint.
       # A transient `codex-remote-control-next-recovery.service` (systemd-run)

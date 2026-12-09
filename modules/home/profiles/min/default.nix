@@ -73,6 +73,7 @@ let
     };
   };
 
+  codexStatusLine = builtins.fromJSON (builtins.readFile ./codex-status-line.json);
   codexConfig = codexPermissionDefaults // {
     developer_instructions = codexSkillReadDeduplicationInstruction;
     model = "gpt-6-astra";
@@ -110,15 +111,8 @@ let
       };
     };
 
-    tui = {
+    tui = codexStatusLine.tui // {
       theme = "github";
-      status_line = [
-        "model-with-reasoning"
-        "current-dir"
-        "run-state"
-        "context-used"
-        "weekly-limit"
-      ];
       status_line_use_colors = true;
     };
 
@@ -763,7 +757,7 @@ in
         inherit lib pkgs hexis;
         file = "$HOME/.codex/config.toml";
         declared = codexConfig;
-        modes = {
+        modes = codexStatusLine.modes // {
           "/model" = "always";
           "/model_reasoning_effort" = "always";
           "/agents/default_subagent_model" = "always";

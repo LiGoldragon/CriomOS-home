@@ -97,6 +97,9 @@ pkgs.runCommand "ai-agent-launch-orchestration"
     [agents]
     default_subagent_model = "obsolete-child-model"
     default_subagent_reasoning_effort = "low"
+
+    [tui]
+    status_line = ["current-dir"]
     EOF
 
     HOME="$codexHome" ${codexActivation}
@@ -115,6 +118,7 @@ pkgs.runCommand "ai-agent-launch-orchestration"
     test "$( ${pkgs.yq-go}/bin/yq -p toml '.approval_policy' "$codexHome/.codex/config.toml" )" = "never"
     test "$( ${pkgs.yq-go}/bin/yq -p toml '.sandbox_mode' "$codexHome/.codex/config.toml" )" = "danger-full-access"
     test "$( ${pkgs.yq-go}/bin/yq -p toml '.unrelated_setting' "$codexHome/.codex/config.toml" )" = "preserve-me"
+    ${pkgs.yq-go}/bin/yq -e -p toml '.tui.status_line[0] == "context-used" and .tui.status_line[1] == "context-window-size"' "$codexHome/.codex/config.toml" >/dev/null
 
     test "$( ${pkgs.yq-go}/bin/yq -p toml '.model' ${roleFile "default"} )" = "gpt-5.6-luna"
     test "$( ${pkgs.yq-go}/bin/yq -p toml '.model_reasoning_effort' ${roleFile "default"} )" = "xhigh"

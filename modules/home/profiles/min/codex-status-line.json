@@ -1,0 +1,16 @@
+{
+  "tui": {
+    "status_line": [
+      "context-used",
+      "context-window-size",
+      "model-with-reasoning",
+      "current-dir",
+      "thread-name",
+      "run-state",
+      "weekly-limit"
+    ]
+  },
+  "modes": {
+    "/tui/status_line": "always"
+  }
+}
