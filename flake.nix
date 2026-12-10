@@ -167,6 +167,11 @@
     # It builds with its own pins: Home overrides none of its inputs.
     energy-nexus.url = "github:LiGoldragon/energy-nexus";
 
+    # The Communication Nexus at its place
+    # (modules/home/profiles/min/communication-nexus.nix). It builds with its
+    # own pins: Home overrides none of its inputs.
+    communication-nexus.url = "github:LiGoldragon/communication-nexus";
+
     # The retired messenger prototype, kept only for the Field monitors that
     # still name its hm-* commands (off unless enabled). Flows send through
     # the Flow CLI; Home installs no hm-* command.

@@ -99,6 +99,9 @@ in
     ./profiles/min/codex-harness-nexus.nix
     # The Energy Nexus at its place.
     ./profiles/min/energy-nexus.nix
+    # The Communication Nexus at its place: the machine reaching the living
+    # over Matrix.
+    ./profiles/min/communication-nexus.nix
     # What every Flow Nexus version shares; each version is its own unit.
     ./profiles/min/flow.nix
     ./profiles/min/flow-current.nix

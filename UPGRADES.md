@@ -1,5 +1,19 @@
 # Upgrades
 
+## Communication Nexus 0.1.0 at main
+
+A new unit, `communication-nexus`, runs the Communication Nexus pair
+(`github:LiGoldragon/communication-nexus` 581bf83) at main, and the clients
+`communication` and `communication-meta` come onto PATH, with
+`~/.config/nexus/communication.datom` holding `{ main }`. It replaces nothing.
+After activation it answers `CommunicateRefused.Unconfigured` until its
+settings are set once through `communication-meta` (the list is in the
+communication-nexus README: the credential's GoPass path
+`matrix.org/machine`, the reader, the living's Matrix id, the device, the
+Flow program, the timings, the choosing); they are kept in
+`~/.local/state/nexus/main/communication.matrix` across restarts. To roll
+back, drop the import and the input; the memory file may stay.
+
 The Flow clients are `flow` and `flow-meta` (branch w0f8-90d453; needs a Flow whose binaries carry these names, so `flow-0550` is repinned in the same change). `~/.local/bin/flow-nexus` and `~/.local/bin/flow-nexus-meta` are removed and `~/.local/bin/flow` and `~/.local/bin/flow-meta` take their place; the versioned clients are `flow-<version>` and `flow-meta-<version>`; the configure unit runs `flow-meta`. The hook is `~/.local/bin/flow-hook` (was `flow-nexus-hook`; no alias). The daemon, the units, the sockets and `~/.config/nexus/flow-nexus.datom` are unchanged. Whatever names the old clients by path moves with it: CriomOS's `harness-update` notify command, the Energy Nexus's configured Flow program (`Configure.Program.{ Flow /home/li/.local/bin/flow }`), and the generated skills and agent definitions (Curriculum regeneration).
 
 Flow 0.54.7: matched Flow 5d70c7b8 and Energy 0.3.2 cd4c85c0; ordinary/meta clients and hooks come from the same Flow package. The 0540 unit/place and 3G memory/zero-swap limit remain. Before activation, preserve a verified stopped-store backup: the upgraded Flow store is incompatible with 0.54.6.
