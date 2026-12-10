@@ -145,7 +145,7 @@ let
     {
       ok =
         settings.systemd.onCalendar == "*-*-* *:19,39,59:00"
-        && settings.helper.env.WATCHER_HERDR_BIN == "/home/li/.local/bin/herdr"
+        && settings.helper.env.WATCHER_HERDR_BIN == plain "${onOuranos.criomosHome.herdr.package}/bin/herdr"
         && hasPrefix "/nix/store/" settings.helper.path
         && lib.elem (builtins.dirOf settings.helper.path) settings.outside.pathPrepend
         && settings.operatorBeat.unit == "field-operator-heartbeat.service"

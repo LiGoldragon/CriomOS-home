@@ -157,7 +157,8 @@ let
       env = {
         WATCHER_HERDR_SESSION = "v0670";
         WATCHER_XDG_CONFIG_HOME = "${config.xdg.configHome}/herdr-v0670";
-        WATCHER_HERDR_BIN = "${home}/.local/bin/herdr";
+        # Home's plain Herdr, never the ~/.local/bin/herdr link the cutover removes.
+        WATCHER_HERDR_BIN = "${config.criomosHome.herdr.package}/bin/herdr";
       };
     };
     # Read by `watcher.py install` only; the units below are declared by Home.

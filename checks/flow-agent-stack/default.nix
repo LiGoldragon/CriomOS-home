@@ -7,6 +7,7 @@ let
   oldUnit = "flow-nexus-${lib.removePrefix "v" data.legacyPlace}";
   system = pkgs.stdenv.hostPlatform.system;
   runtime = inputs.${data.source}.packages.${system}.default;
+  homeHerdr = pkgs.writeShellScriptBin "herdr" "exit 0";
   mkHome =
     capabilities:
     (inputs.home-manager.lib.homeManagerConfiguration {
@@ -29,6 +30,7 @@ let
         {
           options.criomosHome = {
             herdrSessions = lib.mkOption { type = lib.types.attrs; };
+            herdr = lib.mkOption { type = lib.types.attrs; };
             flowHeartbeat.nexus = lib.mkOption {
               type = lib.types.attrs;
               default = { };
@@ -40,6 +42,7 @@ let
               homeDirectory = "/home/fixture";
               stateVersion = "26.11";
             };
+            criomosHome.herdr.package = homeHerdr;
             criomosHome.herdrSessions.${data.legacyPlace} = {
               unit = "herdr-${data.legacyPlace}";
               package = pkgs.coreutils;
@@ -54,6 +57,7 @@ let
   plain = builtins.unsafeDiscardStringContext;
   strings = value: map plain (if builtins.isList value then value else [ value ]);
   start = lib.concatStringsSep " " (strings svc.Service.ExecStart);
+  environment = strings svc.Service.Environment;
   state = "/home/fixture/.local/state/nexus";
   previous = "${state}/${data.previousPlace}";
   pre = strings svc.Service.ExecStartPre;
@@ -92,11 +96,17 @@ assert !(stack.criomosHome.curriculumInstances ? ${data.previousPlace});
 assert !(stack.systemd.user.services ? "flow-nexus-${lib.removePrefix "v" data.previousPlace}");
 assert !(lib.any (key: lib.hasPrefix "RuntimeDirectory" key) runtimeUnitOptions);
 assert lib.hasSuffix (plain "${runtime}/bin/flow-nexus-daemon ${data.place}") start;
-assert lib.hasInfix " -i " start;
-assert lib.hasInfix "XDG_RUNTIME_DIR=%t/nexus/${data.place}" start;
-assert lib.hasInfix "XDG_CONFIG_HOME=/home/fixture/.config" start;
-assert lib.hasInfix "HOME=${previous}/${data.executionHome}" start;
-assert lib.hasInfix "CLAUDE_CONFIG_DIR=/home/fixture/.claude" start;
+# li's ordinary environment (ggkt): no env -i, no execution-home HOME, no
+# configuration roots; Flow's two roots and Home's Herdr first on PATH.
+assert !(lib.hasInfix " -i " start);
+assert !(lib.hasInfix "HOME=" start);
+assert !(lib.hasInfix "CLAUDE_CONFIG_DIR" start);
+assert lib.hasInfix (plain "PATH=${homeHerdr}/bin:\${PATH} ") start;
+assert
+  environment == [
+    "XDG_STATE_HOME=${state}/${data.place}"
+    "XDG_RUNTIME_DIR=%t/nexus/${data.place}"
+  ];
 assert lib.any (lib.hasSuffix "-f ${state}/${data.place}/${data.matrixFile}") pre;
 assert lib.any (lib.hasSuffix "! -L ${state}/${data.place}/${data.matrixFile}") pre;
 assert builtins.length pre == 2;
@@ -108,10 +118,8 @@ assert (svc.Unit.X-SwitchMethod or null) == null;
 assert svc.Install.WantedBy == [ "default.target" ];
 assert stack.xdg.configFile."nexus/${data.clientSelector}".text == "{ ${data.place} }\n";
 assert
-  svc.Unit.Wants == [
-    "herdr-${data.legacyPlace}.service"
-    "${curriculum.unit}.service"
-  ];
+  svc.Unit.Wants == [ "${curriculum.unit}.service" ];
+assert !(matching "herdr-${data.legacyPlace}.service" svc.Unit.After);
 assert matching stack.criomosHome.nexusPlaces.unit svc.Unit.After;
 assert curriculum.socket == "nexus/${data.place}/${data.curriculum.runtimeSubdirectory}/curriculum/curriculum.sock";
 assert curriculum.recordsDirectory == "/home/fixture/${data.curriculum.recordsDirectory}";

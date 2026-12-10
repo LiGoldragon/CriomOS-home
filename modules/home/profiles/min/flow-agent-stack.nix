@@ -48,12 +48,10 @@ let
     ) data.socketAliases
   );
   q = lib.escapeShellArg;
-  isolatedCommand = import ../../../../lib/isolated-command.nix { inherit lib pkgs; };
   core = "${pkgs.coreutils}/bin";
-  prerequisites = [
-    "${herdr.unit}.service"
-    "${curriculum.unit}.service"
-  ];
+  # The v0670 Herdr server is no prerequisite: the daemon reaches Home's
+  # plain Herdr, and the cutover stops v0670 on its own.
+  prerequisites = [ "${curriculum.unit}.service" ];
   stableClients = pkgs.symlinkJoin {
     name = "flow-agent-stack-clients-${place}";
     paths = map (
@@ -122,18 +120,20 @@ in
           "${core}/test -f ${matrix}"
           "${core}/test ! -L ${matrix}"
         ];
-        ExecStart = isolatedCommand {
-          variables = previousRoots.environment // {
-            XDG_CONFIG_HOME = xdg;
-            XDG_STATE_HOME = state;
-            XDG_RUNTIME_DIR = "%t/${runtimeHome}";
-          };
-          passed = [ "NOTIFY_SOCKET" ];
-          argv = [
-            "${runtime}/bin/flow-nexus-daemon"
-            place
-          ];
-        };
+        # li's ordinary environment, from the user manager (ggkt), with Flow's
+        # own state and runtime roots until Flow takes them from its own
+        # configuration, and Home's Herdr first on the user manager's PATH,
+        # which systemd expands.
+        Environment = [
+          "XDG_STATE_HOME=${state}"
+          "XDG_RUNTIME_DIR=%t/${runtimeHome}"
+        ];
+        ExecStart = lib.concatStringsSep " " [
+          "${core}/env"
+          "PATH=${config.criomosHome.herdr.package}/bin:\${PATH}"
+          "${runtime}/bin/flow-nexus-daemon"
+          place
+        ];
       };
       Install.WantedBy = [ "default.target" ];
     };
