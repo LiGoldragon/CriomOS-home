@@ -1,0 +1,6 @@
+flowchart LR
+    a["request"] -- "accepted and queued for the next pass" --> b["queue"]
+    a -- "refused because the address is down" --> b
+    a -- "refused because the request is malformed" --> b
+    b -- "delivered to the thread that holds the part" --> c["thread"]
+    b -- "returned to the sender with a reason" --> a

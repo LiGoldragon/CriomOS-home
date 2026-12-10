@@ -722,6 +722,9 @@
           desktop-app-support = checkPkgs.callPackage ./gates/desktop-app-support {
             inherit inputs;
           };
+          claude-desktop-label-separation = checkPkgs.callPackage ./gates/claude-desktop-label-separation {
+            inherit inputs;
+          };
         }
         // lib.optionalAttrs (_system == "x86_64-linux") {
           ai-agent-launch-orchestration = checkPkgs.callPackage ./gates/ai-agent-launch-orchestration {

@@ -1,0 +1,4 @@
+flowchart TB
+    w["a thread writes a step that decides"] -- "what it decides by: a model, a timeout, a path, a name, a list, a table, a text a person or a thread reads" --> d["data, changed while the system runs"]
+    w -- "before its work is done" --> k["it reads its own change, and no such value is left in the code"]
+    m["a thread meets a value fixed in code"] -- "what the value becomes is a design decision" --> c["it asks coordination for one"]

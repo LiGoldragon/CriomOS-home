@@ -1,0 +1,13 @@
+flowchart TB
+  c["CriomOS"]
+  h["a host"]
+  ch["CriomOS-home"]
+  u["a user environment"]
+  n["each running Nexus"]
+  g["a generation switch"]
+  c -- "declares" --> h
+  ch -- "declares" --> u
+  ch -- "declares, one unit per version" --> n
+  h -- "reaches the machine by" --> g
+  u -- "reaches the machine by" --> g
+  n -- "reaches the machine by" --> g

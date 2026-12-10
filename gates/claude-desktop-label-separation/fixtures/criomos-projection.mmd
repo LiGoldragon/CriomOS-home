@@ -1,0 +1,12 @@
+flowchart TB
+  d["the cluster data"]
+  v["one node's view"]
+  i["four flake inputs"]
+  c["CriomOS"]
+  t["the host target"]
+  u["each user's Home"]
+  d -- "is projected into" --> v
+  v -- "is written by Lojix as" --> i
+  i -- "replace the stubs of" --> c
+  c -- "builds" --> t
+  c -- "builds, inside it" --> u
