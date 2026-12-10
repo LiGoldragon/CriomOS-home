@@ -11,9 +11,6 @@
 
     rust-overlay.url = "github:oxalica/rust-overlay";
     rust-overlay.inputs.nixpkgs.follows = "nixpkgs";
-    # Buzz Desktop uses the release toolchain, independently of Buzz core.
-    buzz-desktop-rust.url = "github:oxalica/rust-overlay/f88aa8dea8f4136a0897fd7baddb3a07481f29f6";
-    buzz-desktop-rust.inputs.nixpkgs.follows = "nixpkgs";
 
     home-manager.url = "github:nix-community/home-manager";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
@@ -54,9 +51,6 @@
     # this revision's own Cargo.nix on the build base its lock names, and the
     # CLI reads this revision's role configuration at the process boundary.
     curriculum-source.url = "github:LiGoldragon/Curriculum";
-
-    # Stable Flow's private Curriculum; pinned independently of the shared service.
-    curriculum-main.url = "github:LiGoldragon/Curriculum";
 
     # Field monitoring script sources (modules/home/profiles/min/field-monitoring.nix).
     # core-checkup is pinned to the revision the hand-made unit ran; the Field
@@ -135,12 +129,20 @@
     # every repository on the base shares.
     flow-0607.url = "github:LiGoldragon/flow";
 
+    # Flow 0.60.9 at its own place, v0609, beside every running version
+    # (modules/home/profiles/min/flow-0609.nix). It follows no Home input.
+    flow-0609.url = "github:LiGoldragon/flow";
+
+    # v0609's clients and flow-hook: the Flow revision they were first built
+    # from, while a later daemon-only revision runs the Nexus
+    # (criomosHome.flow0609.clientRuntime). Its flow, flow-meta and flow-hook
+    # are byte-identical to the daemon revision's, so the clients' store paths
+    # and the shared app-server's PATH stay as they are. It follows no input.
+    flow-0609-clients.url = "github:LiGoldragon/flow";
+
     # Flow 0.67.0 at its own place, v0670, beside every running version
     # (modules/home/profiles/min/flow-0670.nix). It follows no Home input.
     flow-0670.url = "github:LiGoldragon/flow";
-    # The AgentStack daemon and its matched clients, pinned as one Flow main
-    # release. The v0670 input above now supplies compatibility clients only.
-    flow-0810.url = "github:LiGoldragon/flow";
     # flow-mcp for v0670's Claude threads, locked at 5ac537c (0.2.3), the
     # revision whose flow-mcp-signal Flow 0.67.0 serves and whose server Book
     # proved MCP-only send, receive and answer with (eulw). Only Book names
@@ -177,6 +179,25 @@
     };
     curriculum-0670-field = {
       url = "github:LiGoldragon/field-belief/549a890500d8eeb17948cdeb44e1cc261ea2e52d";
+      flake = false;
+    };
+
+    # v0609's tracked Curriculum (modules/home/profiles/min/flow-0609-tracked-curriculum.nix):
+    # the Curriculum revision of the verified tracked-cache design, whose
+    # Nexus, CLI, cohort refresh program and roles it runs on its own build
+    # base, and the three belief heads its first cohort is sealed from. They
+    # follow no Home input.
+    curriculum-tracked-0609.url = "github:LiGoldragon/Curriculum/682ba44a885ae28de8bcf4bf5cc3286f5aa11117";
+    curriculum-tracked-0609-psyche = {
+      url = "github:LiGoldragon/psyche-belief/d305979951a424c4d09ac150db8fbf6adc5ef414";
+      flake = false;
+    };
+    curriculum-tracked-0609-mind = {
+      url = "github:LiGoldragon/mind-belief/19d5acd45c8debbb555f9637b023eb7aec357117";
+      flake = false;
+    };
+    curriculum-tracked-0609-field = {
+      url = "github:LiGoldragon/field-belief/f813f68f51a0dc60562678052c5b098525b97453";
       flake = false;
     };
 
@@ -224,9 +245,8 @@
     # VSIX inputs versioned separately from those package derivations.
     # Herdr supplies its official tagged flake; Orca uses official Linux artifacts.
     herdr.url = "github:herdrdev/herdr";
-    # The Herdr 0.8.2 the Flow v0670 place pins, with its own lock, and
-    # patches for its own server and PATH (modules/home/profiles/min/flow-0670.nix).
-    # The input keeps its herdr-0609 name: renaming it would move its lock node.
+    # The Herdr 0.8.2 the Flow 0.60.9 place pins, with its own lock, and
+    # patches for its own server and PATH (modules/home/profiles/min/flow-0609.nix).
     herdr-0609.url = "github:herdrdev/herdr/9eb521456ac0d19d3ab3d9d7cea3cca10baa8a4c";
 
     # Google Workspace CLI for no-MCP assistant access to Gmail, Drive,
@@ -451,10 +471,8 @@
       # only the owned AI derivations and the declared archive extractor may pass
       # package metadata evaluation. This set is used only to construct the local
       # package outputs; it does not alter the profile-wide package policy.
-      claudeAcpRelease = builtins.fromJSON (builtins.readFile ./owned-agents/claude-agent-acp/release.json);
       ownedUnfreeNames = [
         "claude-code"
-        claudeAcpRelease.name
         "claude-desktop"
         "chatgpt"
         "chatgpt-unwrapped"
@@ -523,10 +541,11 @@
           };
         in
         basePackages
-        // lib.optionalAttrs (builtins.hasAttr system claudeAcpRelease.assets) {
-          ${claudeAcpRelease.name} = import ./owned-agents/claude-agent-acp {
-            pkgs = ownedPkgs;
-            release = claudeAcpRelease;
+        // lib.optionalAttrs (system == "x86_64-linux") {
+          # Separate package output for proof and explicit downstream selection.
+          # Home profile selection is not changed here.
+          claude-code-v0609 = ownedPkgs.callPackage ./owned-agents/claude-code-v0609 {
+            inherit inputs;
           };
         }
         //
@@ -553,12 +572,6 @@
             if lib.elem system ownedPackageSystems then packages // ownedPackagesForSystem system else packages;
         in
         systemPackages
-        // (import ./lib/buzz {
-          pkgs = inputs.nixpkgs.legacyPackages.${system};
-          rustOverlay = inputs.rust-overlay;
-          desktopRustOverlay = inputs.buzz-desktop-rust;
-          includeInfrastructure = true;
-        })
       ) bp.packages;
       blueprintGeneratedChecks =
         system:
@@ -647,7 +660,7 @@
           orchestrate-service-path = checkPkgs.callPackage ./checks/orchestrate-service-path {
             inherit inputs;
           };
-          orchestrate-client-place = checkPkgs.callPackage ./checks/orchestrate-client-place {
+          orchestrate-wrapper-fallback = checkPkgs.callPackage ./checks/orchestrate-wrapper-fallback {
             inherit inputs;
           };
           remote-build-command-guard = checkPkgs.callPackage ./checks/remote-build-command-guard {
@@ -664,7 +677,6 @@
           herdr-session-reload = checkPkgs.callPackage ./checks/herdr-session-reload { inherit inputs; };
           field-monitoring = checkPkgs.callPackage ./checks/field-monitoring { inherit inputs; };
           flow-heartbeat = checkPkgs.callPackage ./checks/flow-heartbeat { inherit inputs; };
-          flow-agent-stack = checkPkgs.callPackage ./checks/flow-agent-stack { inherit inputs; };
           gws = checkPkgs.callPackage ./checks/gws { inherit inputs; };
           playwright-cli = checkPkgs.callPackage ./checks/playwright-cli { };
           plannotator = checkPkgs.callPackage ./checks/plannotator { };
@@ -708,6 +720,9 @@
             inherit inputs;
           };
           desktop-app-support = checkPkgs.callPackage ./gates/desktop-app-support {
+            inherit inputs;
+          };
+          claude-desktop-label-separation = checkPkgs.callPackage ./gates/claude-desktop-label-separation {
             inherit inputs;
           };
         }

@@ -1,0 +1,9 @@
+flowchart TB
+    n["Configure.Definition, under a name no faculty holds"] -- "makes" --> f["a faculty: the Nexus mints its FacultyId, four characters, never changed"]
+    f -- "holds, under that id" --> d["its definition: its name, its model, all that is set for it"]
+    f -- "holds, under that id" --> k["its threads, its handover, its open requests"]
+    w["Configure.Definition, under a name a faculty holds"] -- "replaces, whole" --> d
+    a["Configure.Amend: a name and one change"] -- "changes one value of" --> d
+    a -- "the new name is another faculty's" --> x["ConfigureRefused.Taken"]
+    d -- "a change takes effect at" --> t["the faculty's next thread"]
+    d -- "a change leaves as they are" --> k

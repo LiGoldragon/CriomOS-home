@@ -1,0 +1,10 @@
+flowchart TB
+    subgraph s["one machine"]
+      x["builder"]
+      y["cache"]
+    end
+    p["a change"] -- "is compiled by the builder on the large machine" --> x
+    q["a revision"] -- "is fetched from the cache when it is already built" --> y
+    x -- "pushes the result into the cache for every other machine" --> y
+    y -- "serves the closure to the host being switched" --> h["the host"]
+    x -- "reports the failure and its place" --> h

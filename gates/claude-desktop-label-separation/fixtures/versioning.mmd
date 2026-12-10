@@ -1,0 +1,5 @@
+flowchart TB
+    a["0.40.4"] -- "revision: any change, same Matrix format" --> b["0.40.5"]
+    b -- "subversion: the Matrix format changed, upgrade on open" --> c["0.41.0"]
+    c -- "revision" --> d["0.41.1"]
+    e["1.0.0"] -- "version: a complete rewrite, sharing nothing with 0" --> e

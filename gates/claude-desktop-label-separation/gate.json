@@ -1,0 +1,45 @@
+{
+  "mermaidRelease": {
+    "url": "https://registry.npmjs.org/mermaid/-/mermaid-11.17.2.tgz",
+    "hash": "sha256-atL0LD/Ca7+eRcu20RiYlyVz6lKzOl9P9RlSiZ+VD/0=",
+    "script": "package/dist/mermaid.min.js"
+  },
+  "timeoutSeconds": 180,
+  "origin": "https://claude.ai",
+  "pagePath": "/criomos-label-separation-gate",
+  "mermaidPath": "/criomos-label-separation-gate/mermaid.min.js",
+  "scriptPath": "/criomos-label-separation-gate/page.js",
+  "window": {
+    "width": 1400,
+    "height": 1000
+  },
+  "widths": [
+    1200,
+    560
+  ],
+  "settleTimeoutMs": 20000,
+  "mermaid": {
+    "startOnLoad": false,
+    "htmlLabels": false,
+    "maxTextSize": 20000,
+    "maxEdges": 400,
+    "fontFamily": "sans-serif",
+    "theme": "base",
+    "securityLevel": "strict",
+    "themeVariables": {
+      "primaryTextColor": "#191919",
+      "lineColor": "#919191",
+      "primaryColor": "#F0F0F0",
+      "primaryBorderColor": "#D8D8D8",
+      "secondaryColor": "#E8E8E8",
+      "tertiaryColor": "#CC785C",
+      "clusterBorder": "#919191"
+    }
+  },
+  "hostStyle": ":host > div > svg, [data-mermaid] > div > svg { display: block; max-width: 100%; height: auto; margin-inline: auto; } :host > div > svg { font-variation-settings: normal; overflow-anchor: none; }",
+  "oracle": {
+    "labels": "g.edgeLabel",
+    "nodes": "g.node",
+    "arrows": "path[data-id]"
+  }
+}

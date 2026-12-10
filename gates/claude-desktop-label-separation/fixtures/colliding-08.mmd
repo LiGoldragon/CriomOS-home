@@ -1,0 +1,8 @@
+flowchart TB
+    g["new information, with no high-level view of it loaded"] -- "the high-level view, first" --> r
+    w["his words"] -- "his idea, given back structured and concise" --> r["a representation: a flowchart or code, in a file; at its head, where design suggests it goes: its type, its name, the role and the domain it is for, each only where there is one"]
+    r -- "he reads it, and speaks again: of the idea, and of where it goes" --> w
+    r -- "he agrees with some of it" --> a["the part he agrees with"]
+    a -- "finds its home: the one at its head" --> h["a module"]
+    h -- "the idea was already there, to be refined or replaced: it starts from its home" --> r
+    a -- "breaks off" --> n["a new module, which its home may depend on"]

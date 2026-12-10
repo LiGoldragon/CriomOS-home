@@ -1,0 +1,6 @@
+flowchart TB
+    t["a thread whose work in a repository is done"] -- "gives its lock on the repository to" --> c["the committer"]
+    t -- "Task: the repository, the beads of the work, a note if it has one" --> c
+    c -- "reads the changes that are there, and the beads" --> m["a commit message that names the beads"]
+    m -- "commits, and always pushes" --> p["the branch pushed, and merged where it is still to merge"]
+    p -- "releases the lock, and answers Done" --> t

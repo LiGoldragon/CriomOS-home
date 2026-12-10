@@ -61,6 +61,8 @@ let
   versionData = builtins.fromJSON (builtins.readFile ./hashes.json);
   inherit (versionData) version urls hashes;
   platform = stdenvNoCC.hostPlatform.system;
+  labelSeparation = ./label-separation.js;
+  labelSeparationSettings = ./label-separation.json;
   desktopItem = makeDesktopItem {
     name = pname;
     desktopName = "Claude";
@@ -169,7 +171,7 @@ stdenvNoCC.mkDerivation {
     cp -a usr/share/doc $out/share/doc
 
     asar extract "$out/lib/claude-desktop/resources/app.asar" "$TMPDIR/desktop-app"
-    node - "$TMPDIR/desktop-app" "${claudeCodePackage}/bin/claude" "$out/lib/claude-desktop/resources/app.asar" "${pkgs.asar}/lib/node_modules/@electron/asar" <<'NODE'
+    node - "$TMPDIR/desktop-app" "${claudeCodePackage}/bin/claude" "$out/lib/claude-desktop/resources/app.asar" "${pkgs.asar}/lib/node_modules/@electron/asar" ${labelSeparation} ${labelSeparationSettings} <<'NODE'
     const fs = require("node:fs");
     const path = require("node:path");
     const asar = require(process.argv[5]);
@@ -189,6 +191,15 @@ stdenvNoCC.mkDerivation {
     if (source.split(anchor).length !== 2) throw new Error("Claude manager initialization anchor changed");
     const call = "this.localBinaryInitPromise=this.initLocalBinary(" + JSON.stringify(binary) + ")";
     fs.writeFileSync(file, source.replace(anchor, call));
+    // Edge labels that Mermaid drew over each other are moved apart in the
+    // main view, by a routine appended to its existing preload.
+    const separation = fs.readFileSync(process.argv[6], "utf8").trim();
+    const separationSettings = JSON.parse(fs.readFileSync(process.argv[7], "utf8"));
+    const preload = path.join(root, separationSettings.preload);
+    // A vendor release without this preload is reported, and ships without
+    // the routine; the label-separation gate then fails on it.
+    if (fs.existsSync(preload)) fs.appendFileSync(preload, "\n;(" + separation + "\n)(" + JSON.stringify(separationSettings) + ");\n");
+    else console.warn("label separation " + separationSettings.version + ": main-view preload " + separationSettings.preload + " is absent");
     const paths = originalUnpacked.map(name => path.join(root, name.slice(1)));
     const unpack = paths.length === 1 ? paths[0] : "{" + paths.join(",") + "}";
     asar.createPackageWithOptions(root, archive, {unpack}).then(() => {

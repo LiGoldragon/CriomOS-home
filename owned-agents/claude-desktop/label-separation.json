@@ -1,0 +1,32 @@
+{
+  "version": "0.1.0",
+  "preload": ".vite/build/mainView.js",
+  "marker": "data-criomos-label-separation",
+  "origins": [
+    "https://claude.ai"
+  ],
+  "hostSelector": "[data-mermaid]",
+  "chartSelector": "svg.flowchart",
+  "labelSelector": "g.edgeLabel",
+  "identityAttribute": "data-id",
+  "labelIdentitySelector": "[data-id]",
+  "arrowSelector": "path[data-id]",
+  "obstacleSelector": "g.node, g.cluster-label",
+  "gap": 4,
+  "arrowStops": [
+    0.5,
+    0.42,
+    0.58,
+    0.34,
+    0.66,
+    0.26,
+    0.74,
+    0.18,
+    0.82
+  ],
+  "marginGap": 16,
+  "leaderClass": "criomos-label-leader",
+  "leaderStop": 0.5,
+  "leaderWidth": 1,
+  "leaderDash": "3 3"
+}

@@ -1,0 +1,7 @@
+flowchart TB
+    h["the harness"] -- "the identifier of the session" --> m["its flow MCP"]
+    t["a thread"] -- "a flow datom, to the one tool" --> m
+    m -- "FromFlowId.{ FlowId Input }, in Signal" --> n["Flow Nexus"]
+    n -- "FlowId bound: the Output of that input" --> m
+    n -- "FlowId not bound: UnknownFlow.FlowId" --> m
+    m -- "the answer, as a datom" --> t
