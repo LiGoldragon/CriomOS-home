@@ -102,6 +102,12 @@
 
     codex-harness-nexus.url = "github:LiGoldragon/codex-harness-nexus";
 
+    # The book commands (modules/home/profiles/min/book-tools.nix), from
+    # makeshift-tools main. It follows no Home input: its commands run on
+    # the babashka, Chromium and ethos-zero its own lock pins and its tests
+    # run against.
+    makeshift-tools.url = "github:LiGoldragon/makeshift-tools";
+
     # Flow 0.60.7, built per crate on the build base. It follows no Home
     # input: its nixpkgs is the base's, which gives its crates the store paths
     # every repository on the base shares.
@@ -637,6 +643,7 @@
           field-monitoring = checkPkgs.callPackage ./checks/field-monitoring { inherit inputs; };
           flow-heartbeat = checkPkgs.callPackage ./checks/flow-heartbeat { inherit inputs; };
           flow-agent-stack = checkPkgs.callPackage ./checks/flow-agent-stack { inherit inputs; };
+          book-tools = checkPkgs.callPackage ./checks/book-tools { inherit inputs; };
           gws = checkPkgs.callPackage ./checks/gws { inherit inputs; };
           playwright-cli = checkPkgs.callPackage ./checks/playwright-cli { };
           plannotator = checkPkgs.callPackage ./checks/plannotator { };

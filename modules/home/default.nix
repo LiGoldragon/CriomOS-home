@@ -102,6 +102,8 @@ in
     # What every Flow Nexus version shares; each version is its own unit.
     ./profiles/min/flow.nix
     ./profiles/min/flow-current.nix
+    # The book commands from makeshift-tools main, in ~/.local/bin.
+    ./profiles/min/book-tools.nix
     # Next Flow and next Message beside the stable pair, on their own
     # sockets and stores (the stable/next pattern, lib/stable-next-service.nix).
     ./profiles/min/flow-message-next.nix
