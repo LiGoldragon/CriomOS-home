@@ -10,6 +10,11 @@ let
   cfg = config.criomos.unison;
   synchronizations = user.synchronizations;
   localSynchronizations = builtins.filter (s: s.master == horizon.node.name) synchronizations;
+  # The replica's end of a synchronization is the same program, in this
+  # user's own environment there.
+  heldSynchronizations = builtins.filter (
+    s: s.master == horizon.node.name || s.replica == horizon.node.name
+  ) synchronizations;
   serviceName = s: "unison-${builtins.hashString "sha256" (builtins.toJSON s)}";
   profile =
     s:
@@ -54,7 +59,7 @@ in
     package = lib.mkOption {
       type = lib.types.package;
       default = pkgs.unison;
-      description = "Unison with its filesystem watcher, installed on the master.";
+      description = "Unison with its filesystem watcher, installed for a user who holds a synchronization here, as its master or its replica.";
     };
     sshPackage = lib.mkOption {
       type = lib.types.package;
@@ -109,43 +114,47 @@ in
       description = "Delay after a failed synchronization process.";
     };
   };
-  config = lib.mkIf (localSynchronizations != [ ]) {
-    assertions = [
-      {
-        assertion =
-          builtins.match "[^\n\r]*" config.home.homeDirectory != null
-          && !(lib.hasPrefix " " config.home.homeDirectory)
-          && !(lib.hasPrefix "\t" config.home.homeDirectory)
-          && !(lib.hasSuffix " " config.home.homeDirectory)
-          && !(lib.hasSuffix "\t" config.home.homeDirectory);
-        message = "Unison cannot represent home path ${builtins.toJSON config.home.homeDirectory} in its profile";
-      }
-    ];
-    home.packages = [ cfg.package ];
-    home.file = builtins.listToAttrs (
-      map (
-        s: lib.nameValuePair ".unison/${serviceName s}.prf" { source = profile s; }
-      ) localSynchronizations
-    );
-    systemd.user.services = builtins.listToAttrs (
-      map (
-        s:
-        lib.nameValuePair (serviceName s) {
-          Unit = {
-            Description = "Unison ${s.tree} to ${s.replica}";
-            X-Restart-Triggers = [ "${profile s}" ];
-            StartLimitBurst = cfg.startLimitBurst;
-            StartLimitIntervalSec = cfg.startLimitInterval;
-          };
-          Service = {
-            ExecStart = "${cfg.package}/bin/unison ${serviceName s}";
-            Environment = [ "SSH_AUTH_SOCK=${cfg.identityAgent}" ];
-            Restart = "on-failure";
-            RestartSec = cfg.restartDelay;
-          };
-          Install.WantedBy = [ "default.target" ];
+  config = lib.mkMerge [
+    (lib.mkIf (heldSynchronizations != [ ]) {
+      home.packages = [ cfg.package ];
+    })
+    (lib.mkIf (localSynchronizations != [ ]) {
+      assertions = [
+        {
+          assertion =
+            builtins.match "[^\n\r]*" config.home.homeDirectory != null
+            && !(lib.hasPrefix " " config.home.homeDirectory)
+            && !(lib.hasPrefix "\t" config.home.homeDirectory)
+            && !(lib.hasSuffix " " config.home.homeDirectory)
+            && !(lib.hasSuffix "\t" config.home.homeDirectory);
+          message = "Unison cannot represent home path ${builtins.toJSON config.home.homeDirectory} in its profile";
         }
-      ) localSynchronizations
-    );
-  };
+      ];
+      home.file = builtins.listToAttrs (
+        map (
+          s: lib.nameValuePair ".unison/${serviceName s}.prf" { source = profile s; }
+        ) localSynchronizations
+      );
+      systemd.user.services = builtins.listToAttrs (
+        map (
+          s:
+          lib.nameValuePair (serviceName s) {
+            Unit = {
+              Description = "Unison ${s.tree} to ${s.replica}";
+              X-Restart-Triggers = [ "${profile s}" ];
+              StartLimitBurst = cfg.startLimitBurst;
+              StartLimitIntervalSec = cfg.startLimitInterval;
+            };
+            Service = {
+              ExecStart = "${cfg.package}/bin/unison ${serviceName s}";
+              Environment = [ "SSH_AUTH_SOCK=${cfg.identityAgent}" ];
+              Restart = "on-failure";
+              RestartSec = cfg.restartDelay;
+            };
+            Install.WantedBy = [ "default.target" ];
+          }
+        ) localSynchronizations
+      );
+    })
+  ];
 }
