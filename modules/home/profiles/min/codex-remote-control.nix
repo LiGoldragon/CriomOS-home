@@ -128,6 +128,14 @@ lib.mkMerge [
     xdg.dataFile."applications/claude-desktop.desktop".source =
       "${claudeDesktopPackage}/share/applications/claude-desktop.desktop";
     xdg.mimeApps.defaultApplications."x-scheme-handler/claude" = "claude-desktop.desktop";
+    # The desktop runs without a tray of applet icons. Claude Desktop's own
+    # setting keeps its icon out of it, and closing its window then quits it.
+    home.activation.claudeDesktopLeavesTheTray = inputs.hexis.lib.mkManagedConfig {
+      inherit lib pkgs hexis;
+      file = "${config.xdg.configHome}/Claude/claude_desktop_config.json";
+      declared.preferences.menuBarEnabled = false;
+      modes."/preferences/menuBarEnabled" = "always";
+    };
     xdg.dataFile."applications/chatgpt.desktop".source =
       "${chatgpt}/share/applications/chatgpt.desktop";
     xdg.mimeApps.defaultApplications."x-scheme-handler/codex" = "chatgpt.desktop";
