@@ -70,6 +70,8 @@ in
       data.candidatePlace
     ];
     criomosHome.curriculumInstances.${place} = privateCurriculum;
+    # The bare curriculum client and the Primary skills follow this Curriculum.
+    criomosHome.curriculum.instance = place;
 
     # Preserve the old client configuration and roots; running threads
     # still hold paths into this state directory.

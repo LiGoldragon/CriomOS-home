@@ -26,36 +26,8 @@
     };
 
 
-    # Primary's immutable Curriculum package provides the user CLI and Nexus.
-    primary = {
-      url = "github:LiGoldragon/primary";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.flow.follows = "flow-0607";
-      inputs.curriculum = {
-        url = "github:LiGoldragon/Curriculum";
-        flake = false;
-      };
-      inputs.mind-belief = {
-        url = "github:LiGoldragon/mind-belief";
-        flake = false;
-      };
-      inputs.psyche-belief = {
-        url = "github:LiGoldragon/psyche-belief";
-        flake = false;
-      };
-      inputs.field-belief = {
-        url = "github:LiGoldragon/field-belief";
-        flake = false;
-      };
-
-    };
-
-    # The Curriculum the Home service runs: its Nexus and CLI are built from
-    # this revision's own Cargo.nix on the build base its lock names, and the
-    # CLI reads this revision's role configuration at the process boundary.
-    curriculum-source.url = "github:LiGoldragon/Curriculum";
-
-    # Stable Flow's private Curriculum; pinned independently of the shared service.
+    # Stable Flow's private Curriculum, main's; its CLI is the bare curriculum
+    # (modules/home/profiles/min/curriculum.nix).
     curriculum-main.url = "github:LiGoldragon/Curriculum";
 
     # Field monitoring script sources (modules/home/profiles/min/field-monitoring.nix).
@@ -675,7 +647,7 @@
           owned-agent-updater = checkPkgs.callPackage ./checks/owned-agent-updater { inherit inputs; };
           context-skills-singleton-layout =
             checkPkgs.callPackage ./checks/context-skills-singleton-layout { };
-          context-skills-activation = checkPkgs.callPackage ./checks/context-skills-activation { inherit inputs; };
+          context-skills-activation = checkPkgs.callPackage ./checks/context-skills-activation { };
           codex-release-manifest = checkPkgs.callPackage ./checks/codex-release-manifest { };
           bird-codex-selection = checkPkgs.callPackage ./checks/bird-codex-selection { inherit inputs; };
           opencode-harness = checkPkgs.callPackage ./checks/opencode-harness { inherit inputs; };

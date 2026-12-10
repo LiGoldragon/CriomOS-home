@@ -1,5 +1,5 @@
-# A dedicated Curriculum Nexus, beside curriculum-nexus.service and touching
-# none of it: its own runtime namespace, socket and context. It binds
+# A dedicated Curriculum Nexus, beside any other and touching none of it:
+# its own runtime namespace, socket and context. It binds
 # $XDG_RUNTIME_DIR/curriculum/curriculum.sock, so its XDG_RUNTIME_DIR is a
 # directory of its own under the user's runtime directory, and the
 # `curriculum` directory in it is made before it starts. It runs under env -i
@@ -7,7 +7,8 @@
 # refresh program, the roles file, the flow records and, for a tracking
 # refresh program, its declaration. A Flow Nexus reaches
 # it only by the socket its own configuration names; nothing derives the
-# path or falls back to the shared Curriculum.
+# path or falls back to another Curriculum. The bare curriculum client
+# reaches the one instance named in curriculum.nix.
 #
 # Its two directories are owned directories (owned-directories.nix), made
 # by activation, parent-first, before any unit starts, and declared besides
@@ -77,6 +78,11 @@ let
         recordsDirectory = lib.mkOption {
           type = absolute;
           description = "CURRICULUM_RECORDS_DIR: the flow records startup composition reads.";
+        };
+        contextRef = lib.mkOption {
+          type = lib.types.nullOr (lib.types.strMatching "refs/.+");
+          default = null;
+          description = "The ref at which each of its context checkouts holds the commit it composes from, which a reader of its context follows; null names none.";
         };
         trackingConfig = lib.mkOption {
           type = lib.types.nullOr absolute;

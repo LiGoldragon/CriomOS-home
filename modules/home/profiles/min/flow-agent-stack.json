@@ -41,6 +41,7 @@
       "field": "field"
     },
     "selector": "refresh.json",
+    "contextRef": "refs/heads/main",
     "trackMain": true,
     "selectorSha256": "9fc70b830e0716f9ea0a8923fd111b2c41419a31ed625a6b7e025ea696579562"
   },

@@ -27,6 +27,9 @@ in
   psychesRepository = context "psyche";
   mindContext = context "mind";
   fieldContext = context "field";
+  # The refresh fast-forwards each checkout's branch; its remote-tracking
+  # ref is never moved.
+  contextRef = cfg.contextRef;
   refreshProgram = "${refresh}";
   rolesFile = "${inputs.${cfg.rolesInput}}/${cfg.rolesFile}";
   recordsDirectory = "${config.home.homeDirectory}/${cfg.recordsDirectory}";

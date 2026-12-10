@@ -1,31 +1,46 @@
-{ pkgs, inputs, ... }:
+{ pkgs, ... }:
 
 let
   inherit (pkgs) lib;
   lockSnapshot = pkgs.writeShellScriptBin "orchestrate-locks" "exit 1";
   homeDirectory = "/build/context-skills-home";
   stateHome = "${homeDirectory}/.local/state";
-  moduleResult = import ../../modules/home/profiles/min/context-skills.nix {
-    inherit lib pkgs inputs;
-    config = {
-      home.homeDirectory = homeDirectory;
-      xdg.stateHome = stateHome;
-      criomosHome.curriculum.enable = true;
-      criomosHome.orchestrate.lockSnapshot = lockSnapshot;
-      criomosHome.contextSkills = {
-        enable = true;
-        output = "${homeDirectory}/primary";
-        sources = map (name: {
-          inherit name;
-          repository = "${stateHome}/curriculum-context/${name}";
-          ref = "refs/remotes/origin/main";
-        }) [ "psyche-belief" "mind-belief" "field-belief" ];
-        ownership = "${stateHome}/context-skills/owned.json";
-        lock = "${stateHome}/context-skills/lock";
-        executor = "context-skills";
-        preimageMigration = null;
-      };
+  contextRoot = "${stateHome}/nexus/fixture-curriculum/context";
+  contextRef = "refs/heads/main";
+  # The user's Curriculum, as curriculum.nix names it and an instance
+  # declares its context.
+  fixture = instance: contextSkills: {
+    home.homeDirectory = homeDirectory;
+    xdg.stateHome = stateHome;
+    criomosHome.curriculum = {
+      enable = true;
+      inherit instance;
     };
+    criomosHome.curriculumInstances.fixture = {
+      psychesRepository = "${contextRoot}/psyche";
+      mindContext = "${contextRoot}/mind";
+      fieldContext = "${contextRoot}/field";
+      inherit contextRef;
+    };
+    criomosHome.orchestrate.lockSnapshot = lockSnapshot;
+    criomosHome.contextSkills = contextSkills;
+  };
+  evaluate =
+    instance: contextSkills:
+    import ../../modules/home/profiles/min/context-skills.nix {
+      inherit lib pkgs;
+      config = fixture instance contextSkills;
+    };
+  defaults = (evaluate "fixture" { }).options.criomosHome.contextSkills;
+  noCurriculum = (evaluate null { }).options.criomosHome.contextSkills;
+  moduleResult = evaluate "fixture" {
+    enable = defaults.enable.default;
+    output = "${homeDirectory}/primary";
+    sources = defaults.sources.default;
+    ownership = "${stateHome}/context-skills/owned.json";
+    lock = "${stateHome}/context-skills/lock";
+    executor = "context-skills";
+    preimageMigration = null;
   };
   moduleConfiguration =
     if moduleResult ? config && moduleResult.config ? content then
@@ -37,12 +52,28 @@ let
   service = moduleConfiguration.systemd.user.services.context-skills;
   path = moduleConfiguration.systemd.user.paths.context-skills;
   writer = builtins.head moduleConfiguration.home.packages;
-  expectedPaths = map (name: "${stateHome}/curriculum-context/${name}/.git/refs/remotes/origin/main") [
-    "psyche-belief"
-    "mind-belief"
-    "field-belief"
+  expectedPaths = map (name: "${contextRoot}/${name}/.git/${contextRef}") [
+    "psyche"
+    "mind"
+    "field"
   ];
   assertions = [
+    {
+      condition = defaults.enable.default && !noCurriculum.enable.default;
+      message = "The writer runs exactly when the user's Curriculum is named.";
+    }
+    {
+      condition = map (source: source.name) defaults.sources.default == [
+        "psyche-belief"
+        "mind-belief"
+        "field-belief"
+      ];
+      message = "The sources keep the names the preimage receipt binds.";
+    }
+    {
+      condition = noCurriculum.sources.default == [ ];
+      message = "Without the user's Curriculum there is no source.";
+    }
     {
       condition = service.Service.Type == "oneshot";
       message = "Context skills generation must remain one oneshot effect.";
@@ -82,7 +113,7 @@ else
     configuration=$(grep -o '/nix/store/[^ ]*-context-skills.json' ${writer}/bin/context-skills-regenerate)
     ${pkgs.jq}/bin/jq -e '
       (.surfaces | sort) == [".agents/skills", ".claude/skills", ".opencode/skills", ".pi/skills"]
-      and (.sources | map(.ref) | unique) == ["refs/remotes/origin/main"]
+      and (.sources | map(.ref) | unique) == ["${contextRef}"]
       and .executor == "context-skills"
       and .orchestrateSnapshot == "${lockSnapshot}/bin/orchestrate-locks"
       and (has("orchestrate") | not)

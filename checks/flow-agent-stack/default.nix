@@ -24,6 +24,7 @@ let
         (profile + "/isolated-roots.nix")
         (profile + "/nexus-places.nix")
         (profile + "/curriculum-instances.nix")
+        (profile + "/curriculum.nix")
         (profile + "/flow-current.nix")
         (profile + "/flow-agent-stack.nix")
         ../../modules/home/core-packages.nix
@@ -62,6 +63,9 @@ let
   previous = "${state}/${data.previousPlace}";
   pre = strings svc.Service.ExecStartPre;
   curriculum = stack.criomosHome.curriculumInstances.${data.place};
+  # The bare curriculum client: the instance's own CLI, on its socket.
+  bareClient = packages: lib.findFirst (package: (package.name or "") == "curriculum") null packages;
+  client = bareClient stack.home.packages;
   expectedBackups = "${previous}/${data.storeBackup.directory}";
   backupTmpfiles = "user-tmpfiles.d/${data.storeBackup.tmpfiles}";
   runtimeUnitOptions = builtins.attrNames svc.Service;
@@ -128,6 +132,12 @@ assert curriculum.environment.CURRICULUM_B_REFRESH_SHA == data.curriculum.select
 assert data.curriculum.trackMain;
 assert curriculum.environment.CURRICULUM_B_TRACK_MAIN == builtins.toJSON data.curriculum.trackMain;
 assert !(stack.systemd.user.services.${curriculum.unit}.Service ? RuntimeDirectory);
+assert stack.criomosHome.curriculum.instance == data.place;
+assert curriculum.contextRef == data.curriculum.contextRef;
+assert bareClient basic.home.packages == null;
+assert lib.hasInfix (plain "export XDG_RUNTIME_DIR=\"/run/user/$UID/${curriculum.runtimeHome}\"") (plain client.text);
+assert lib.hasInfix (plain "exec ${curriculum.package}/bin/curriculum \"$@\"") (plain client.text);
+assert !(stack.systemd.user.services ? curriculum-nexus);
 assert
   forwarding == ''
     L %t/nexus/v0670/flow.sock - - - - %t/nexus/main/flow.sock
