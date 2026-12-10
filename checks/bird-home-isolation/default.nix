@@ -5,7 +5,7 @@ let
   ownedAgentModule = { ... }: { _module.args.ownedAgentPackages = ownedAgentPackages; };
   piModelsModule = ../../modules/home/profiles/min/pi-models.nix;
   codexRemoteControlModule = ../../modules/home/profiles/min/codex-remote-control.nix;
-  orchestrate = import ../orchestrate-fixture.nix { inherit inputs pkgs; };
+  orchestrate = import ../../fixtures/orchestrate.nix { inherit inputs pkgs; };
   spiritModule = ../../modules/home/profiles/min/spirit.nix;
 
   remoteHorizon = {

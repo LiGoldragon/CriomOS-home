@@ -1,6 +1,6 @@
 { inputs, pkgs, ... }:
 let
-  cfg = (import ../orchestrate-fixture.nix { inherit inputs pkgs; }).config;
+  cfg = (import ../../fixtures/orchestrate.nix { inherit inputs pkgs; }).config;
   orch = cfg.criomosHome.orchestrate;
   clients = orch.clients;
   place = cfg.xdg.configFile."nexus/orchestrate.datom";
