@@ -4,7 +4,9 @@
 # command running its packaged script with that flake's pinned babashka,
 # Chromium, tree-sitter, ethos-zero and grammars. They take the place of
 # the wrappers install-book-tools wrote there by hand, which activation
-# overwrites (62ae).
+# overwrites (62ae). The faculty a refusing book command tells is the
+# refusal-notice datom book-check reads, written from book-tools.json in
+# place of the file once written by hand (7nbi).
 {
   config,
   inputs,
@@ -15,6 +17,7 @@
 }:
 let
   cfg = config.criomosHome.bookTools;
+  data = lib.importJSON ./book-tools.json;
 in
 {
   options.criomosHome.bookTools = {
@@ -38,6 +41,11 @@ in
       ];
       description = "The commands linked, each by its name in the package's bin.";
     };
+    refusalNotice = lib.mkOption {
+      type = lib.types.str;
+      default = data.refusalNotice.faculty;
+      description = "What book-check tells of a refusal, as one datom: a faculty, its role and its domain, or Off.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -50,5 +58,9 @@ in
         }
       ) cfg.commands
     );
+    xdg.configFile.${data.refusalNotice.file} = {
+      text = "${cfg.refusalNotice}\n";
+      force = true;
+    };
   };
 }
