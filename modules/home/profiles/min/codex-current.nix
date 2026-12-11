@@ -27,6 +27,7 @@ in
   imports = [
     ./codex-0171.nix
     ./codex-0174.nix
+    ./codex-0177.nix
   ];
 
   # CriomOS sets this from the user's CodexCandidate capability

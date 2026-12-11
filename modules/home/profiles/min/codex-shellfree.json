@@ -1,0 +1,31 @@
+{
+  "name": "Shellfree",
+  "stem": "codex-shellfree",
+  "home": ".local/state/nexus/main/codex-shellfree",
+  "description": "Codex app-server without shell or subagent tools",
+  "configuration": {
+    "approval_policy": "never",
+    "sandbox_mode": "read-only",
+    "cli_auth_credentials_store": "file",
+    "features": {
+      "shell_tool": false,
+      "shell_snapshot": false,
+      "multi_agent": false,
+      "multi_agent_v2": {
+        "enabled": false,
+        "disable_native_tools": true
+      }
+    }
+  },
+  "modes": {
+    "/approval_policy": "always",
+    "/sandbox_mode": "always",
+    "/cli_auth_credentials_store": "always",
+    "/features/shell_tool": "always",
+    "/features/shell_snapshot": "always",
+    "/features/multi_agent": "always",
+    "/features/multi_agent_v2/enabled": "always",
+    "/features/multi_agent_v2/disable_native_tools": "always"
+  },
+  "trustedDirectories": [ "primary" ]
+}

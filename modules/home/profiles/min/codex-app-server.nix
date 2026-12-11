@@ -23,10 +23,20 @@
 # identity is the first twelve characters of its package's derivation, as
 # it was. Such a version takes the shared authReadiness (codex-current.nix):
 # copy, a missing auth.json copied in from ~/.codex-next, or require.
+#
+# endpoint, when given, is another app-server of the same version, held as
+# data (codex-shellfree.json): its option suffix, the stem of its unit and
+# clients, the stem of its home, its description, the whole configuration
+# its home declares, each key's hexis mode, and the directories under the
+# user's home it trusts. Unit and clients are <stem>-<slug>, the remote
+# client <stem>-<version>, the home <home>-<slug>; it has its own login.
+# Without it, the version's app-server is the shared one, on the permission
+# defaults and the status line.
 {
   version,
   slug,
   legacyIdentity ? null,
+  endpoint ? null,
 }:
 {
   config,
@@ -38,7 +48,8 @@
 }:
 let
   enabled = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size "Min";
-  optionName = "codex${slug}";
+  given = endpoint != null;
+  optionName = "codex${slug}" + lib.optionalString given endpoint.name;
   cfg = config.criomosHome.${optionName};
   servers = config.criomosHome.codexAppServers;
   package = pkgs.callPackage ../../../../owned-agents/codex {
@@ -50,18 +61,43 @@ let
   identity =
     legacyIdentity.${pkgs.stdenv.hostPlatform.system}
       or (builtins.unsafeDiscardStringContext (builtins.substring 0 12 (builtins.baseNameOf package.drvPath)));
-  unit = if legacy then "codex-remote-control-next-${identity}" else "codex-app-server-${slug}";
-  home = if legacy then ".codex-next-${identity}" else ".codex-${slug}";
-  description = if legacy then "Codex Remote Control next candidate ${identity}" else "Codex app-server ${version}";
-  flowClientName = if legacy then "codex-next-flow-client" else "codex-${slug}-flow-client";
+  unit =
+    if legacy then "codex-remote-control-next-${identity}"
+    else if given then "${endpoint.stem}-${slug}"
+    else "codex-app-server-${slug}";
+  home =
+    if legacy then ".codex-next-${identity}"
+    else if given then "${endpoint.home}-${slug}"
+    else ".codex-${slug}";
+  description =
+    if legacy then "Codex Remote Control next candidate ${identity}"
+    else if given then "${endpoint.description}, ${version}"
+    else "Codex app-server ${version}";
+  flowClientName =
+    if legacy then "codex-next-flow-client"
+    else if given then "${endpoint.stem}-${slug}-flow-client"
+    else "codex-${slug}-flow-client";
+  remoteClientName = if given then "${endpoint.stem}-${version}" else "codex-${version}";
   ownLogin = !legacy;
   codexHome = "${config.home.homeDirectory}/${home}";
   codexStatusLine = builtins.fromJSON (builtins.readFile ./codex-status-line.json);
+  # What this endpoint's home declares, and each key's hexis mode.
+  declared =
+    if given then
+      endpoint.configuration
+      // {
+        projects = lib.genAttrs (map (directory: "${config.home.homeDirectory}/${directory}") endpoint.trustedDirectories) (
+          _: { trust_level = "trusted"; }
+        );
+      }
+    else
+      (import ./codex-permission-defaults.nix) // { inherit (codexStatusLine) tui; };
+  declaredModes = if given then endpoint.modes else codexStatusLine.modes;
   socket = "${codexHome}/app-server-control/app-server-control.sock";
   # The versioned remote client, `codex-<version>`, reaching this version's
   # app-server; ~/.local/bin/codex-next is the current version's.
   remoteClient = pkgs.writeShellApplication {
-    name = "codex-${version}";
+    name = remoteClientName;
     text = ''export CODEX_HOME=${lib.escapeShellArg codexHome}; exec ${package}/bin/codex --remote ${lib.escapeShellArg "unix://${socket}"} "$@"'';
   };
   # This version's Codex on its own home, without the app-server: the client
@@ -131,7 +167,7 @@ in
     remoteClientExecutable = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
-      default = "${remoteClient}/bin/codex-${version}";
+      default = "${remoteClient}/bin/${remoteClientName}";
       description = "The client reaching this version's app-server.";
     };
   };
@@ -141,12 +177,11 @@ in
     # Every app-server home gets the same permission defaults as ~/.codex
     # and ~/.codex-next; without them its threads ran on-request and asked
     # the living (24 prompts on 2026-09-30, flow 28d847 inventory).
-    home.activation."mergeCodex${slug}PermissionDefaults" = inputs.hexis.lib.mkManagedConfig {
-      inherit lib pkgs;
+    home.activation."mergeCodex${slug}${lib.optionalString given endpoint.name}PermissionDefaults" = inputs.hexis.lib.mkManagedConfig {
+      inherit lib pkgs declared;
       hexis = inputs.hexis.packages.${pkgs.stdenv.hostPlatform.system}.default;
       file = "${codexHome}/config.toml";
-      declared = (import ./codex-permission-defaults.nix) // { inherit (codexStatusLine) tui; };
-      inherit (codexStatusLine) modes;
+      modes = declaredModes;
     };
     # keep-old: an activation leaves the app-server, and every Codex seat's
     # turn it runs, as it is; a changed unit takes effect at its next start (dp6u).
