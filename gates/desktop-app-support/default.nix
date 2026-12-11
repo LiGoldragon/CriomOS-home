@@ -70,7 +70,8 @@ pkgs.runCommand "desktop-app-support-contract"
     set -eu
 
     # The packaged Claude Desktop changes only its local Code manager
-    # initializer and retains the vendor archive contents and unpacked layout.
+    # initializer and appends the declared label separation to the preload.
+    # All other vendor entries and the archive layout must be retained.
     claude_pristine="$TMPDIR/claude-pristine"
     mkdir -p "$claude_pristine"
     dpkg-deb --fsys-tarfile ${claudePristineArchive} \
@@ -80,7 +81,9 @@ pkgs.runCommand "desktop-app-support-contract"
       "${pkgs.asar}/lib/node_modules/@electron/asar" \
       "$claude_pristine/app.asar" \
       "${claudeDesktopPackage}/lib/claude-desktop/resources/app.asar" \
-      "${ownedAgentPackages.claudeCodePackage}/bin/claude"
+      "${ownedAgentPackages.claudeCodePackage}/bin/claude" \
+      "${../../owned-agents/claude-desktop/label-separation.js}" \
+      "${../../owned-agents/claude-desktop/label-separation.json}"
 
     # This archive is fetched independently from the ChatGPT derivation. The
     # bundled Desktop Core remains byte-identical vendor product. The ASAR
