@@ -13,7 +13,7 @@ date = when.isoformat(timespec="seconds")
 journal = "\n".join(
     [
         f"{date} host field-operator-heartbeat-next[42]: SendAccepted.{{ n3xt 17 Queued }}",
-        f"{date} host field-operator-heartbeat-next[43]: Down.{{ Field operator Luna }}",
+        f"{date} host field-operator-heartbeat-next[43]: Down.{{ Operation Heartbeat }}",
         f"{date} host flow[44]: SendAccepted.{{ olda 18 Queued }}",
     ]
 )
@@ -40,6 +40,7 @@ beat_id, sent = beat
 assert expect(
     config["flow"]["probe"], "Current.Awake.abc123", watcher["check_flow"]
 )[0]
+# Compatibility evidence for the legacy watcher only; it is not a 0.98 witness.
 for reply, expected in (
     ("Answered.Result.«beat completed»", "answered"),
     ("AnswerRejected.Open", "unanswered"),

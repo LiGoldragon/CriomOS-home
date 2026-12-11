@@ -96,12 +96,12 @@ let
     plain onOuranos.xdg.configFile."flow-outside-watcher/config.json".text
   );
 
-  # The heartbeat Question, word for word (direction's rroj).
-  expectedQuestion = "Run one heartbeat as your role module role:heartbeat:0 says: write its entry in /home/li/primary/flows/heartbeat/ledger.md, report to direction, and answer this Question in one line.";
+  # The heartbeat Notice, with an observable ledger entry (Direction Code, mzz9).
+  expectedNotice = "Run one heartbeat as role:heartbeat:0 says. Record delivery of this Notice and its request ID in /home/li/primary/flows/heartbeat/ledger.md. Report to direction as the role requires; this Notice asks for no answer.";
   nextClient = "/home/li/.local/state/nexus/v0810/current/bin/flow";
   nextEnvironment = "\"XDG_CONFIG_HOME=/home/li/.config/nexus-v0810\"";
   nextJournalIdentifier = "field-operator-heartbeat-next";
-  expectedBeatExecStart = "\"${nextClient}\" \"Send.{ { Field operator Luna } MiddleAbrupt.Question.«${expectedQuestion}» }\"";
+  expectedBeatExecStart = "\"${nextClient}\" \"Send.{ { Operation Heartbeat } Notice.«${expectedNotice}» }\"";
 
   checks = [
     {
@@ -131,7 +131,7 @@ let
         (plain (text services.field-operator-heartbeat.Service.ExecStart)) == expectedBeatExecStart
         && (text services.field-operator-heartbeat.Service.Environment) == nextEnvironment
         && (text services.field-operator-heartbeat.Service.SyslogIdentifier) == nextJournalIdentifier;
-      msg = "the Operator beat does not send the existing Question on Flow Next";
+      msg = "the Operator beat does not send the Notice to Operation Heartbeat";
     }
     {
       ok =
@@ -152,6 +152,9 @@ let
         && settings.commands.flow == nextClient
         && hasInfix nextJournalIdentifier settings.operatorBeat.linePattern
         && hasInfix nextClient settings.outside.prompt
+        && settings.flow.probe == "Current.{ Direction System }"
+        && settings.panes.operatorTitle == "{ Operation Heartbeat }"
+        && settings.panes.directionTitle == "{ Direction System }"
         && hasInfix nextClient settings.outside.testPrompt;
       msg = "the outside watcher configuration differs from the hand-made one";
     }

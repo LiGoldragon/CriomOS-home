@@ -45,7 +45,7 @@ let
   flowMetaClient = "${cfg.nexus.clientDirectory}/flow-meta";
   flowEnvironment = systemdWord "XDG_CONFIG_HOME=${cfg.nexus.configHome}";
 
-  beatRequest = "Send.{ { ${cfg.operatorBeat.address} } MiddleAbrupt.Question.«${cfg.operatorBeat.question}» }";
+  beatRequest = "Send.{ { ${cfg.operatorBeat.address} } Notice.«${cfg.operatorBeat.notice}» }";
 
   unitNames = [
     "field-operator-heartbeat.service"
@@ -81,7 +81,9 @@ let
       commandTimeoutSeconds = 20;
     };
     flow = {
-      probe = "Current.{ Psyche direction Opus }";
+      probe = "Current.{ Direction System }";
+      # Legacy outside watcher only. Its Answer query is unavailable on 0.98;
+      # keep the watcher held until its replacement is qualified.
       answerPrefix = "Answer.";
       answeredPrefix = "Answered.";
       openReply = "AnswerRejected.Open";
@@ -95,8 +97,8 @@ let
       graceMinutes = 9;
     };
     panes = {
-      operatorTitle = "{ Field operator Luna";
-      directionTitle = "{ Psyche direction Opus";
+      operatorTitle = "{ Operation Heartbeat }";
+      directionTitle = "{ Direction System }";
     };
     messages = {
       operatorPrompt = "This is the outside watcher of the Flow Nexus. Your Operator beat {beat_id}, sent at {beat_time}, is still unanswered. Please answer it, or say plainly what blocks you.";
@@ -124,12 +126,12 @@ let
         Operator beat id (if any): {beat_id}; sent at {beat_time}.
 
         What to do:
-        1. Read Flow's state: run ${flowClient} 'Current.{ Psyche direction Opus }' and ${flowClient} 'Queues'.
+        1. Read Flow's state: run ${flowClient} 'Current.{ Direction System }' and ${flowClient} 'Queues'.
         2. Read the panes: run {helper} agent list, then {helper} agent read <pane> for the pane whose title contains '{operator_title}' and for the pane whose title contains '{direction_title}'. Find panes by title, never by remembered id.
         3. Decide which of the two panes needs to be brought back to work. For each such pane send at most one {helper} agent prompt <pane> "<text>", plainly saying that you are the outside watcher's helper, bound to no flow, and what is waiting (for example the unanswered Operator beat).
         4. Never stop, close, kill or restart anything. Use no command but the allowed ones.
         5. End with a one-paragraph report of what you saw and did.'';
-      testPrompt = "Read only. Run {helper} agent list and ${flowClient} 'Current.{ Psyche direction Opus }'. Prompt nobody. Report in exactly two lines: line one what agent list showed (pane count and statuses), line two what Current answered.";
+      testPrompt = "Read only. Run {helper} agent list and ${flowClient} 'Current.{ Direction System }'. Prompt nobody. Report in exactly two lines: line one what agent list showed (pane count and statuses), line two what Current answered.";
       testAllowedTools = [
         "Bash(herdr-v0670 agent list*)"
         "Bash(${flowClient} 'Current.*)"
@@ -201,18 +203,18 @@ in
       onCalendar = mkOption {
         type = types.str;
         default = "*-*-* *:09,39:00";
-        description = "When the heartbeat Question is sent.";
+        description = "When the heartbeat Notice is sent.";
       };
       address = mkOption {
         type = types.str;
-        default = "Field operator Luna";
-        description = "Address of the flow the beat is sent to: Aspect, topic, Model.";
+        default = "Operation Heartbeat";
+        description = "Faculty that receives the beat: Role and Domain.";
       };
-      question = mkOption {
+      notice = mkOption {
         type = types.str;
-        default = "Run one heartbeat as your role module role:heartbeat:0 says: write its entry in ${home}/primary/flows/heartbeat/ledger.md, report to direction, and answer this Question in one line.";
-        defaultText = lib.literalExpression ''"Run one heartbeat as your role module role:heartbeat:0 says: write its entry in ''${config.home.homeDirectory}/primary/flows/heartbeat/ledger.md, ..."'';
-        description = "Text of the Question the beat sends.";
+        default = "Run one heartbeat as role:heartbeat:0 says. Record delivery of this Notice and its request ID in ${home}/primary/flows/heartbeat/ledger.md. Report to direction as the role requires; this Notice asks for no answer.";
+        defaultText = lib.literalExpression ''"Run one heartbeat as role:heartbeat:0 says. Record delivery of this Notice and its request ID in ''${config.home.homeDirectory}/primary/flows/heartbeat/ledger.md, ..."'';
+        description = "Text of the Notice the beat sends.";
       };
     };
 
@@ -237,7 +239,7 @@ in
     }
     (mkIf cfg.enable {
       systemd.user.services.field-operator-heartbeat = {
-        Unit.Description = "Send the heartbeat Question to Field operator Luna";
+        Unit.Description = "Send the heartbeat Notice to Operation Heartbeat";
         Service = {
           Type = "oneshot";
           Environment = [ flowEnvironment ];

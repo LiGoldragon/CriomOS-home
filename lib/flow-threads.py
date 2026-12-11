@@ -19,9 +19,9 @@ import uuid
 MAX_FRAME = 1024 * 1024
 MAX_THREADS = 32
 CLIENTS = Path.home() / ".local/bin"
-ASPECTS = {"Psyche", "Mind", "Field"}
 MODELS = {"Fable", "Opus", "Sonnet", "Haiku", "Astra", "Sol", "Luna", "Terra"}
 HEAD = re.compile(r"([A-Z][A-Za-z0-9]*)\.")
+FACULTY_WORD = re.compile(r"[A-Z][A-Za-z0-9]*")
 
 
 class Unavailable(ValueError):
@@ -139,12 +139,12 @@ def observer_frame(binary, query):
                     child.wait()
 
 
-def address(value):
-    if (not isinstance(value, tuple) or len(value) != 3
-            or any(not isinstance(item, str) for item in value)
-            or value[0] not in ASPECTS or value[2] not in MODELS
-            or not re.fullmatch(r"[a-z][A-Za-z0-9]*", value[1])):
-        raise Unavailable("invalid declared address")
+def faculty(value):
+    """The exact 0.98 Faculty wire form: capitalized Role, then Domain."""
+    if (not isinstance(value, tuple) or len(value) != 2
+            or any(not isinstance(item, str) or not FACULTY_WORD.fullmatch(item)
+                   for item in value)):
+        raise Unavailable("invalid declared faculty")
     return " ".join(value)
 
 
@@ -158,10 +158,12 @@ class Configuration:
 
 def configuration(text):
     data = Datom(text).opening("Configuration")
-    if not isinstance(data, tuple) or len(data) != 23:
+    # Flow 0.98.4, meta-signal-flow 0.145.0 ConfigurationSnapshot. This is
+    # deliberately not a best-effort reader for an earlier or later wire.
+    if not isinstance(data, tuple) or len(data) != 33:
         raise Unavailable("unexpected Configuration shape")
     nexus, declarations = data[0], data[8]
-    if not isinstance(nexus, tuple) or len(nexus) != 11 or not isinstance(declarations, list):
+    if not isinstance(nexus, tuple) or len(nexus) != 12 or not isinstance(declarations, list):
         raise Unavailable("unexpected Nexus or declaration shape")
     paths = []
     for endpoint in nexus[1:3]:
@@ -171,12 +173,13 @@ def configuration(text):
             paths.append(endpoint[2])
     purposes = {}
     for row in declarations:
-        if not isinstance(row, tuple) or len(row) != 12 or not isinstance(row[9], str):
+        if (not isinstance(row, tuple) or len(row) != 13
+                or row[1] not in MODELS or not isinstance(row[10], str)):
             raise Unavailable("invalid declaration row")
-        name = address(row[0])
+        name = faculty(row[0])
         if name in purposes:
-            raise Unavailable("duplicate declaration address")
-        purposes[name] = row[9]
+            raise Unavailable("duplicate declaration faculty")
+        purposes[name] = row[10]
     if not isinstance(nexus[0], str) or not Path(nexus[0]).is_absolute() or not isinstance(nexus[10], str):
         raise Unavailable("missing source root or Herdr session")
     return Configuration(purposes, Path(nexus[0]) / "flows", nexus[10], tuple(paths))
@@ -190,9 +193,9 @@ def receiving(text):
     for row in rows:
         if not isinstance(row, tuple) or len(row) != 4:
             raise Unavailable("invalid metaflow row")
-        name, state = address(row[0]), row[1]
+        name, state = faculty(row[0]), row[1]
         if name in observed:
-            raise Unavailable("duplicate observed address")
+            raise Unavailable("duplicate observed faculty")
         if state == "Asleep":
             observed[name] = None
         elif (isinstance(state, Variant) and state.name == "Awake"

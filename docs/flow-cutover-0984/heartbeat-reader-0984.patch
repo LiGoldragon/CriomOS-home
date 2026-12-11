@@ -1,0 +1,182 @@
+--- a/flows/heartbeat/read.sh
++++ b/flows/heartbeat/read.sh
+@@ -26,9 +26,8 @@
+   psyche-belief mind-belief field-belief
+ )
+ FIRST_HOURS=6
+-HERDR_CONFIG=/home/li/.config/herdr-v0670
+-HERDR_SESSION=v0670
+-PAGE_FLOWS=("Mind pageBuilder Sol" "Psyche book Haiku")
++HERDR_SESSION=default
++PAGE_FLOWS=("Code PageBuilder" "Operation Book")
+ FETCH_TIMEOUT=30       # seconds for one repository's fetch
+ FETCH_JOBS=8           # fetches running at once
+ CODEX_SESSIONS='/home/li/.codex*/sessions'     # glob of Codex transcript roots
+@@ -36,9 +35,9 @@
+ BLOCKED_PATTERN='cannot|can.t|blocked|blocker|refused'
+ PAGE_CHARS=300
+ # idle harnesses: what is proposed to weaving for taking down
+-STANDING=("Psyche direction Opus" "Mind coordinator Sol" "Psyche committer Luna" "Field weaving Sol"
+-          "Field gathering Luna" "Psyche assistance Sol" "Field operator Luna" "Field mail Luna"
+-          "Field criomos Sol" "Psyche system Fable" "Psyche nexusOne Fable" "Psyche ethosOne Fable")
++STANDING=("Direction System" "Direction Code" "Operation Commit" "Operation Weaving"
++          "Operation Gathering" "Operation Assistance" "Operation Heartbeat" "Operation Mail"
++          "Operation CriomOS" "Design System" "Design NexusOne" "Design EthosOne")
+ TAKEDOWN_IDLE_MINUTES=180      # a thread outside STANDING, idle or done this long, is proposed
+ SUBTHREAD_IDLE_MINUTES=60      # a Codex thread the app-server holds with no pane, idle this long, is proposed
+ CODEX_BIN=/nix/store/9w5pr64qbvhxirh0mz435jg8h5pypbq6-codex-plain-0.171.0/bin/codex
+@@ -94,16 +93,23 @@
+ echo
+ 
+ # ---- helpers for sessions and transcripts ----------------------------------------------------
+-# inspect_session ADDRESS (the words inside the braces): sets I_FLOW I_UUID I_HARNESS, or I_ERR.
++# inspect_session FACULTY [EXPECTED_FLOW]: sets the exact I_FLOW I_UUID I_HARNESS, or I_ERR.
+ inspect_session() {
+   I_FLOW=""; I_UUID=""; I_HARNESS=""; I_ERR=""
+-  local out
+-  out=$(timeout 20 "$FLOW_META" "Inspect.{ $1 }" 2>&1)
++  local faculty=$1 expected=${2:-} out awake nodes node count
++  out=$(timeout 20 "$FLOW_META" "Inspect.{ $faculty }" 2>&1)
+   if [ -z "$out" ]; then I_ERR="Inspect gave no output"; return 1; fi
+-  local some
+-  some=$(grep -o -E 'Some\.\{ [0-9a-f]{6} [0-9a-f-]{36} [A-Za-z]+' <<<"$out" | head -1)
+-  if [ -z "$some" ]; then I_ERR="no session in Inspect ($(head -c 120 <<<"$out" | one_line))"; return 1; fi
+-  I_FLOW=$(awk '{print $2}' <<<"$some"); I_UUID=$(awk '{print $3}' <<<"$some"); I_HARNESS=$(awk '{print $4}' <<<"$some")
++  awake=$(grep -oE "^Inspected\.\{ \{ \{ $faculty \} Awake\.[0-9a-f]{6,} " <<<"$out")
++  if [ -z "$awake" ]; then I_ERR="Inspect did not show { $faculty } Awake ($(head -c 120 <<<"$out" | one_line))"; return 1; fi
++  I_FLOW=${awake##*.}; I_FLOW=${I_FLOW% }
++  if [ -n "$expected" ] && [ "$I_FLOW" != "$expected" ]; then
++    I_ERR="Inspect flow $I_FLOW differs from MetaflowsWithIds flow $expected"; return 1
++  fi
++  nodes=$(grep -oE "Some\.\{ $I_FLOW [0-9a-f-]{36} (Claude|Codex)( |$)" <<<"$out")
++  count=$(grep -c . <<<"$nodes")
++  if [ "$count" -ne 1 ]; then I_ERR="Inspect has $count exact session bindings for flow $I_FLOW"; return 1; fi
++  node=$nodes
++  I_UUID=$(awk '{print $3}' <<<"$node"); I_HARNESS=$(awk '{print $4}' <<<"$node")
+   return 0
+ }
+ 
+@@ -208,14 +214,14 @@
+ echo
+ 
+ # ---- seats: read once from Flow; "Code seats" and "Threads" both use them --------------------
+-# A seat is a faculty `{ Role Domain }` from MetaflowsWithIds. Its Configuration record gives the backing
+-# address (the address Inspect takes), its real model.effort, and (by model) the refresh size.
+-# seats.tsv, tab separated, "-" where empty: faculty, flow id, backing address, model.effort, refresh size,
++# A seat is a faculty `{ Role Domain }` from MetaflowsWithIds. Its 0.98.4 Configuration record gives
++# its model and effort, and (by model) the refresh size; Inspect takes the faculty itself.
++# seats.tsv, tab separated, "-" where empty: faculty, flow id, model, model.effort, refresh size,
+ # session uuid, harness, transcript, transcript mtime, newest fiber mtime, pane status, pane line, error.
+ LIST=$(timeout 30 "$FLOW_BIN" 'MetaflowsWithIds' 2>&1)
+ CONF=$(timeout 60 "$FLOW_META" 'Configuration' 2>&1)
+-sed -E 's/\{ \{ [A-Za-z]+ [A-Za-z]+ [A-Za-z]+ \} \{ [A-Za-z]+ [A-Za-z]+ \} /\n&/g' <<<"$CONF" > "$TMP/conf.lines"
+-PANES_RAW=$(XDG_CONFIG_HOME=$HERDR_CONFIG timeout 30 herdr --session "$HERDR_SESSION" agent list 2>&1)
++sed -E 's/\{ \{ [A-Za-z]+ [A-Za-z]+ \} [A-Z][A-Za-z]+ /\n&/g' <<<"$CONF" > "$TMP/conf.lines"
++PANES_RAW=$(timeout 30 herdr --session "$HERDR_SESSION" agent list 2>&1)
+ jq -r '.result.agents[] | [(.agent_session.value // "-"), (.terminal_title_stripped // "-"), (.agent_status // "-")] | @tsv' \
+   <<<"$PANES_RAW" > "$TMP/panes.tsv" 2>/dev/null
+ 
+@@ -226,6 +232,11 @@
+   [ -n "$id" ] && grep -oE "\{ $id [0-9]{4,} \}" "$TMP/conf.lines" | head -1 | awk '{print $3}'
+ }
+ 
++# configured_model_effort MODEL: the model-qualified default effort from Configuration.
++configured_model_effort() {
++  grep -oE "\{ $1 $1\.[A-Z][A-Za-z]* \}" "$TMP/conf.lines" | head -1 | awk '{print $3}'
++}
++
+ # Codex fibers: a subagent rollout names its parent thread in its first line ("parent_thread_id").
+ # child, parent, mtime of every rollout written within the look-back.
+ LOOKBACK=$(( WORKING_WINDOW > TAKEDOWN_IDLE_MINUTES ? WORKING_WINDOW : TAKEDOWN_IDLE_MINUTES ))
+@@ -253,13 +264,15 @@
+ grep -oE '\{ \{ [A-Za-z]+ [A-Za-z]+ \} Awake\.[0-9a-f]+ \}' <<<"$LIST" \
+   | sed -E 's/^\{ \{ ([A-Za-z]+ [A-Za-z]+) \} Awake\.([0-9a-f]+) \}$/\1\t\2/' > "$TMP/awake.tsv"
+ while IFS=$'\t' read -r faculty fid; do
+-  rec=$(grep -m1 "^{ { [^}]* } { $faculty } " "$TMP/conf.lines")
+-  backing=$(sed -E 's/^\{ \{ ([^}]*) \}.*/\1/' <<<"$rec")
+-  me=$(grep -oE '\] [A-Z][a-z]+\.[A-Z][A-Za-z]* \}' <<<"$rec" | head -1 | sed -E 's/^\] //; s/ \}$//')
+-  size=$(refresh_size "${me%%.*}")
++  rec=$(grep -m1 "^{ { $faculty } " "$TMP/conf.lines")
++  model=$(sed -nE 's/^\{ \{ [^}]+ \} ([A-Z][A-Za-z]*).*/\1/p' <<<"$rec")
++  effort=$(grep -oE '\] (Default|[A-Z][A-Za-z]*\.[A-Z][A-Za-z]*) \}' <<<"$rec" | head -1 | sed -E 's/^\] //; s/ \}$//')
++  if [ "$effort" = Default ]; then me=$(configured_model_effort "$model"); else me=$effort; fi
++  size=$(refresh_size "$model")
+   uuid=-; harness=-; f=-; tm=0; fm=0; err=-
+-  if [ -z "$rec" ] || [ -z "$me" ]; then err="no Configuration record for { $faculty }"
+-  elif inspect_session "$backing"; then
++  if [ -z "$rec" ] || [ -z "$model" ] || [ -z "$me" ]; then err="no complete Configuration record for { $faculty }"
++  elif [ "${me%%.*}" != "$model" ]; then err="Configuration model $model differs from effort $me for { $faculty }"
++  elif inspect_session "$faculty" "$fid"; then
+     uuid=$I_UUID; harness=$I_HARNESS
+     f=$(transcript_path "$harness" "$uuid")
+     if [ -n "$f" ]; then
+@@ -273,7 +286,7 @@
+     [ -n "$pline" ] || pline=$(awk -F'\t' -v t="{ $faculty }" '$2==t{print NR; exit}' "$TMP/panes.tsv")
+     if [ -n "$pline" ]; then pane=$(sed -n "${pline}p" "$TMP/panes.tsv" | cut -f3); else pline=-; fi
+   fi
+-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$faculty" "$fid" "${backing:--}" "${me:--}" "${size:--}" \
++  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$faculty" "$fid" "${model:--}" "${me:--}" "${size:--}" \
+     "$uuid" "$harness" "$f" "${tm:-0}" "${fm:-0}" "$pane" "$pline" "$err" >> "$TMP/seats.tsv"
+ done < "$TMP/awake.tsv"
+ mins_ago() { echo $(( (NOW_EPOCH - $1) / 60 )); }
+@@ -284,7 +297,7 @@
+   echo "unavailable: no awake seats from MetaflowsWithIds ($(head -c 200 <<<"$LIST" | one_line))"
+ else
+   awake_n=0; working_n=0; working_names=""
+-  while IFS=$'\t' read -r faculty fid backing me size uuid harness f tm fm pane pline err; do
++  while IFS=$'\t' read -r faculty fid model me size uuid harness f tm fm pane pline err; do
+     [ "${faculty%% *}" = "$SEAT_ROLE" ] || continue
+     awake_n=$((awake_n+1)); domain=${faculty#* }
+     last=$tm; [ "$fm" -gt "$last" ] && last=$fm
+@@ -308,12 +321,12 @@
+   echo "unavailable: no awake seats from MetaflowsWithIds ($(head -c 200 <<<"$LIST" | one_line))"
+ else
+   : > "$TMP/threads.tsv"; : > "$TMP/threads.all"; : > "$TMP/pane-lines"
+-  while IFS=$'\t' read -r faculty fid backing me size uuid harness f tm fm pane pline err; do
++  while IFS=$'\t' read -r faculty fid model me size uuid harness f tm fm pane pline err; do
+     [ "$pline" != - ] && echo "$pline" >> "$TMP/pane-lines"
+-    read -r aspect _ <<<"$backing"
+-    rank=1; [ "$aspect" = Mind ] && rank=0
++    role=${faculty%% *}
++    rank=1; [ "$role" = Code ] && rank=0
+     status=$pane; [ "$status" = - ] && status=no-pane
+-    head="$backing $fid $status"; tail=" [{ $faculty } $me]"
++    head="$faculty $fid $status"; tail=" [$me]"
+     last=$tm; [ "$fm" -gt "$last" ] && last=$fm
+     idle=0; [ "$last" -gt 0 ] && idle=$(mins_ago "$last"); [ "$idle" -lt 0 ] && idle=0
+     if [ "$pane" = "$WORKING_PANE_STATUS" ]; then label="last write ${idle}m"; else label="idle ${idle}m"; fi
+@@ -340,17 +353,21 @@
+ # ---- 6. Idle harnesses (placeholder; another part is added here later) -----------------------
+ echo "### Idle harnesses"
+ proposed=0
+-LOCKS=$(timeout 20 orchestrate 'Observe.Locks' 2>/dev/null)
++LOCKS=$(timeout 20 orchestrate 'Observe' 2>/dev/null)
++case "$LOCKS" in
++  Observed.\[*) ;;
++  *) echo "unavailable: Orchestrate lock observation; no idle harness proposals"; exit 0 ;;
++esac
+ if [ -s "$TMP/threads.tsv" ]; then
+   while IFS=$'\t' read -r rank idle line; do
+-    read -r aspect topic model flow status _ <<<"$line"
+-    addr="$aspect $topic $model"; skip=""
+-    for s in "${STANDING[@]}"; do [ "$s" = "$addr" ] && skip=1; done
++    read -r role domain flow status _ <<<"$line"
++    faculty="$role $domain"; skip=""
++    for s in "${STANDING[@]}"; do [ "$s" = "$faculty" ] && skip=1; done
+     [ -n "$skip" ] && continue
+-    if [ "$idle" -ge "$TAKEDOWN_IDLE_MINUTES" ] && grep -qE "\{ [0-9]+ [^ ]+ $flow " <<<"$LOCKS"; then
+-      echo "kept: { $addr } flow $flow holds an Orchestrate lock; its owner releases it first"; continue; fi
++    if [ "$idle" -ge "$TAKEDOWN_IDLE_MINUTES" ] && grep -qF " $flow [" <<<"$LOCKS"; then
++      echo "kept: { $faculty } flow $flow holds an Orchestrate lock; its owner releases it first"; continue; fi
+     if [ "$idle" -ge "$TAKEDOWN_IDLE_MINUTES" ]; then
+-      echo "TAKE DOWN thread { $addr } flow $flow, $status, idle ${idle}m"; proposed=$((proposed+1)); fi
++      echo "TAKE DOWN thread { $faculty } flow $flow, $status, idle ${idle}m"; proposed=$((proposed+1)); fi
+   done < "$TMP/threads.tsv"
+ fi
+ for sock in "${CODEX_SOCKETS[@]}"; do
+@@ -363,4 +380,4 @@
+       echo "TAKE DOWN app-server thread $id, $st, idle ${m}m, no pane, sub-agent of $parent, socket $sock"; proposed=$((proposed+1)); fi
+   done <<<"$out"
+ done
+-echo "proposed: $proposed (never a STANDING seat, a working thread, a Codex server, or v0670's Nexus, Herdr or curriculum)"
++echo "proposed: $proposed (never a STANDING seat, a working thread, a Codex server, or the default session's Nexus, Herdr or curriculum)"
