@@ -1,0 +1,13 @@
+{
+  "version": "2.5.1",
+  "sources": {
+    "aarch64-linux": {
+      "name": "cli-linux-arm64",
+      "hash": "sha512-2CZ0V0Fd5be4B1K+eh9B8UISg+LxifXlwsiOMGCCgZswYeqVrPLu7XbXA0+WYk/sAAC6sydUer8YJxoEJJwMpA=="
+    },
+    "x86_64-linux": {
+      "name": "cli-linux-x64-baseline",
+      "hash": "sha512-JxxfupVb7E9XwWRkvL8XMy918o0NuBDyoZnEgaBbpjrNiOG6rx4+QNyyNb+iQbFRwuNIGNLCDVzrT6sVQ68Cvg=="
+    }
+  }
+}

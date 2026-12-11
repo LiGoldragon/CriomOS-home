@@ -51,7 +51,7 @@ lib.mkMerge [
 
     home.packages = [
       claudeCodePackage
-      codexCliPackage
+      config.criomos.corePackages.codexLaunch
     ];
 
     # Bypass still asks a human when Claude Code's own safety checks stop a

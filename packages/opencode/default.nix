@@ -1,14 +1,13 @@
 { pkgs, ... }:
-let inherit (pkgs) lib stdenvNoCC fetchurl; in
+let
+  inherit (pkgs) lib stdenvNoCC fetchurl;
+  release = builtins.fromJSON (builtins.readFile ./release.json);
+in
 stdenvNoCC.mkDerivation (final: {
   pname = "opencode";
-  version = "2.4.5";
+  inherit (release) version;
   src = fetchurl (let
-    sources = {
-      x86_64-linux = { name = "cli-linux-x64-baseline"; hash = "sha512-sJn71wR2ue+dbYnmykn8yQ8CCJCp+zRGQA9T0lI5dIiNKDoD41CQCwxwXEpYx8TnjLoZ4yuyeMFNXxRdbe9Z2A=="; };
-      aarch64-linux = { name = "cli-linux-arm64"; hash = "sha512-FmY8zIyPf9D2S6XepCmZPWxkIm6f7KR4Jgj8D5J2XKX4JH1A+pbxgzFDyXLM+haJOJWIukOg7XqIRXog0+hqiA=="; };
-    };
-    source = sources.${stdenvNoCC.hostPlatform.system};
+    source = release.sources.${stdenvNoCC.hostPlatform.system};
   in {
     inherit (source) hash;
     url = "https://registry.npmjs.org/@opencode/${source.name}/-/${source.name}-${final.version}.tgz";
