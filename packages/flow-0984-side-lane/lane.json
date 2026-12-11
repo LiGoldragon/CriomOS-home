@@ -1,0 +1,10 @@
+{
+  "place": "flow-0984",
+  "herdr": {
+    "executable": "/nix/store/9x03bz0q0a978zrzcshrlmmb4fvcmdb6-herdr-0.8.2/bin/herdr",
+    "configuration": ".config/herdr-v0670",
+    "session": "v0670"
+  },
+  "promptReceiptMilliseconds": 60000,
+  "readinessSeconds": 30
+}

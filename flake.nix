@@ -141,6 +141,8 @@
     # The AgentStack daemon and its matched clients, pinned as one Flow main
     # release. The v0670 input above now supplies compatibility clients only.
     flow-0810.url = "github:LiGoldragon/flow";
+    flow-0984-side.url = "github:LiGoldragon/flow";
+    curriculum-0984-side.url = "github:LiGoldragon/Curriculum";
     # flow-mcp for v0670's Claude threads, locked at 5ac537c (0.2.3), the
     # revision whose flow-mcp-signal Flow 0.67.0 serves and whose server Book
     # proved MCP-only send, receive and answer with (eulw). Only Book names
