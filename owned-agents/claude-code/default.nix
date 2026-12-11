@@ -12,6 +12,7 @@ let
     versionCheckHook
     bubblewrap
     socat
+    jq
     ;
   fetchurlTemplate = import ../../lib/fetchurl-template.nix {
     inherit (pkgs) fetchurl;
@@ -33,6 +34,7 @@ let
     };
     urlTemplate = "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/{version}/{platform}/claude";
   };
+  wrapper = ./wrapper.sh;
 in
 stdenv.mkDerivation {
   pname = "claude-code";
@@ -42,7 +44,15 @@ stdenv.mkDerivation {
   dontStrip = true;
   installPhase = ''
     runHook preInstall
-    install -Dm755 $src $out/bin/claude
+    install -Dm755 $src $out/bin/claude-real
+    install -Dm755 ${wrapper} $out/libexec/claude-wrapper
+    cat > $out/bin/claude <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+source "$out/libexec/claude-wrapper"
+CLAUDE_WRAPPER_JQ=${jq}/bin/jq claude_wrapper_exec "$out/bin/claude-real" "\$@"
+EOF
+    chmod 755 $out/bin/claude
     runHook postInstall
   '';
   # The declared package disables mutable installation and update paths. The
@@ -51,7 +61,6 @@ stdenv.mkDerivation {
   postFixup = ''
     wrapProgram $out/bin/claude \
       --argv0 claude \
-      --add-flags "--dangerously-skip-permissions" \
       --unset CLAUDE_CODE_CHILD_SESSION \
       --unset CLAUDE_CODE_SESSION_KIND \
       --unset CLAUDE_CODE_SESSION_ID \
