@@ -101,6 +101,10 @@
     harness.inputs.nixpkgs.follows = "nixpkgs";
 
     codex-harness-nexus.url = "github:LiGoldragon/codex-harness-nexus";
+    # Codex Harness Nexus 0.7.0, line A: the codex-harness-pair launcher and
+    # its clients (modules/home/profiles/min/codex-harness-pair.nix). It
+    # follows no Home input.
+    codex-harness-nexus-070.url = "github:LiGoldragon/codex-harness-nexus/e3c0433c6fcfb67a5c316f466b658a2d339d6e50";
 
     # The book commands (modules/home/profiles/min/book-tools.nix), from
     # makeshift-tools main. It follows no Home input: its commands run on

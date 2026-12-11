@@ -97,6 +97,8 @@ in
     # ~/.local/state/nexus/<place>/: declared once, owned by no Nexus.
     ./profiles/min/nexus-places.nix
     ./profiles/min/codex-harness-nexus.nix
+    # Codex Harness Nexus 0.7.0, line A: one pair launcher; off by default.
+    ./profiles/min/codex-harness-pair.nix
     # The Energy Nexus at its place.
     ./profiles/min/energy-nexus.nix
     # The Communication Nexus at its place: the machine reaching the living
