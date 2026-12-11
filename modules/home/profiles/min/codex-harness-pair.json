@@ -1,0 +1,19 @@
+{
+  "unit": "codex-harness-pair-070",
+  "component": "codex-harness",
+  "place": "main",
+  "textBudget": {
+    "nodeLimit": 1048576,
+    "depthLimit": 64
+  },
+  "threadDatabase": "state_5.sqlite",
+  "subscriberCapacity": 256,
+  "hooks": [
+    "SessionStart",
+    "PermissionRequest",
+    "PostToolUse",
+    "PostCompact"
+  ],
+  "restartDelay": "2s",
+  "startupTimeout": "30s"
+}

@@ -12,6 +12,11 @@
 # The CLIs and the hook client find their place in
 # $XDG_CONFIG_HOME/nexus/codex-harness.datom. The place's directories are
 # declared once by nexus-places.nix.
+#
+# The defaults are data, in codex-harness-pair.json. The flows root is the
+# one the Flow agent stack gives Curriculum as its records directory
+# (flow-agent-stack.json); the thread databases are each Codex home's own
+# thread database, named by the Codex state file in the data.
 {
   config,
   inputs,
@@ -22,6 +27,8 @@
 }:
 let
   cfg = config.criomosHome.codexHarnessPair;
+  data = lib.importJSON ./codex-harness-pair.json;
+  flowAgentStack = lib.importJSON ./flow-agent-stack.json;
   plain = config.criomosHome.codexPlain;
   lineB = config.criomosHome.codexHarness;
   places = config.criomosHome.nexusPlaces;
@@ -30,9 +37,9 @@ let
   packages = inputs.codex-harness-nexus-070.packages.${system};
   pair = packages.pair;
   translator = packages.codex-harness-translator;
-  unit = "codex-harness-pair-070";
+  unit = data.unit;
   # The Component's name, which names its sockets and its CLI configuration.
-  component = "codex-harness";
+  component = data.component;
   runtime = "%t/nexus/${cfg.place}";
   state = "%S/nexus/${cfg.place}";
   place = lib.escapeShellArg "{ «${cfg.place}» «${runtime}» «${state}» }";
@@ -78,7 +85,7 @@ let
     ${lib.concatMapStringsSep "\n" (setting: "apply ${lib.escapeShellArg setting}") settings}
   '';
   absolutePath = lib.types.strMatching "/[^«»\n\r]*";
-  hookNames = [ "SessionStart" "PermissionRequest" "PostToolUse" "PostCompact" ];
+  hookNames = data.hooks;
 in
 {
   options.criomosHome.codexHarnessPair = {
@@ -89,25 +96,25 @@ in
     };
     place = lib.mkOption {
       type = lib.types.strMatching "[a-z][a-z0-9-]*";
-      default = "main";
+      default = data.place;
       description = "The declared Nexus place used by the pair and all clients.";
     };
     textBudget = {
       nodeLimit = lib.mkOption {
         type = lib.types.ints.positive;
-        default = 1048576;
+        default = data.textBudget.nodeLimit;
         description = "TextBudget node limit kept by the Nexus; by default the pair launcher's own bootstrap limit.";
       };
       depthLimit = lib.mkOption {
         type = lib.types.ints.positive;
-        default = 64;
+        default = data.textBudget.depthLimit;
         description = "TextBudget depth limit kept by the Nexus; by default the pair launcher's own bootstrap limit.";
       };
     };
     flowsRoot = lib.mkOption {
       type = absolutePath;
-      default = "${config.home.homeDirectory}/primary/flows";
-      defaultText = lib.literalExpression ''"''${config.home.homeDirectory}/primary/flows"'';
+      default = "${config.home.homeDirectory}/${flowAgentStack.curriculum.recordsDirectory}";
+      defaultText = lib.literalExpression ''"''${config.home.homeDirectory}/''${(lib.importJSON ./flow-agent-stack.json).curriculum.recordsDirectory}"'';
       description = "The flows root the identity producer claims a Codex session's flow in (--flows-root).";
     };
     identityProducer = lib.mkOption {
@@ -130,12 +137,13 @@ in
     };
     threadDatabases = lib.mkOption {
       type = lib.types.listOf absolutePath;
-      default = [ ];
+      default = map (home: "${home}/${data.threadDatabase}") cfg.codexHomes;
+      defaultText = lib.literalExpression ''map (home: "''${home}/''${(lib.importJSON ./codex-harness-pair.json).threadDatabase}") codexHomes'';
       description = "Read-only Codex thread databases used to locate a rollout absent from the hook, in order; empty asks none.";
     };
     subscriberCapacity = lib.mkOption {
       type = lib.types.ints.positive;
-      default = 256;
+      default = data.subscriberCapacity;
       description = "Capacity of each subscription the Nexus publishes.";
     };
     hooks = lib.mkOption {
@@ -157,12 +165,12 @@ in
     };
     restartDelay = lib.mkOption {
       type = lib.types.str;
-      default = "2s";
+      default = data.restartDelay;
       description = "Delay after failure before the pair is restarted.";
     };
     startupTimeout = lib.mkOption {
       type = lib.types.str;
-      default = "30s";
+      default = data.startupTimeout;
       description = "Systemd deadline for the sockets and the whole configuration, hook installation included.";
     };
   };
