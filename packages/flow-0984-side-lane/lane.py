@@ -48,10 +48,11 @@ class Lane:
         self.flow_unit = f"flow-nexus-{self.name}.service"
         self.curriculum_unit = f"curriculum-{self.name}.service"
 
-    def run_unit(self, unit, runtime, properties, environment, executable, *args):
+    def run_unit(self, unit, runtime_directories, properties, environment, executable, *args):
         command = [
             self.config["systemdRun"], "--user", "--collect", f"--unit={unit}",
-            f"--property=RuntimeDirectory={runtime}", "--property=RuntimeDirectoryMode=0700",
+            f"--property=RuntimeDirectory={' '.join(runtime_directories)}",
+            "--property=RuntimeDirectoryMode=0700",
             "--property=UMask=0077",
             *(f"--property={value}" for value in properties),
             self.config["env"], "-i",
@@ -132,7 +133,9 @@ class Lane:
 
         psyche, mind, field = contexts
         self.run_unit(
-            self.curriculum_unit, self.curriculum_runtime_name, ["Type=exec"],
+            self.curriculum_unit,
+            (self.curriculum_runtime_name, str(self.curriculum_socket.parent.relative_to(self.user_runtime))),
+            ["Type=exec"],
             self.environment() | {
                 "XDG_RUNTIME_DIR": str(self.curriculum_runtime),
                 "CURRICULUM_CONTEXT_LAYOUT": "2",
@@ -151,7 +154,7 @@ class Lane:
                 raise ValueError(f"Curriculum did not bind {self.curriculum_socket}; inspect before retrying")
             time.sleep(0.1)
         self.run_unit(
-            self.flow_unit, self.runtime_name,
+            self.flow_unit, (self.runtime_name,),
             ["Type=notify", "NotifyAccess=main", f"Requires={self.curriculum_unit}", f"After={self.curriculum_unit}"],
             self.environment() | {
                 "XDG_RUNTIME_DIR": str(self.runtime),
