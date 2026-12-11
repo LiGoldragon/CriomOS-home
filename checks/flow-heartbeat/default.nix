@@ -1,7 +1,9 @@
 { inputs, pkgs, ... }:
 # The Flow heartbeat evaluates to no unit by default, enables itself for the
 # user li on ouranos alone, and renders the Operator beat and, when enabled on
-# its own, the held outside watcher as the hand-made units they replace.
+# its own, the held outside watcher as the hand-made units they replace. The
+# beat's Notice names the reader built from configuration, by its path and by
+# the SHA-256 the built file has.
 let
   inherit (pkgs) lib;
   # Regex-based string predicates refuse store-path context; compare text only.
@@ -44,6 +46,9 @@ let
       };
       modules = [
         ../../modules/home/core-packages.nix
+        ../../modules/home/builder-cargo.nix
+        ../../modules/home/profiles/min/codex-current.nix
+        ../../modules/home/profiles/min/field-monitoring.nix
         ../../modules/home/profiles/min/codex-next.nix
         ../../modules/home/profiles/min/default.nix
         ../../modules/home/profiles/min/flow-heartbeat.nix
@@ -89,6 +94,24 @@ let
       userName = "li";
       extraModule.criomosHome.flowHeartbeat.enable = true;
     }).config;
+  # The place flow-agent-stack.nix gives the heartbeat: main's stable client.
+  onMain =
+    (mkHome {
+      nodeName = "ouranos";
+      userName = "li";
+      extraModule.criomosHome.flowHeartbeat.nexus = {
+        configHome = "/home/li/.config";
+        clientDirectory = "/home/li/.local/state/nexus/main/current/bin";
+        journalIdentifier = "field-operator-heartbeat-main";
+      };
+    }).config;
+  # Another user's reader holds none of li's values.
+  forGuest =
+    (mkHome {
+      nodeName = "ouranos";
+      userName = "guest";
+      extraModule.criomosHome.flowHeartbeat.enable = true;
+    }).config;
   watching =
     (mkHome {
       nodeName = "ouranos";
@@ -105,12 +128,19 @@ let
     plain watching.xdg.configFile."flow-outside-watcher/config.json".text
   );
 
-  # The heartbeat Notice, with an observable ledger entry (Direction Code, mzz9).
-  expectedNotice = "Run one heartbeat as role:heartbeat:0 says. Record delivery of this Notice and its request ID in /home/li/primary/flows/heartbeat/ledger.md. Report to direction as the role requires; this Notice asks for no answer.";
+  # The heartbeat Notice, with an observable ledger entry (Direction Code, mzz9),
+  # naming the reader Heartbeat runs and the digest it states for it.
+  reader = onMain.criomosHome.flowHeartbeat.reader;
+  stated = builtins.match ".*READ=([^,]*), SHA-256 ([0-9a-f]{64}),.*" (plain onMain.criomosHome.flowHeartbeat.operatorBeat.notice);
+  statedReader = if stated == null then "" else builtins.elemAt stated 0;
+  statedDigest = if stated == null then "" else builtins.elemAt stated 1;
+  expectedNotice = "Run one heartbeat as role:heartbeat:0 says, with READ=${plain "${reader}"}, SHA-256 ${statedDigest}, its settings read from /home/li/primary/flows/heartbeat/settings.datom and Flow's Configuration. Run that reader, never the workspace read.sh. Record delivery of this Notice and its request ID in /home/li/primary/flows/heartbeat/ledger.md. Report to direction as the role requires; this Notice asks for no answer.";
+  beatExecStart = client: "\"${client}\" \"Send.{ { Operation Heartbeat } Notice.«${expectedNotice}» }\"";
   nextClient = "/home/li/.local/state/nexus/v0810/current/bin/flow";
   nextEnvironment = "\"XDG_CONFIG_HOME=/home/li/.config/nexus-v0810\"";
   nextJournalIdentifier = "field-operator-heartbeat-next";
-  expectedBeatExecStart = "\"${nextClient}\" \"Send.{ { Operation Heartbeat } Notice.«${expectedNotice}» }\"";
+  mainClient = "/home/li/.local/state/nexus/main/current/bin/flow";
+  mainServices = onMain.systemd.user.services;
 
   checks = [
     {
@@ -141,10 +171,21 @@ let
     }
     {
       ok =
-        (plain (text services.field-operator-heartbeat.Service.ExecStart)) == expectedBeatExecStart
+        (plain (text services.field-operator-heartbeat.Service.ExecStart)) == beatExecStart nextClient
         && (text services.field-operator-heartbeat.Service.Environment) == nextEnvironment
         && (text services.field-operator-heartbeat.Service.SyslogIdentifier) == nextJournalIdentifier;
       msg = "the Operator beat does not send the Notice to Operation Heartbeat";
+    }
+    {
+      ok =
+        (plain (text mainServices.field-operator-heartbeat.Service.ExecStart)) == beatExecStart mainClient
+        && (text mainServices.field-operator-heartbeat.Service.Environment) == "\"XDG_CONFIG_HOME=/home/li/.config\""
+        && (text mainServices.field-operator-heartbeat.Service.SyslogIdentifier) == "field-operator-heartbeat-main";
+      msg = "the Operator beat on main's place does not send the Notice through main's stable client";
+    }
+    {
+      ok = statedReader == plain "${reader}" && hasPrefix "/nix/store/" statedReader;
+      msg = "the beat's Notice does not name the reader this Home builds";
     }
     {
       ok =
@@ -192,5 +233,17 @@ else
     ${pkgs.python3}/bin/python3 -B ${./next_route.py} \
       ${../../modules/home/profiles/min/flow-heartbeat/watcher.py} \
       ${pkgs.writeText "flow-heartbeat-config.json" (builtins.toJSON settings)}
+    # The reader the Notice names is the file whose digest it states, with
+    # every value filled, Home's Herdr and the Flow seat's Codex in it, and
+    # another user's reader holds none of li's values.
+    echo "${statedDigest}  ${reader}" | ${pkgs.coreutils}/bin/sha256sum --check --strict
+    test -x ${reader}
+    ${pkgs.stdenv.shellDryRun} ${reader}
+    if ${pkgs.gnugrep}/bin/grep -nE '@[A-Za-z]+@' ${reader}; then exit 1; fi
+    ${pkgs.gnugrep}/bin/grep -qxF 'HERDR=${onMain.criomosHome.herdr.package}/bin/herdr      # Herdr; the session and its root are Flow'"'"'s, read from its Configuration' ${reader}
+    ${pkgs.gnugrep}/bin/grep -qxF 'CODEX_BIN=${onMain.criomosHome.codexAppServers.flowSeatServer.package}/bin/codex' ${reader}
+    ${pkgs.gnugrep}/bin/grep -qxF 'CODEX_SOCKETS=(${onMain.criomosHome.codexAppServers.flowSeatServer.socket})' ${reader}
+    ${pkgs.gnugrep}/bin/grep -qxF 'HERE=/home/li/primary/flows/heartbeat' ${reader}
+    if ${pkgs.gnugrep}/bin/grep -nE '/home/li/|github\.com/li$' ${forGuest.criomosHome.flowHeartbeat.reader}; then exit 1; fi
     touch $out
   ''

@@ -16,6 +16,11 @@
 # and user that ran them by hand. The outside watcher is held: Flow 0.98 has
 # no Answer query for it to read (444k), so it is declared only when enabled
 # on its own, and its fate is Direction Code's.
+#
+# The beat names the reader Heartbeat runs (role:heartbeat:0's READ): the
+# workspace reader's text with each host value filled from this Home's
+# configuration, written to the store, and named in the Notice by its path
+# and its SHA-256.
 let
   inherit (lib)
     concatStringsSep
@@ -37,6 +42,33 @@ let
     install -Dm755 ${scriptDirectory}/herdr-v0670 $out/bin/herdr-v0670
   '';
   configFileName = "flow-outside-watcher/config.json";
+
+  # Each @name@ of the reader's text and the configuration that fills it.
+  # Flow's Herdr session and its root are not here: the reader takes them from
+  # Flow's own Configuration.
+  codexSeat = config.criomosHome.codexAppServers.flowSeatServer;
+  readerValues = {
+    workspace = config.criomosHome.fieldMonitoring.primaryRoot;
+    directory = cfg.directory;
+    ledger = ledger;
+    code = "${home}/${config.criomosHome.builderCargo.tree}";
+    gitFallback = "${config.programs.git.settings.ghq.root}/github.com/${user.githubId}";
+    codexSessions = "${home}/.codex*/sessions";
+    claudeProjects = "${home}/.claude/projects";
+    codexBin = "${codexSeat.package}/bin/codex";
+    codexSocket = codexSeat.socket;
+    herdr = "${config.criomosHome.herdr.package}/bin/herdr";
+  };
+  readerText =
+    lib.replaceStrings (map (name: "@${name}@") (lib.attrNames readerValues)) (lib.attrValues readerValues)
+      (builtins.readFile (scriptDirectory + "/read.sh"));
+  reader = pkgs.writeTextFile {
+    name = "flow-heartbeat-read";
+    text = readerText;
+    executable = true;
+    checkPhase = ''${pkgs.stdenv.shellDryRun} "$target"'';
+  };
+  ledger = "${cfg.directory}/ledger.md";
 
   # The text of one systemd command-line word: quoted, with the characters
   # systemd reads inside quotes (backslash, quote, specifier, variable) escaped.
@@ -183,6 +215,21 @@ in
   options.criomosHome.flowHeartbeat = {
     enable = mkEnableOption "the Operator beat timer and the outside watcher timer of the Flow Nexus";
 
+    directory = mkOption {
+      type = types.str;
+      default = "${config.criomosHome.fieldMonitoring.primaryRoot}/flows/heartbeat";
+      defaultText = lib.literalExpression ''"''${config.criomosHome.fieldMonitoring.primaryRoot}/flows/heartbeat"'';
+      description = "The heartbeat's directory in the workspace: its ledger, and the settings.datom and codex-loaded.py its reader reads.";
+    };
+
+    reader = mkOption {
+      type = types.package;
+      readOnly = true;
+      default = reader;
+      defaultText = lib.literalMD "the workspace reader's text, its host values filled from this Home's configuration";
+      description = "The reader the beat's Notice names: the executable Heartbeat runs as READ.";
+    };
+
     nexus = {
       clientDirectory = mkOption {
         type = types.str;
@@ -214,8 +261,8 @@ in
       };
       notice = mkOption {
         type = types.str;
-        default = "Run one heartbeat as role:heartbeat:0 says. Record delivery of this Notice and its request ID in ${home}/primary/flows/heartbeat/ledger.md. Report to direction as the role requires; this Notice asks for no answer.";
-        defaultText = lib.literalExpression ''"Run one heartbeat as role:heartbeat:0 says. Record delivery of this Notice and its request ID in ''${config.home.homeDirectory}/primary/flows/heartbeat/ledger.md, ..."'';
+        default = "Run one heartbeat as role:heartbeat:0 says, with READ=${reader}, SHA-256 ${builtins.hashString "sha256" readerText}, its settings read from ${cfg.directory}/settings.datom and Flow's Configuration. Run that reader, never the workspace read.sh. Record delivery of this Notice and its request ID in ${ledger}. Report to direction as the role requires; this Notice asks for no answer.";
+        defaultText = lib.literalExpression ''"Run one heartbeat as role:heartbeat:0 says, with READ=''${config.criomosHome.flowHeartbeat.reader}, SHA-256 ..., ..."'';
         description = "Text of the Notice the beat sends.";
       };
     };
