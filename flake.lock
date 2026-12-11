@@ -994,11 +994,11 @@
         "base": "base_5"
       },
       "locked": {
-        "lastModified": 1796978055,
-        "narHash": "sha256-FNTJVGz3g1s8Sm/VTc7wg5Kkz8q03nyiUBtzXwe07dk=",
+        "lastModified": 1796981243,
+        "narHash": "sha256-V+4KYbgcRp833zchgpTb932WbVlJSchQI+aGgflYRPs=",
         "owner": "LiGoldragon",
         "repo": "Curriculum",
-        "rev": "b162075882b91e71cd595b3fcadf933acdf8a489",
+        "rev": "be0887e5018fc030dc382ec59ca0c89d1d94e846",
         "type": "github"
       },
       "original": {
