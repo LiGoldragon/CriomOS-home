@@ -246,7 +246,13 @@ def system_guard(label: str, rebooted: bool = False, attempted: bool = False) ->
     hm = hm_state()
     print(f"-- system guard ({label})\n   harness-update.timer: {hu}\n   home-manager-li.service: {hm}")
     check(hu["active"] == "inactive", f"{label}: {HU_TIMER} is inactive")
-    check(hu["last"] == hu0["last"], f"{label}: LastTriggerUSec unchanged ({hu0['last']!r} -> {hu['last']!r})")
+    if rebooted:
+        # A new manager loads a timer's last trigger only when the timer starts
+        # (systemd v262, timer_start): a held timer reads it blank in the new
+        # boot, and the stamp below is what carries across the reboot.
+        check(hu["last"] in ("", "n/a"), f"{label}: LastTriggerUSec is blank in the new boot, no trigger ({hu0['last']!r} -> {hu['last']!r})")
+    else:
+        check(hu["last"] == hu0["last"], f"{label}: LastTriggerUSec unchanged ({hu0['last']!r} -> {hu['last']!r})")
     check(hu["stamp"] == hu0["stamp"], f"{label}: the stamp's mtime is unchanged ({hu0['stamp']} -> {hu['stamp']})")
     check(hu["lines"] == hu0["lines"], f"{label}: the harness-update log gained no line ({hu0['lines']} -> {hu['lines']})")
     check(system_drop_in(HU_TIMER) and f"{SYSTEM_CONTROL}/{HU_TIMER}.d/{DROP_IN}" in hu["dropins"].split(" "),
