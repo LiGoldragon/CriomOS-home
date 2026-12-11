@@ -11,8 +11,11 @@
 # declared by nexus-places.nix, so the unit names no RuntimeDirectory or
 # StateDirectory and is ordered after the unit that makes the place.
 #
-# The clients are on PATH: communication and communication-meta, each taking
-# one datom. Their place is read from ~/.config/nexus/communication.datom,
+# The clients are on PATH: communication, communication-meta and
+# communication-mcp, each taking one datom. communication-mcp is the MCP
+# server a thread without a shell reaches the Nexus through; its one datom
+# holds its tool's texts, given by whatever starts it (Flow, once it hands
+# configured MCP servers to its threads). Their place is read from ~/.config/nexus/communication.datom,
 # `{ <place> }`, declared here. The Nexus's configuration (the credential's
 # GoPass path and its reader, the living's Matrix id, the Flow program, the
 # timings, the choosing) is state in its memory, set through
@@ -44,7 +47,7 @@ let
   # only under the unit below.
   clients = pkgs.runCommand "communication-nexus-clients" { } ''
     mkdir -p $out/bin
-    for client in communication communication-meta; do
+    for client in communication communication-meta communication-mcp; do
       ln -s ${package}/bin/$client $out/bin/$client
     done
   '';
@@ -81,7 +84,7 @@ in
       type = lib.types.package;
       readOnly = true;
       default = clients;
-      description = "communication and communication-meta, on PATH.";
+      description = "communication, communication-meta and communication-mcp, on PATH.";
     };
   };
 

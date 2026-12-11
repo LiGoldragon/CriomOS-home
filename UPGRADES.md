@@ -1,5 +1,14 @@
 # Upgrades
 
+## Communication Nexus 0.2.1 at main
+
+The `communication-nexus` input moves from 0.1.0 (581bf83) to 0.2.1
+(f7a088d). Every target is now the faculty name alone, `{ Role Domain }`
+(0.2.0), and `communication-mcp`, its MCP server for threads without a shell,
+comes onto PATH beside `communication` and `communication-meta` (0.2.1). 0.1.0
+was never activated, so no store of it exists to upgrade. The unit, its
+place and its settings are unchanged.
+
 ## Communication Nexus 0.1.0 at main
 
 A new unit, `communication-nexus`, runs the Communication Nexus pair
