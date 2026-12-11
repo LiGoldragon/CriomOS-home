@@ -13,6 +13,7 @@ let
   flowThreadsPython = pkgs.python3.withPackages (packages: [ packages.websockets ]);
   flowThreads = pkgs.writeShellScriptBin "flow-threads" ''
     unset PYTHONPATH
+    export FLOW_THREADS_HERDR=${lib.escapeShellArg "${config.criomosHome.herdr.package}/bin/herdr"}
     exec ${flowThreadsPython}/bin/python3 -s ${../../../../lib/flow-threads.py} "$@"
   '';
   claudeAgentDescription = ../../../../lib/claude-flow-agent-description;

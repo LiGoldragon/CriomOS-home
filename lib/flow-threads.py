@@ -19,6 +19,8 @@ import uuid
 MAX_FRAME = 1024 * 1024
 MAX_THREADS = 32
 CLIENTS = Path.home() / ".local/bin"
+# Home's Herdr, which the flow-threads wrapper names.
+HERDR = os.environ["FLOW_THREADS_HERDR"]
 MODELS = {"Fable", "Opus", "Sonnet", "Haiku", "Astra", "Sol", "Luna", "Terra"}
 HEAD = re.compile(r"([A-Z][A-Za-z0-9]*)\.")
 FACULTY_WORD = re.compile(r"[A-Z][A-Za-z0-9]*")
@@ -386,7 +388,7 @@ def codex_activity(native_id, snapshots):
 
 def claude_agents(session):
     try:
-        answer = subprocess.run([CLIENTS / "herdr", "--session", session, "agent", "list"],
+        answer = subprocess.run([HERDR, "--session", session, "agent", "list"],
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                 timeout=3, check=True)
         if len(answer.stdout) > MAX_FRAME:
