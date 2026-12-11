@@ -9,9 +9,9 @@
 # names no RuntimeDirectory or StateDirectory and is ordered after the unit
 # that makes the place.
 #
-# A pair ended by a signal leaves its sockets behind, and binding over them
-# fails; the unit clears its own four before each start and after each stop,
-# and nothing else at the place.
+# A pair ended by a signal leaves its sockets behind; the pair reclaims them
+# itself at its next start (translator-serving 0.9.6 and nexus-serving
+# 0.10.1, Curriculum 0.4.3), so the unit clears nothing at the place.
 #
 # The pair reads nothing from the environment. Its settings are a
 # deployment, compiled here from the declared settings and written into the
@@ -65,10 +65,6 @@ let
   );
   deployment = pkgs.runCommand "curriculum-${cfg.place}-deployment" { passthru = { inherit settings; }; } ''
     ${program "compileDeployment"} < ${settings} > $out
-  '';
-  clearSockets = pkgs.writeShellScript "clear-curriculum-sockets" ''
-    cd -- "$1"
-    ${pkgs.coreutils}/bin/rm -f -- ${lib.escapeShellArgs data.sockets}
   '';
   clients = pkgs.runCommand "curriculum-clients" { } ''
     mkdir -p $out/bin
@@ -179,12 +175,8 @@ in
       Service = {
         Type = "exec";
         UMask = "0077";
-        ExecStartPre = [
-          "${clearSockets} ${runtime}"
-          "${pkgs.coreutils}/bin/install -m 0600 -T ${deployment} ${state}/${data.deploymentFile}"
-        ];
+        ExecStartPre = "${pkgs.coreutils}/bin/install -m 0600 -T ${deployment} ${state}/${data.deploymentFile}";
         ExecStart = launch;
-        ExecStopPost = "${clearSockets} ${runtime}";
         Restart = "on-failure";
         RestartSec = data.restartDelay;
       };

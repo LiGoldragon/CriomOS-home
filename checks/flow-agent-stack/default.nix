@@ -147,14 +147,15 @@ assert
     (curriculumProgram "translator")
     "10000 8388608 25 1048576 64"
   ]);
-# Its own four sockets are cleared before each start and after each stop,
-# and its deployment is in the place's state before each start.
+# The pair reclaims its own sockets, so the unit clears none; its
+# deployment is in the place's state before each start, and nothing runs
+# after a stop.
 assert matching stack.criomosHome.nexusPlaces.unit stack.systemd.user.services.${curriculum.unit}.Unit.After;
-assert lib.hasSuffix " %t/nexus/${data.place}" (builtins.head (strings curriculumService.ExecStartPre));
-assert strings curriculumService.ExecStopPost == [ (builtins.head (strings curriculumService.ExecStartPre)) ];
+assert builtins.length (strings curriculumService.ExecStartPre) == 1;
 assert
   lib.hasSuffix "-T ${plain curriculum.deployment} %S/nexus/${data.place}/${curriculumData.deploymentFile}"
     (lib.last (strings curriculumService.ExecStartPre));
+assert !(curriculumService ? ExecStopPost);
 # The settings name links that outlive a generation, each pointing at this
 # generation's program and file.
 assert linkTarget (curriculumLink "refreshProgram") == plain (toString curriculum.refreshProgram);

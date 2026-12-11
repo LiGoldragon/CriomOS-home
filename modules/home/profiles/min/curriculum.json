@@ -19,12 +19,6 @@
     "nodeLimit": 1048576,
     "depthLimit": 64
   },
-  "sockets": [
-    "curriculum.sock",
-    "curriculum-meta.sock",
-    "curriculum-translator.sock",
-    "curriculum-meta-translator.sock"
-  ],
   "deploymentFile": "curriculum.deployment",
   "clientConfiguration": "nexus/curriculum.datom",
   "settingLinks": {
