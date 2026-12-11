@@ -1,0 +1,13 @@
+{
+  "name": "communication-071-side-lane",
+  "unit": "communication-nexus-071",
+  "place": "main",
+  "stateRoot": ".local/state/nexus",
+  "runtimeRoot": "nexus",
+  "targetRuntime": "/run/user/1001",
+  "socketVariable": "FLOW_SOCKET",
+  "referenced": {
+    "faculty": [ "Direction", "System" ],
+    "place": "flow-0984"
+  }
+}

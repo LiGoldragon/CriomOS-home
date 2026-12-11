@@ -142,6 +142,7 @@
     # release. The v0670 input above now supplies compatibility clients only.
     flow-0810.url = "github:LiGoldragon/flow";
     flow-0984-side.url = "github:LiGoldragon/flow";
+    communication-071-side.url = "github:LiGoldragon/communication-nexus";
     curriculum-0984-side.url = "github:LiGoldragon/Curriculum";
     # flow-mcp for v0670's Claude threads, locked at 5ac537c (0.2.3), the
     # revision whose flow-mcp-signal Flow 0.67.0 serves and whose server Book
