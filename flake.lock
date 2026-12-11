@@ -621,11 +621,11 @@
         "ethos": "ethos"
       },
       "locked": {
-        "lastModified": 1796957032,
-        "narHash": "sha256-rFZ+T84cO7/fYbO0VYX90b+Ha21vALYn/2rQm1TLmzw=",
+        "lastModified": 1796959785,
+        "narHash": "sha256-HTnhvaTbfSQ+TDjomXJeMNfQbarJUMYdzf8S34P157k=",
         "owner": "LiGoldragon",
         "repo": "communication-nexus",
-        "rev": "756e92209b7452521388a9c8a9e72ed8f71a67a6",
+        "rev": "5c0973079debd239d8f44d049a5a59a6b6c922dd",
         "type": "github"
       },
       "original": {
