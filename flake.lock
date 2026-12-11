@@ -313,11 +313,11 @@
         "nixpkgs": "nixpkgs_5"
       },
       "locked": {
-        "lastModified": 1796879193,
-        "narHash": "sha256-K0F++WiSOmG7M4KnHELvr4MCivBhC9D3FCEZ5DnVVI4=",
+        "lastModified": 1796936119,
+        "narHash": "sha256-vn+hApG2/U6m1fxvFYWDbzq4mUkh2uRDGQfDiII2O6Q=",
         "owner": "LiGoldragon",
         "repo": "build-base",
-        "rev": "c39451d0b28f5e0a5fd010d443b7f4d4301f4b17",
+        "rev": "052246fbc907dffd69c8bf5c66845d35c5d76e90",
         "type": "github"
       },
       "original": {
@@ -994,11 +994,11 @@
         "base": "base_5"
       },
       "locked": {
-        "lastModified": 1796879317,
-        "narHash": "sha256-qUMq9qBYro3fK1KmgLJF1gJQTSYoChgr6UljkCuoDX8=",
+        "lastModified": 1796936222,
+        "narHash": "sha256-7ZCvNwU0B+MswtEv/tSBiVH+hhFaKGq5B+BeSNJyVVk=",
         "owner": "LiGoldragon",
         "repo": "Curriculum",
-        "rev": "d7b6729141acd6f7e582379284e54acd48d92ed1",
+        "rev": "9fa7402e41683d373375ffe5c64a467deb45c40e",
         "type": "github"
       },
       "original": {
