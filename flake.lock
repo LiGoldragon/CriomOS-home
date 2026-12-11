@@ -2937,11 +2937,11 @@
         "tree-sitter-ethos": "tree-sitter-ethos"
       },
       "locked": {
-        "lastModified": 1796976559,
-        "narHash": "sha256-VTE44By7T6OXm1wrgMzmjLCPet4Yl1p13OSyTwh57w8=",
+        "lastModified": 1796983382,
+        "narHash": "sha256-OXucWTuZRoqA2bacfPyrCWiTpJS2D/BRP84IU4tI4R0=",
         "owner": "LiGoldragon",
         "repo": "makeshift-tools",
-        "rev": "4be52da3c717a9742eaf8c8ac26b83fe8c35bcd5",
+        "rev": "9b757a2e5a83248395dbf645577c20ae17312173",
         "type": "github"
       },
       "original": {
