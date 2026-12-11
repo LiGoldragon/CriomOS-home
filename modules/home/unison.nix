@@ -63,8 +63,11 @@ in
     };
     remoteProgram = lib.mkOption {
       type = lib.types.str;
-      default = "/run/current-system/sw/bin/unison";
-      description = "Declared Unison executable on the replica.";
+      # CriomOS declares the program in this user's own environment on the
+      # replica (users.users.<name>.packages), never system-wide.
+      default = "/etc/profiles/per-user/${user.name}/bin/unison";
+      defaultText = lib.literalExpression ''"/etc/profiles/per-user/''${user.name}/bin/unison"'';
+      description = "Unison executable on the replica, in the user's own environment there.";
     };
     knownHostsFile = lib.mkOption {
       type = lib.types.strMatching "[^[:space:]]+";

@@ -73,7 +73,7 @@ pkgs.runCommand "unison-user-module-contract"
     grep -Fx 'batch = true' ${profile}
     grep -Fx 'prefer = /home/example/code' ${profile}
     grep -Fx 'times = false' ${profile}
-    grep -Fx 'servercmd = /run/current-system/sw/bin/unison' ${profile}
+    grep -Fx 'servercmd = /etc/profiles/per-user/example/bin/unison' ${profile}
     grep -F -- '-oBatchMode=yes' ${profile}
     grep -F -- '-oIdentityAgent=SSH_AUTH_SOCK' ${profile}
     grep -F -- '-oStrictHostKeyChecking=yes' ${profile}
