@@ -1,6 +1,6 @@
 { inputs, pkgs, ... }:
-# The Flow heartbeat evaluates to no unit by default, enables itself for the
-# user li on ouranos alone, and renders the Operator beat and, when enabled on
+# The Flow heartbeat evaluates to no unit by default, enables itself for a user
+# whose capabilities hold the heartbeat capability alone, and renders the Operator beat and, when enabled on
 # its own, the held outside watcher as the hand-made units they replace. The
 # beat's Notice names the reader built from configuration, by its path and by
 # the SHA-256 the built file has.
@@ -14,10 +14,14 @@ let
   text =
     value:
     if builtins.isList value then lib.concatStringsSep " " (map toString value) else toString value;
+  # The capability that enables the heartbeat, as the module reads it.
+  heartbeat = (lib.importJSON ../../modules/home/profiles/min/flow-heartbeat.json).capability;
+  # Every fixture is on the one node; only the capabilities decide.
+  nodeName = "ouranos";
   mkHome =
     {
-      nodeName,
       userName,
+      capabilities,
       extraModule ? { },
     }:
     inputs.home-manager.lib.homeManagerConfiguration {
@@ -25,7 +29,7 @@ let
       extraSpecialArgs = {
         inherit inputs;
         user = {
-          capabilities = [ ];
+          inherit capabilities;
           size = "Min";
           useColemak = false;
           hasPublicKey = false;
@@ -73,32 +77,33 @@ let
       name: config.systemd.user.services ? ${name} || config.systemd.user.timers ? ${name}
     ) units;
 
-  onOuranos =
+  withHeartbeat =
     (mkHome {
-      nodeName = "ouranos";
       userName = "li";
+      capabilities = [ heartbeat ];
     }).config;
-  onOtherNode =
+  withoutCapability =
     (mkHome {
-      nodeName = "tiamat";
       userName = "li";
+      capabilities = [ ];
     }).config;
-  forOtherUser =
+  # Another capability, the agent stack's among them, enables nothing here.
+  withAgentStack =
     (mkHome {
-      nodeName = "ouranos";
-      userName = "guest";
+      userName = "li";
+      capabilities = [ "AgentStack" ];
     }).config;
   forced =
     (mkHome {
-      nodeName = "tiamat";
       userName = "li";
+      capabilities = [ ];
       extraModule.criomosHome.flowHeartbeat.enable = true;
     }).config;
   # The place flow-agent-stack.nix gives the heartbeat: main's stable client.
   onMain =
     (mkHome {
-      nodeName = "ouranos";
       userName = "li";
+      capabilities = [ heartbeat ];
       extraModule.criomosHome.flowHeartbeat.nexus = {
         configHome = "/home/li/.config";
         clientDirectory = "/home/li/.local/state/nexus/main/current/bin";
@@ -108,20 +113,20 @@ let
   # Another user's reader holds none of li's values.
   forGuest =
     (mkHome {
-      nodeName = "ouranos";
       userName = "guest";
+      capabilities = [ ];
       extraModule.criomosHome.flowHeartbeat.enable = true;
     }).config;
   watching =
     (mkHome {
-      nodeName = "ouranos";
       userName = "li";
+      capabilities = [ heartbeat ];
       extraModule.criomosHome.flowHeartbeat.watcher.enable = true;
     }).config;
 
   beat = "field-operator-heartbeat";
-  services = onOuranos.systemd.user.services;
-  timers = onOuranos.systemd.user.timers;
+  services = withHeartbeat.systemd.user.services;
+  timers = withHeartbeat.systemd.user.timers;
   watcherServices = watching.systemd.user.services;
   watcherTimers = watching.systemd.user.timers;
   settings = builtins.fromJSON (
@@ -144,19 +149,19 @@ let
 
   checks = [
     {
-      ok = declared onOtherNode == [ ] && declared forOtherUser == [ ];
-      msg = "the Flow heartbeat is declared for a host or user other than ouranos and li";
+      ok = declared withoutCapability == [ ] && declared withAgentStack == [ ];
+      msg = "the Flow heartbeat is declared for a user without the heartbeat capability";
     }
     {
-      ok = declared onOuranos == [ beat ] && declared forced == [ beat ] && declared watching == units;
-      msg = "the Flow heartbeat is missing for li on ouranos or when enabled explicitly";
+      ok = declared withHeartbeat == [ beat ] && declared forced == [ beat ] && declared watching == units;
+      msg = "the Flow heartbeat is missing for a user with the heartbeat capability or when enabled explicitly";
     }
     {
-      ok = !(onOuranos.xdg.configFile ? "flow-outside-watcher/config.json");
+      ok = !(withHeartbeat.xdg.configFile ? "flow-outside-watcher/config.json");
       msg = "the held outside watcher is declared without its own enable";
     }
     {
-      ok = !(onOtherNode.home.activation ? flowHeartbeatHandMadeUnits);
+      ok = !(withoutCapability.home.activation ? flowHeartbeatHandMadeUnits);
       msg = "hand-made-unit removal present while the heartbeat is off";
     }
     {
@@ -214,9 +219,9 @@ let
     }
     {
       ok =
-        onOuranos.home.activation ? flowHeartbeatHandMadeUnits
-        && hasInfix "field-operator-heartbeat.timer" onOuranos.home.activation.flowHeartbeatHandMadeUnits.data
-        && hasInfix "flow-outside-watcher/config.json" onOuranos.home.activation.flowHeartbeatHandMadeUnits.data;
+        withHeartbeat.home.activation ? flowHeartbeatHandMadeUnits
+        && hasInfix "field-operator-heartbeat.timer" withHeartbeat.home.activation.flowHeartbeatHandMadeUnits.data
+        && hasInfix "flow-outside-watcher/config.json" withHeartbeat.home.activation.flowHeartbeatHandMadeUnits.data;
       msg = "hand-made-unit removal missing while the heartbeat is on";
     }
   ];

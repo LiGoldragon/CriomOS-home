@@ -1,6 +1,5 @@
 {
   config,
-  horizon,
   lib,
   pkgs,
   user,
@@ -12,10 +11,10 @@
 # outside watcher (a
 # script, bound to no Flow Nexus, that wakes the Operator and Direction panes
 # when the beat or Flow's Current probe goes unanswered). Off unless enabled;
-# it enables itself by default for the user li on the node ouranos, the host
-# and user that ran them by hand. The outside watcher is held: Flow 0.98 has
-# no Answer query for it to read (444k), so it is declared only when enabled
-# on its own, and its fate is Direction Code's.
+# it enables itself by default for a user whose capabilities on this node hold
+# the heartbeat capability, named in flow-heartbeat.json. The outside watcher
+# is held: Flow 0.98 has no Answer query for it to read (444k), so it is
+# declared only when enabled on its own, and its fate is Direction Code's.
 #
 # The beat names the reader Heartbeat runs (role:heartbeat:0's READ): the
 # workspace reader's text with each host value filled from this Home's
@@ -32,6 +31,7 @@ let
     types
     ;
   cfg = config.criomosHome.flowHeartbeat;
+  data = lib.importJSON ./flow-heartbeat.json;
   home = config.home.homeDirectory;
 
   scriptDirectory = ./flow-heartbeat;
@@ -285,7 +285,7 @@ in
 
   config = mkMerge [
     {
-      criomosHome.flowHeartbeat.enable = mkDefault (horizon.node.name == "ouranos" && user.name == "li");
+      criomosHome.flowHeartbeat.enable = mkDefault (builtins.elem data.capability user.capabilities);
     }
     (mkIf cfg.enable {
       systemd.user.services.field-operator-heartbeat = {
