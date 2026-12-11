@@ -1,0 +1,10 @@
+{
+  "declared": {
+    "features": {
+      "apps": false
+    }
+  },
+  "modes": {
+    "/features/apps": "always"
+  }
+}

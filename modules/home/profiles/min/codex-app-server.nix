@@ -37,6 +37,7 @@
   slug,
   legacyIdentity ? null,
   endpoint ? null,
+  managedSettings ? { },
 }:
 {
   config,
@@ -82,7 +83,7 @@ let
   codexHome = "${config.home.homeDirectory}/${home}";
   codexStatusLine = builtins.fromJSON (builtins.readFile ./codex-status-line.json);
   # What this endpoint's home declares, and each key's hexis mode.
-  declared =
+  baseDeclared =
     if given then
       endpoint.configuration
       // {
@@ -92,7 +93,8 @@ let
       }
     else
       (import ./codex-permission-defaults.nix) // { inherit (codexStatusLine) tui; };
-  declaredModes = if given then endpoint.modes else codexStatusLine.modes;
+  declared = lib.recursiveUpdate baseDeclared (managedSettings.declared or { });
+  declaredModes = (if given then endpoint.modes else codexStatusLine.modes) // (managedSettings.modes or { });
   socket = "${codexHome}/app-server-control/app-server-control.sock";
   # The versioned remote client, `codex-<version>`, reaching this version's
   # app-server; ~/.local/bin/codex-next is the current version's.
