@@ -13,7 +13,9 @@
 # script, bound to no Flow Nexus, that wakes the Operator and Direction panes
 # when the beat or Flow's Current probe goes unanswered). Off unless enabled;
 # it enables itself by default for the user li on the node ouranos, the host
-# and user that ran them by hand.
+# and user that ran them by hand. The outside watcher is held: Flow 0.98 has
+# no Answer query for it to read (444k), so it is declared only when enabled
+# on its own, and its fate is Direction Code's.
 let
   inherit (lib)
     concatStringsSep
@@ -219,6 +221,7 @@ in
     };
 
     watcher = {
+      enable = mkEnableOption "the outside watcher, held since Flow 0.98 removed the Answer query it reads";
       onCalendar = mkOption {
         type = types.str;
         default = "*-*-* *:19,39,59:00";
@@ -259,7 +262,8 @@ in
         };
         Install.WantedBy = [ "timers.target" ];
       };
-
+    })
+    (mkIf (cfg.enable && cfg.watcher.enable) {
       systemd.user.services.flow-outside-watcher = {
         Unit.Description = "Outside watcher of the Flow Nexus";
         Service = {
@@ -280,7 +284,8 @@ in
       };
 
       xdg.configFile.${configFileName}.text = builtins.toJSON cfg.watcher.settings;
-
+    })
+    (mkIf cfg.enable {
       # The hand-made files these units replace would make Home Manager's link
       # check refuse the generation. Remove them before that check, only where
       # they are what was made by hand: regular files, and links that do not

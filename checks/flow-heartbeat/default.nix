@@ -1,7 +1,7 @@
 { inputs, pkgs, ... }:
 # The Flow heartbeat evaluates to no unit by default, enables itself for the
-# user li on ouranos alone, and renders the Operator beat and the outside
-# watcher as the hand-made units they replace.
+# user li on ouranos alone, and renders the Operator beat and, when enabled on
+# its own, the held outside watcher as the hand-made units they replace.
 let
   inherit (pkgs) lib;
   # Regex-based string predicates refuse store-path context; compare text only.
@@ -89,11 +89,20 @@ let
       userName = "li";
       extraModule.criomosHome.flowHeartbeat.enable = true;
     }).config;
+  watching =
+    (mkHome {
+      nodeName = "ouranos";
+      userName = "li";
+      extraModule.criomosHome.flowHeartbeat.watcher.enable = true;
+    }).config;
 
+  beat = "field-operator-heartbeat";
   services = onOuranos.systemd.user.services;
   timers = onOuranos.systemd.user.timers;
+  watcherServices = watching.systemd.user.services;
+  watcherTimers = watching.systemd.user.timers;
   settings = builtins.fromJSON (
-    plain onOuranos.xdg.configFile."flow-outside-watcher/config.json".text
+    plain watching.xdg.configFile."flow-outside-watcher/config.json".text
   );
 
   # The heartbeat Notice, with an observable ledger entry (Direction Code, mzz9).
@@ -109,8 +118,12 @@ let
       msg = "the Flow heartbeat is declared for a host or user other than ouranos and li";
     }
     {
-      ok = declared onOuranos == units && declared forced == units;
+      ok = declared onOuranos == [ beat ] && declared forced == [ beat ] && declared watching == units;
       msg = "the Flow heartbeat is missing for li on ouranos or when enabled explicitly";
+    }
+    {
+      ok = !(onOuranos.xdg.configFile ? "flow-outside-watcher/config.json");
+      msg = "the held outside watcher is declared without its own enable";
     }
     {
       ok = !(onOtherNode.home.activation ? flowHeartbeatHandMadeUnits);
@@ -119,11 +132,11 @@ let
     {
       ok =
         (text timers.field-operator-heartbeat.Timer.OnCalendar) == "*-*-* *:09,39:00"
-        && (text timers.flow-outside-watcher.Timer.OnCalendar) == "*-*-* *:19,39,59:00"
+        && (text watcherTimers.flow-outside-watcher.Timer.OnCalendar) == "*-*-* *:19,39,59:00"
         && (text timers.field-operator-heartbeat.Timer.Persistent) == ""
         && (text timers.field-operator-heartbeat.Timer.AccuracySec) == "1s"
         && (text timers.field-operator-heartbeat.Install.WantedBy) == "timers.target"
-        && (text timers.flow-outside-watcher.Install.WantedBy) == "timers.target";
+        && (text watcherTimers.flow-outside-watcher.Install.WantedBy) == "timers.target";
       msg = "a heartbeat timer differs from the hand-made one";
     }
     {
@@ -135,17 +148,17 @@ let
     }
     {
       ok =
-        hasPrefix "${pkgs.python3}/bin/python3 -I " (text services.flow-outside-watcher.Service.ExecStart)
+        hasPrefix "${pkgs.python3}/bin/python3 -I " (text watcherServices.flow-outside-watcher.Service.ExecStart)
         && hasInfix "/watcher.py --config %h/.config/flow-outside-watcher/config.json run" (
-          text services.flow-outside-watcher.Service.ExecStart
+          text watcherServices.flow-outside-watcher.Service.ExecStart
         )
-        && (text services.flow-outside-watcher.Service.Environment) == nextEnvironment;
+        && (text watcherServices.flow-outside-watcher.Service.Environment) == nextEnvironment;
       msg = "the outside watcher does not run with the Flow Next environment";
     }
     {
       ok =
         settings.systemd.onCalendar == "*-*-* *:19,39,59:00"
-        && settings.helper.env.WATCHER_HERDR_BIN == plain "${onOuranos.criomosHome.herdr.package}/bin/herdr"
+        && settings.helper.env.WATCHER_HERDR_BIN == plain "${watching.criomosHome.herdr.package}/bin/herdr"
         && hasPrefix "/nix/store/" settings.helper.path
         && lib.elem (builtins.dirOf settings.helper.path) settings.outside.pathPrepend
         && settings.operatorBeat.unit == "field-operator-heartbeat.service"
