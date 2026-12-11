@@ -21,7 +21,6 @@
   "memoryMax": "3G",
   "memorySwapMax": "0",
   "curriculum": {
-    "runtimeSubdirectory": "curriculum-runtime",
     "recordsDirectory": "primary/flows",
     "previousStateSubdirectory": "nexus/v0810-curriculum",
     "previousLaunchEnvironment": "curriculum-launch.env",
@@ -29,11 +28,9 @@
     "packageName": "curriculum",
     "features": [
       "default",
-      "datom"
+      "text"
     ],
-    "rolesInput": "curriculum-0670",
     "rolesFile": "roles.datom",
-    "executionHome": "home",
     "contextDirectory": "context",
     "contexts": {
       "psyche": "psyche",

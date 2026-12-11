@@ -7,8 +7,8 @@
 # refresh program, the roles file, the flow records and, for a tracking
 # refresh program, its declaration. A Flow Nexus reaches
 # it only by the socket its own configuration names; nothing derives the
-# path or falls back to another Curriculum. The bare curriculum client
-# reaches the one instance named in curriculum.nix.
+# path or falls back to another Curriculum. The user's own Curriculum, at
+# its Nexus place, is curriculum.nix's.
 #
 # Its two directories are owned directories (owned-directories.nix), made
 # by activation, parent-first, before any unit starts, and declared besides

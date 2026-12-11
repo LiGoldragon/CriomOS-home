@@ -85,8 +85,8 @@ in
     ./profiles/min/orchestrate-production.nix
     # llm with llm-anthropic: one Anthropic request per prompt, no retry.
     ./profiles/min/llm-anthropic.nix
-    # Curriculum — the bare curriculum client, on the user's Curriculum
-    # instance, whose context the skills below follow.
+    # Curriculum — the user's Curriculum at its place, with its clients,
+    # whose context the skills below follow.
     ./profiles/min/curriculum.nix
     # The belief modules marked as skills, as harness skills.
     ./profiles/min/context-skills.nix

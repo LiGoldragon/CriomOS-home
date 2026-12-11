@@ -1,5 +1,7 @@
-# Main has its own service and socket. It keeps the seeded selector and
-# records; the Home declaration selects whether the cohorts track the branch.
+# Main's Curriculum, at the place it shares with the stable Flow
+# (curriculum.nix). It composes from the context checkouts the earlier
+# private Curriculum seeded, and keeps their selector and records; the Home
+# declaration selects whether the cohorts track the branch.
 {
   config,
   data,
@@ -15,31 +17,29 @@ let
     cargoNix = source.outPath + "/Cargo.nix";
   };
   state = "${config.xdg.stateHome}/${cfg.previousStateSubdirectory}";
-  home = "${state}/${cfg.executionHome}";
   context = name: "${state}/${cfg.contextDirectory}/${cfg.contexts.${name}}";
   refresh = pkgs.writeScript "curriculum-pinned-refresh" (
     "#!${pkgs.python3.interpreter} -I\n" + builtins.readFile ./flow-agent-stack-curriculum-refresh.py
   );
+  # Curriculum runs its refresh program with no argument and passes it
+  # nothing; the selector it refreshes by is given here.
+  refreshProgram = pkgs.writeShellScript "curriculum-${data.place}-refresh" ''
+    export CURRICULUM_B_REFRESH_DATA=${pkgs.lib.escapeShellArg "${state}/${cfg.selector}"}
+    export CURRICULUM_B_REFRESH_SHA=${pkgs.lib.escapeShellArg cfg.selectorSha256}
+    export CURRICULUM_B_TRACK_MAIN=${pkgs.lib.escapeShellArg (builtins.toJSON cfg.trackMain)}
+    exec ${refresh}
+  '';
 in
 {
+  place = data.place;
   package = workspace.binaries cfg.packageName cfg.features;
-  runtimeHome = "nexus/${data.place}/${cfg.runtimeSubdirectory}";
-  psychesRepository = context "psyche";
+  psycheRepository = context "psyche";
   mindContext = context "mind";
   fieldContext = context "field";
   # The refresh fast-forwards each checkout's branch; its remote-tracking
   # ref is never moved.
   contextRef = cfg.contextRef;
-  refreshProgram = "${refresh}";
-  rolesFile = "${inputs.${cfg.rolesInput}}/${cfg.rolesFile}";
+  inherit refreshProgram;
+  rolesFile = "${source}/${cfg.rolesFile}";
   recordsDirectory = "${config.home.homeDirectory}/${cfg.recordsDirectory}";
-  workingDirectory = home;
-  environment = {
-    HOME = home;
-    XDG_CONFIG_HOME = state;
-    XDG_STATE_HOME = state;
-    CURRICULUM_B_REFRESH_DATA = "${state}/${cfg.selector}";
-    CURRICULUM_B_REFRESH_SHA = cfg.selectorSha256;
-    CURRICULUM_B_TRACK_MAIN = builtins.toJSON cfg.trackMain;
-  };
 }

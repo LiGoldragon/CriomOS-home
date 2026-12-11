@@ -62,10 +62,15 @@ let
   state = "/home/fixture/.local/state/nexus";
   previous = "${state}/${data.previousPlace}";
   pre = strings svc.Service.ExecStartPre;
-  curriculum = stack.criomosHome.curriculumInstances.${data.place};
-  # The bare curriculum client: the instance's own CLI, on its socket.
-  bareClient = packages: lib.findFirst (package: (package.name or "") == "curriculum") null packages;
-  client = bareClient stack.home.packages;
+  curriculum = stack.criomosHome.curriculum;
+  curriculumData = builtins.fromJSON (builtins.readFile (profile + "/curriculum.json"));
+  curriculumService = stack.systemd.user.services.${curriculum.unit}.Service;
+  curriculumProgram = name: "${curriculum.package}/bin/${curriculumData.programs.${name}}";
+  curriculumLink = name: "${curriculumData.settingLinks.directory}/${data.place}/${curriculumData.settingLinks.${name}}";
+  curriculumSource = inputs.${data.curriculum.packageInput};
+  linkTarget = name: plain (toString stack.xdg.configFile.${name}.source);
+  # The user's Curriculum clients: the pair's own, on PATH.
+  curriculumClients = packages: lib.findFirst (package: (package.name or "") == "curriculum-clients") null packages;
   expectedBackups = "${previous}/${data.storeBackup.directory}";
   backupTmpfiles = "user-tmpfiles.d/${data.storeBackup.tmpfiles}";
   runtimeUnitOptions = builtins.attrNames svc.Service;
@@ -95,8 +100,7 @@ assert !(basic.home.file ? ".local/bin/flow");
 assert !legacy.config.content.systemd.user.services.${oldUnit}.condition;
 assert stack.criomosHome.nexusPlaces.places == [ data.place data.candidatePlace ];
 assert !(stack.systemd.user.services ? "flow-nexus-${data.candidatePlace}");
-assert !(stack.criomosHome.curriculumInstances ? ${data.candidatePlace});
-assert !(stack.criomosHome.curriculumInstances ? ${data.previousPlace});
+assert stack.criomosHome.curriculumInstances == { };
 assert !(stack.systemd.user.services ? "flow-nexus-${lib.removePrefix "v" data.previousPlace}");
 assert !(lib.any (key: lib.hasPrefix "RuntimeDirectory" key) runtimeUnitOptions);
 assert lib.hasSuffix (plain "${runtime}/bin/flow-nexus-daemon ${data.place}") start;
@@ -125,18 +129,40 @@ assert
   svc.Unit.Wants == [ "${curriculum.unit}.service" ];
 assert !(matching "herdr-${data.legacyPlace}.service" svc.Unit.After);
 assert matching stack.criomosHome.nexusPlaces.unit svc.Unit.After;
-assert curriculum.socket == "nexus/${data.place}/${data.curriculum.runtimeSubdirectory}/curriculum/curriculum.sock";
+# The user's Curriculum is the pair at the Flow's place, its unit the one
+# the Flow wants, started with the place and the admission and nothing else.
+assert curriculum.place == data.place;
+assert curriculum.unit == "${curriculumData.component}-${data.place}";
 assert curriculum.recordsDirectory == "/home/fixture/${data.curriculum.recordsDirectory}";
-assert lib.hasSuffix "${data.curriculum.selector}" curriculum.environment.CURRICULUM_B_REFRESH_DATA;
-assert curriculum.environment.CURRICULUM_B_REFRESH_SHA == data.curriculum.selectorSha256;
-assert data.curriculum.trackMain;
-assert curriculum.environment.CURRICULUM_B_TRACK_MAIN == builtins.toJSON data.curriculum.trackMain;
-assert !(stack.systemd.user.services.${curriculum.unit}.Service ? RuntimeDirectory);
-assert stack.criomosHome.curriculum.instance == data.place;
 assert curriculum.contextRef == data.curriculum.contextRef;
-assert bareClient basic.home.packages == null;
-assert lib.hasInfix (plain "export XDG_RUNTIME_DIR=\"/run/user/$UID/${curriculum.runtimeHome}\"") (plain client.text);
-assert lib.hasInfix (plain "exec ${curriculum.package}/bin/curriculum \"$@\"") (plain client.text);
+assert data.curriculum.trackMain;
+assert !(curriculumService ? RuntimeDirectory);
+assert !(curriculumService ? StateDirectory);
+assert
+  lib.concatStringsSep " " (strings curriculumService.ExecStart)
+  == plain (lib.concatStringsSep " " [
+    (curriculumProgram "pair")
+    "'{ «${data.place}» «%t/nexus/${data.place}» «%S/nexus/${data.place}» }'"
+    (curriculumProgram "nexus")
+    (curriculumProgram "translator")
+    "10000 8388608 25 1048576 64"
+  ]);
+# Its own four sockets are cleared before each start and after each stop,
+# and its deployment is in the place's state before each start.
+assert matching stack.criomosHome.nexusPlaces.unit stack.systemd.user.services.${curriculum.unit}.Unit.After;
+assert lib.hasSuffix " %t/nexus/${data.place}" (builtins.head (strings curriculumService.ExecStartPre));
+assert strings curriculumService.ExecStopPost == [ (builtins.head (strings curriculumService.ExecStartPre)) ];
+assert
+  lib.hasSuffix "-T ${plain curriculum.deployment} %S/nexus/${data.place}/${curriculumData.deploymentFile}"
+    (lib.last (strings curriculumService.ExecStartPre));
+# The settings name links that outlive a generation, each pointing at this
+# generation's program and file.
+assert linkTarget (curriculumLink "refreshProgram") == plain (toString curriculum.refreshProgram);
+assert linkTarget (curriculumLink "rolesFile") == plain "${curriculumSource}/${data.curriculum.rolesFile}";
+assert stack.xdg.configFile.${curriculumData.clientConfiguration}.text == "{ ${data.place} }\n";
+assert curriculumClients basic.home.packages == null;
+assert curriculumClients stack.home.packages != null;
+assert !(basic.systemd.user.services ? ${curriculum.unit});
 assert !(stack.systemd.user.services ? curriculum-nexus);
 assert
   forwarding == ''
@@ -148,6 +174,20 @@ assert
   stack.criomosHome.flowHeartbeat.nexus.clientDirectory
   == "${state}/${data.place}/current/bin";
 pkgs.runCommand "flow-agent-stack" { } ''
+  # The settings compile into a deployment, and name the links.
+  test -s ${curriculum.deployment}
+  grep -Fx -- '[ PsycheRepository.«${state}/v0810-curriculum/context/psyche»' ${curriculum.deployment.settings}
+  grep -Fx -- '  RefreshProgram.«/home/fixture/.config/${curriculumLink "refreshProgram"}»' ${curriculum.deployment.settings}
+  grep -Fx -- '  RecordsDirectory.«/home/fixture/${data.curriculum.recordsDirectory}»' ${curriculum.deployment.settings}
+  grep -Fx -- '  RolesFile.Some.«/home/fixture/.config/${curriculumLink "rolesFile"}»' ${curriculum.deployment.settings}
+  test "$(wc -l < ${curriculum.deployment.settings})" = 7
+  # The refresh program gives the selector it refreshes by.
+  grep -F -- 'CURRICULUM_B_REFRESH_DATA=${state}/v0810-curriculum/${data.curriculum.selector}' ${curriculum.refreshProgram}
+  grep -F -- 'CURRICULUM_B_REFRESH_SHA=${data.curriculum.selectorSha256}' ${curriculum.refreshProgram}
+  grep -F -- 'CURRICULUM_B_TRACK_MAIN=true' ${curriculum.refreshProgram}
+  for client in ${lib.escapeShellArgs curriculumData.programs.clients}; do
+    test -x "${curriculumClients stack.home.packages}/bin/$client"
+  done
   grep -F -- 'exec ${state}/${data.place}/current/bin/flow "$@"' "${stack.criomosHome.flowCurrent.directory}/flow"
   grep -F -- 'exec ${state}/${data.place}/current/bin/flow-meta "$@"' "${stack.criomosHome.flowCurrent.directory}/flow-meta"
   touch "$out"

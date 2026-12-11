@@ -22,9 +22,9 @@ let
   configure = packages.nexus-configure;
   herdr = config.criomosHome.herdrSessions.${legacyPlace};
   previousRoots = config.criomosHome.isolatedRoots.${previousPlace};
-  curriculum = config.criomosHome.curriculumInstances.${place};
-  privateCurriculum = import ./flow-agent-stack-curriculum.nix {
-    inherit config data inputs lib pkgs;
+  curriculum = config.criomosHome.curriculum;
+  mainCurriculum = import ./flow-agent-stack-curriculum.nix {
+    inherit config data inputs pkgs;
   };
   unit = "flow-nexus-${lib.removePrefix "v" place}";
   stateRoot = "${config.xdg.stateHome}/nexus";
@@ -69,9 +69,9 @@ in
       place
       data.candidatePlace
     ];
-    criomosHome.curriculumInstances.${place} = privateCurriculum;
-    # The bare curriculum client and the Primary skills follow this Curriculum.
-    criomosHome.curriculum.instance = place;
+    # The user's Curriculum runs at this place; its clients and the Primary
+    # skills follow it.
+    criomosHome.curriculum = mainCurriculum;
 
     # Preserve the old client configuration and roots; running threads
     # still hold paths into this state directory.

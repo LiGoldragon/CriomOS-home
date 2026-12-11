@@ -7,29 +7,26 @@ let
   stateHome = "${homeDirectory}/.local/state";
   contextRoot = "${stateHome}/nexus/fixture-curriculum/context";
   contextRef = "refs/heads/main";
-  # The user's Curriculum, as curriculum.nix names it and an instance
-  # declares its context.
-  fixture = instance: contextSkills: {
+  # The user's Curriculum, as curriculum.nix declares it at its place with
+  # its context.
+  fixture = place: contextSkills: {
     home.homeDirectory = homeDirectory;
     xdg.stateHome = stateHome;
     criomosHome.curriculum = {
       enable = true;
-      inherit instance;
-    };
-    criomosHome.curriculumInstances.fixture = {
-      psychesRepository = "${contextRoot}/psyche";
+      inherit place contextRef;
+      psycheRepository = "${contextRoot}/psyche";
       mindContext = "${contextRoot}/mind";
       fieldContext = "${contextRoot}/field";
-      inherit contextRef;
     };
     criomosHome.orchestrate.lockSnapshot = lockSnapshot;
     criomosHome.contextSkills = contextSkills;
   };
   evaluate =
-    instance: contextSkills:
+    place: contextSkills:
     import ../../modules/home/profiles/min/context-skills.nix {
       inherit lib pkgs;
-      config = fixture instance contextSkills;
+      config = fixture place contextSkills;
     };
   defaults = (evaluate "fixture" { }).options.criomosHome.contextSkills;
   noCurriculum = (evaluate null { }).options.criomosHome.contextSkills;

@@ -26,8 +26,8 @@
     };
 
 
-    # Stable Flow's private Curriculum, main's; its CLI is the bare curriculum
-    # (modules/home/profiles/min/curriculum.nix).
+    # The user's Curriculum, at main beside the stable Flow
+    # (modules/home/profiles/min/curriculum.nix): its pair, clients and roles.
     curriculum-main.url = "github:LiGoldragon/Curriculum";
 
     # Field monitoring script sources (modules/home/profiles/min/field-monitoring.nix).

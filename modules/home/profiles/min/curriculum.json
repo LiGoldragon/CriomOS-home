@@ -1,0 +1,36 @@
+{
+  "component": "curriculum",
+  "programs": {
+    "pair": "curriculum-pair",
+    "nexus": "curriculum-nexus",
+    "translator": "curriculum-translator",
+    "compileDeployment": "curriculum-compile-deployment",
+    "clients": [
+      "curriculum",
+      "curriculum-meta"
+    ]
+  },
+  "admission": {
+    "frameDeadlineMilliseconds": 10000,
+    "frameCapacityBytes": 8388608,
+    "retryDelayMilliseconds": 25
+  },
+  "text": {
+    "nodeLimit": 1048576,
+    "depthLimit": 64
+  },
+  "sockets": [
+    "curriculum.sock",
+    "curriculum-meta.sock",
+    "curriculum-translator.sock",
+    "curriculum-meta-translator.sock"
+  ],
+  "deploymentFile": "curriculum.deployment",
+  "clientConfiguration": "nexus/curriculum.datom",
+  "settingLinks": {
+    "directory": "curriculum",
+    "refreshProgram": "refresh",
+    "rolesFile": "roles.datom"
+  },
+  "restartDelay": "2s"
+}

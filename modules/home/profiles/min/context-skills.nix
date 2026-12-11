@@ -10,7 +10,6 @@ let
   regenerate = pkgs.callPackage ../../../../packages/context-skills { };
   # The user's Curriculum (curriculum.nix), whose context the skills follow.
   curriculum = config.criomosHome.curriculum;
-  instance = config.criomosHome.curriculumInstances.${curriculum.instance};
   # The one configuration the writer runs with, here and from the command.
   configuration = pkgs.writeText "context-skills.json" (builtins.toJSON ({
     babashka = "${pkgs.babashka}/bin/bb";
@@ -66,8 +65,8 @@ in
   options.criomosHome.contextSkills = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      default = curriculum.enable && curriculum.instance != null;
-      defaultText = lib.literalExpression "criomosHome.curriculum.enable && criomosHome.curriculum.instance != null";
+      default = curriculum.enable && curriculum.place != null;
+      defaultText = lib.literalExpression "criomosHome.curriculum.enable && criomosHome.curriculum.place != null";
       description = "Keep explicitly visible belief skills installed in the Primary workspace's harness skill directories, regenerated from main on every change to main.";
     };
     output = lib.mkOption {
@@ -77,24 +76,24 @@ in
     };
     sources = lib.mkOption {
       type = lib.types.listOf sourceType;
-      default = lib.optionals (curriculum.instance != null) [
+      default = lib.optionals (curriculum.place != null) [
         {
           name = "psyche-belief";
-          repository = instance.psychesRepository;
-          ref = instance.contextRef;
+          repository = curriculum.psycheRepository;
+          ref = curriculum.contextRef;
         }
         {
           name = "mind-belief";
-          repository = instance.mindContext;
-          ref = instance.contextRef;
+          repository = curriculum.mindContext;
+          ref = curriculum.contextRef;
         }
         {
           name = "field-belief";
-          repository = instance.fieldContext;
-          ref = instance.contextRef;
+          repository = curriculum.fieldContext;
+          ref = curriculum.contextRef;
         }
       ];
-      defaultText = lib.literalMD "the three context checkouts of the user's Curriculum (`criomosHome.curriculum.instance`), each at its `contextRef`";
+      defaultText = lib.literalMD "the three context checkouts of the user's Curriculum (`criomosHome.curriculum`), each at its `contextRef`";
       description = "The belief repositories and refs projected; by default the context the user's Curriculum composes from, at the ref it holds that context at.";
     };
     ownership = lib.mkOption {
