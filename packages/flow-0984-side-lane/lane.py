@@ -69,6 +69,40 @@ class Lane:
             "PATH": self.config["path"],
         }
 
+    @property
+    def place_file(self):
+        return self.configuration / "nexus" / self.name / "flow-nexus.signal"
+
+    @property
+    def selector(self):
+        return self.configuration / "nexus/flow-nexus.datom"
+
+    @property
+    def selection(self):
+        return f"{{ {self.name} }}\n"
+
+    def compile_place(self, scratch):
+        source = scratch / "place"
+        compiled = scratch / "compiled"
+        source.write_text(
+            f"{{ «{self.name}» «{self.runtime}» «{self.state}» }}\n", encoding="utf-8"
+        )
+        subprocess.run(
+            [self.config["configure"], f"Compile.{{ «{source}» «{compiled}» }}"], check=True
+        )
+        return compiled
+
+    def verify_place(self):
+        for file in (self.selector, self.place_file):
+            if file.resolve() != file or not file.is_file():
+                raise ValueError(f"expected a regular private Place file: {file}")
+        if self.selector.read_text(encoding="utf-8") != self.selection:
+            raise ValueError("private selector no longer names the side lane")
+        with tempfile.TemporaryDirectory() as scratch:
+            expected = self.compile_place(Path(scratch)).read_bytes()
+        if self.place_file.read_bytes() != expected:
+            raise ValueError("compiled private Place differs from the side-lane plan")
+
     def start(self, contexts, records):
         if not os.access(self.config["herdr"]["executable"], os.X_OK):
             raise ValueError("the authorized incumbent Herdr executable is not present")
@@ -85,16 +119,14 @@ class Lane:
             matrix.exists() and not (stat.S_ISREG(matrix.stat().st_mode) and matrix.stat().st_nlink == 1)
         ):
             raise ValueError("lane Matrix is not a regular unlinked file")
-        target = self.configuration / "nexus" / self.name
+        target = self.place_file.parent
         with tempfile.TemporaryDirectory(dir=target) as scratch:
-            source, compiled = (Path(scratch) / name for name in ("place", "compiled"))
-            source.write_text(f"{{ «{self.name}» «{self.runtime}» «{self.state}» }}\n", encoding="utf-8")
-            subprocess.run([self.config["configure"], f"Compile.{{ «{source}» «{compiled}» }}"], check=True)
-            if (target / "flow-nexus.signal").is_symlink():
+            compiled = self.compile_place(Path(scratch))
+            if self.place_file.is_symlink():
                 raise ValueError("lane Place file is a symbolic link")
             compiled.chmod(0o600)
-            compiled.replace(target / "flow-nexus.signal")
-        declare_file(self.configuration / "nexus/flow-nexus.datom", f"{{ {self.name} }}\n")
+            compiled.replace(self.place_file)
+        declare_file(self.selector, self.selection)
         receipt = self.config["promptReceiptMilliseconds"]
         declare_file(target / "flow-nexus-native-prompt-receipt-wait-ms.datom", f"{receipt}\n")
 
@@ -143,8 +175,16 @@ class Lane:
 
     def client(self, name, arguments):
         executable = self.config["flow"] + "/" + name
-        environment = os.environ | {"XDG_CONFIG_HOME": str(self.configuration)}
-        if name == "flow-mcp":
+        environment = self.environment() | {"XDG_RUNTIME_DIR": str(self.runtime)}
+        if name == "flow":
+            environment["FLOW_SOCKET"] = str(self.runtime / "flow.sock")
+        elif name == "flow-meta":
+            self.verify_place()
+        else:
+            # The restricted Codex binding view is identity, not routing.
+            binding = os.environ.get("FLOW_MCP_CODEX_BINDINGS")
+            if binding is not None:
+                environment["FLOW_MCP_CODEX_BINDINGS"] = binding
             arguments = [str(self.runtime / "flow.sock"), *arguments]
         os.execve(executable, [executable, *arguments], environment)
 
