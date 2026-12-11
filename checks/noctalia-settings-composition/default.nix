@@ -76,7 +76,6 @@ assert pkgs.lib.assertMsg (
     settings.bar.main.end == [
       "wispr-status-widget"
       "listener-level"
-      "tray"
       "battery"
       "volume"
       "brightness"
@@ -84,9 +83,13 @@ assert pkgs.lib.assertMsg (
     ]
   && settings.widget.wispr-status-widget.type == "criomos/wispr-status:wispr-status-widget"
   && settings.widget.listener-level.type == "criomos/listener-level:level"
-  && settings.widget.tray.drawer
   && settings.widget.battery.display_mode == "graphic"
 ) "the Noctalia bar must retain its complete v5 lane order and listener plugin alias";
+# The desktop runs without a tray of applet icons (vision:criomos:0).
+assert pkgs.lib.assertMsg (
+  !(builtins.elem "tray" (settings.bar.main.start ++ settings.bar.main.center ++ settings.bar.main.end))
+  && !(settings.widget ? tray)
+) "the Noctalia bar must carry no tray";
 assert pkgs.lib.assertMsg (
   !(settings.bar ? widgets)
   && !(settings.bar.main ? left)

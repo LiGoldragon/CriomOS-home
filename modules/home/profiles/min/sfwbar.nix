@@ -61,7 +61,6 @@ lib.mkIf behavesAs.edge {
       ];
       widget.wispr-status-widget.type = "criomos/wispr-status:wispr-status-widget";
       widget.listener-level.type = "criomos/listener-level:level";
-      widget.tray.drawer = true;
       widget.battery.display_mode = "graphic";
       battery = { warning_threshold = 0; device = { }; };
       notification = {
@@ -87,7 +86,6 @@ lib.mkIf behavesAs.edge {
         end = [
           "wispr-status-widget"
           "listener-level"
-          "tray"
           "battery"
           "volume"
           "brightness"
