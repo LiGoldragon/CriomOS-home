@@ -649,6 +649,7 @@
           flow-heartbeat = checkPkgs.callPackage ./checks/flow-heartbeat { inherit inputs; };
           flow-agent-stack = checkPkgs.callPackage ./checks/flow-agent-stack { inherit inputs; };
           book-tools = checkPkgs.callPackage ./checks/book-tools { inherit inputs; };
+          ethos-zero-budget = checkPkgs.callPackage ./checks/ethos-zero-budget { inherit inputs; };
           gws = checkPkgs.callPackage ./checks/gws { inherit inputs; };
           playwright-cli = checkPkgs.callPackage ./checks/playwright-cli { };
           plannotator = checkPkgs.callPackage ./checks/plannotator { };
