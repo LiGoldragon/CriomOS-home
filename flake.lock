@@ -3784,11 +3784,11 @@
         "base": "base_13"
       },
       "locked": {
-        "lastModified": 1796580194,
-        "narHash": "sha256-5jnp6CIatRm/FAAQlZb9Ze6Byi7DvH9I/KNP8l4YiWU=",
+        "lastModified": 1796982321,
+        "narHash": "sha256-SWOQUgtY0NLpAK+lhhCMMLWfnMITGuqwxIckOnYG8KI=",
         "owner": "LiGoldragon",
         "repo": "orchestrate",
-        "rev": "c5fb42729534c929639bb752da950fbe8279b7cd",
+        "rev": "28634ab932ba3b9e51213c98d2396ce4b303649c",
         "type": "github"
       },
       "original": {
