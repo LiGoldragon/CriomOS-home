@@ -143,7 +143,7 @@
     flow-0670.url = "github:LiGoldragon/flow";
     # The AgentStack daemon and its matched clients, pinned as one Flow main
     # release. The v0670 input above now supplies compatibility clients only.
-    flow-0810.url = "github:LiGoldragon/flow";
+    flow-0810.url = "github:LiGoldragon/flow/eb713a5ec80c504fea5a5af37b08e78a635233de";
     # flow-mcp for v0670's Claude threads, locked at 5ac537c (0.2.3), the
     # revision whose flow-mcp-signal Flow 0.67.0 serves and whose server Book
     # proved MCP-only send, receive and answer with (eulw). Only Book names
@@ -226,7 +226,8 @@
     # `packages/{codex,claude-code,chatgpt,claude-desktop}`. Keep independent
     # VSIX inputs versioned separately from those package derivations.
     # Herdr supplies its official tagged flake; Orca uses official Linux artifacts.
-    herdr.url = "github:herdrdev/herdr";
+    # v0.9.5: the plain Herdr client and candidate server share this pin.
+    herdr.url = "github:herdrdev/herdr/2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01";
     # The Herdr 0.8.2 the Flow v0670 place pins, with its own lock, and
     # patches for its own server and PATH (modules/home/profiles/min/flow-0670.nix).
     # The input keeps its herdr-0609 name: renaming it would move its lock node.

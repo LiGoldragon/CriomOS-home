@@ -225,8 +225,6 @@ let
       ../../../../patches/herdr/next-9eb5/codex-executable-selection.patch
     ];
   });
-  herdrSession = config.criomosHome.herdrSessions.${selection.herdrSessionName};
-
   # The incumbent's ordinary socket and the handshake timeout, as the
   # Runtime's flow-incumbent.datom holds them.
   incumbentFile = "${runtimeRootMark}/${runtimeHome}/flow-incumbent.datom";
@@ -368,17 +366,6 @@ in
       default = "${config.xdg.configHome}/herdr-${place}";
       description = "HerdrConfigRoot: the session's own configuration root, where its sockets lie, apart from the user's configuration home and every other session's.";
     };
-    herdrClientDefault = lib.mkOption {
-      type = lib.types.package;
-      readOnly = true;
-      default = import ../../../../lib/herdr-client-default.nix {
-        inherit pkgs;
-        executable = "${herdr}/bin/herdr";
-        configRoot = selection.herdrConfigRoot;
-        sessionName = selection.herdrSessionName;
-      };
-      description = "Immutable bare Herdr client for this place, installable independently of Home activation.";
-    };
     file = lib.mkOption {
       type = absolute;
       readOnly = true;
@@ -409,7 +396,7 @@ in
 
     criomosHome.flow0670 = {
       inherit place daemonVersion;
-      # v0670 still supplies the inherited clients, Herdr and Curriculum.
+      # v0670 still supplies the inherited clients and Curriculum.
       # A daemon must not be able to take the forwarded ordinary socket back.
       runDaemon = false;
       # The daemon from exact 0.72.0; the clients, hook and place clients
@@ -428,7 +415,6 @@ in
       nativePromptReceiptWaitMilliseconds = 60000;
       dependencies = [
         "${config.criomosHome.curriculumInstances.${place}.unit}.service"
-        "${herdrSession.unit}.service"
       ];
       glibcAllocator = {
         arenaMaximum = 2;
@@ -463,16 +449,15 @@ in
       };
     };
 
-    # Its Herdr server in the user manager's environment, at its own root;
-    # its panes reach the bare flow and flow-meta in ~/.local/bin, first on
-    # their PATH (flow-current.nix). Keep-old: an activation never ends the
-    # panes; a change lands at the server's next start (022q).
+    # Keep the legacy session's files for the server that still holds its
+    # panes. Home must not declare or start a second server for this session.
     criomosHome.herdrSessions = lib.mkIf flow.enable {
       ${selection.herdrSessionName} = {
         package = herdr;
         configRoot = selection.herdrConfigRoot;
         pathPrefix = [ "${home}/.local/bin" ];
         keepOld = true;
+        userManagerUnit = false;
       };
     };
 

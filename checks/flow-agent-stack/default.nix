@@ -29,6 +29,7 @@ let
         {
           options.criomosHome = {
             herdrSessions = lib.mkOption { type = lib.types.attrs; };
+            herdr.package = lib.mkOption { type = lib.types.package; };
             flowHeartbeat.nexus = lib.mkOption {
               type = lib.types.attrs;
               default = { };
@@ -44,6 +45,7 @@ let
               unit = "herdr-${data.legacyPlace}";
               package = pkgs.coreutils;
             };
+            criomosHome.herdr.package = pkgs.hello;
           };
         }
       ];
@@ -92,11 +94,11 @@ assert !(stack.criomosHome.curriculumInstances ? ${data.previousPlace});
 assert !(stack.systemd.user.services ? "flow-nexus-${lib.removePrefix "v" data.previousPlace}");
 assert !(lib.any (key: lib.hasPrefix "RuntimeDirectory" key) runtimeUnitOptions);
 assert lib.hasSuffix (plain "${runtime}/bin/flow-nexus-daemon ${data.place}") start;
-assert lib.hasInfix " -i " start;
-assert lib.hasInfix "XDG_RUNTIME_DIR=%t/nexus/${data.place}" start;
-assert lib.hasInfix "XDG_CONFIG_HOME=/home/fixture/.config" start;
-assert lib.hasInfix "HOME=${previous}/${data.executionHome}" start;
-assert lib.hasInfix "CLAUDE_CONFIG_DIR=/home/fixture/.claude" start;
+assert lib.hasInfix (plain "PATH=${pkgs.hello}/bin:\${PATH}") start;
+assert strings svc.Service.Environment == [
+  "XDG_STATE_HOME=${state}/${data.place}"
+  "XDG_RUNTIME_DIR=%t/nexus/${data.place}"
+];
 assert lib.any (lib.hasSuffix "-f ${state}/${data.place}/${data.matrixFile}") pre;
 assert lib.any (lib.hasSuffix "! -L ${state}/${data.place}/${data.matrixFile}") pre;
 assert builtins.length pre == 2;
@@ -107,11 +109,7 @@ assert lib.hasInfix (lib.escapeShellArg expectedBackups) stack.home.activation.f
 assert (svc.Unit.X-SwitchMethod or null) == null;
 assert svc.Install.WantedBy == [ "default.target" ];
 assert stack.xdg.configFile."nexus/${data.clientSelector}".text == "{ ${data.place} }\n";
-assert
-  svc.Unit.Wants == [
-    "herdr-${data.legacyPlace}.service"
-    "${curriculum.unit}.service"
-  ];
+assert svc.Unit.Wants == [ "${curriculum.unit}.service" ];
 assert matching stack.criomosHome.nexusPlaces.unit svc.Unit.After;
 assert curriculum.socket == "nexus/${data.place}/${data.curriculum.runtimeSubdirectory}/curriculum/curriculum.sock";
 assert curriculum.recordsDirectory == "/home/fixture/${data.curriculum.recordsDirectory}";
