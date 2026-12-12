@@ -21,7 +21,9 @@ let
       ];
     }).config;
   service = configuration.systemd.user.services.codex-remote-control-next;
-  package = pkgs.callPackage ../../owned-agents/codex-next { };
+  # The legacy next server uses the serving release, not the bare launch
+  # package. Check the package independently of its rendered ExecStart.
+  package = pkgs.callPackage ../../owned-agents/codex-plain { };
   versions = configuration.criomosHome;
   current = versions.codexCurrent.server;
   seat = versions.codexAppServers.flowSeatServer;
@@ -42,6 +44,7 @@ assert !(services.${versions.codex0171.unit}.Unit ? ConditionPathExists);
 assert builtins.head services.${versions.codex0171.unit}.Service.ExecStart
   == "${versions.codex0171.package}/bin/codex app-server --remote-control --listen unix://${versions.codex0171.socket}";
 assert current.version == "0.174.0" && seat.version == "0.171.0";
+assert configuration.criomos.corePackages.codexNextServer == package;
 assert configuration.home.file.".local/bin/codex-next".source == current.remoteClientExecutable;
 assert pkgs.lib.hasInfix "--file \"${versions.codex0171.homeDirectory}/config.toml\""
   configuration.home.activation.mergeCodex0171PermissionDefaults.data;
