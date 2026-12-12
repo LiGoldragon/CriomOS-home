@@ -41,26 +41,26 @@ assert services.${versions.codex0174.unit}.Unit.ConditionPathExists == "/home/ne
 assert !(services.${versions.codex0171.unit}.Unit ? ConditionPathExists);
 assert builtins.head services.${versions.codex0171.unit}.Service.ExecStart
   == "${versions.codex0171.package}/bin/codex app-server --remote-control --listen unix://${versions.codex0171.socket}";
-# Only the new shared 0.177.0 endpoint is staged, never a pointer target.
-assert versions.codex0177.version == "0.177.0" && versions.codex0177.package.version == "0.177.0";
-assert versions.codex0177.unit == "codex-app-server-0177";
-assert versions.codex0177.homeDirectory == "/home/next-test/.codex-0177";
-assert versions.codex0177.socket == "/home/next-test/.codex-0177/app-server-control/app-server-control.sock";
-assert services.${versions.codex0177.unit}.Unit.ConditionPathExists == "/home/next-test/.codex-0177/auth.json";
-assert builtins.head services.${versions.codex0177.unit}.Service.ExecStart
-  == "${versions.codex0177.package}/bin/codex app-server --remote-control --listen unix://${versions.codex0177.socket}";
-assert !(versions ? codex0177Shellfree);
-assert !(services ? codex-shellfree-0177);
+# Only the new shared 0.177.3 endpoint is staged, never a pointer target.
+assert versions.codex01773.version == "0.177.3" && versions.codex01773.package.version == "0.177.3";
+assert versions.codex01773.unit == "codex-app-server-01773";
+assert versions.codex01773.homeDirectory == "/home/next-test/.codex-01773";
+assert versions.codex01773.socket == "/home/next-test/.codex-01773/app-server-control/app-server-control.sock";
+assert services.${versions.codex01773.unit}.Unit.ConditionPathExists == "/home/next-test/.codex-01773/auth.json";
+assert builtins.head services.${versions.codex01773.unit}.Service.ExecStart
+  == "${versions.codex01773.package}/bin/codex app-server --remote-control --listen unix://${versions.codex01773.socket}";
+assert !(versions ? codex01773Shellfree);
+assert !(services ? codex-shellfree-01773);
 assert !(services ? codex-shellfree);
-assert !(configuration.home.activation ? mergeCodex0177ShellfreePermissionDefaults);
+assert !(configuration.home.activation ? mergeCodex01773ShellfreePermissionDefaults);
 assert current.version == "0.174.0" && seat.version == "0.171.0";
 assert configuration.home.file.".local/bin/codex-next".source == current.remoteClientExecutable;
 assert pkgs.lib.hasInfix "--file \"${versions.codex0171.homeDirectory}/config.toml\""
   configuration.home.activation.mergeCodex0171PermissionDefaults.data;
 assert pkgs.lib.hasInfix "--file \"${versions.codex0174.homeDirectory}/config.toml\""
   configuration.home.activation.mergeCodex0174PermissionDefaults.data;
-assert pkgs.lib.hasInfix "--file \"${versions.codex0177.homeDirectory}/config.toml\""
-  configuration.home.activation.mergeCodex0177PermissionDefaults.data;
+assert pkgs.lib.hasInfix "--file \"${versions.codex01773.homeDirectory}/config.toml\""
+  configuration.home.activation.mergeCodex01773PermissionDefaults.data;
 assert pkgs.lib.hasInfix "/home/next-test/.codex-next/config.toml"
   configuration.home.activation.mergeCodexNextStatusLine.data;
 assert service.Service.Environment == [ "CODEX_HOME=/home/next-test/.codex-next" ];
@@ -91,11 +91,11 @@ DECLARED
   test -x ${seat.clientExecutable}
   test "$(${versions.codex0171.package}/bin/codex --version)" = "codex-cli 0.171.0"
   test "$(${versions.codex0174.package}/bin/codex --version)" = "codex-cli 0.174.0"
-  test "$(${versions.codex0177.package}/bin/codex --version)" = "codex-cli 0.177.0"
-  test -x ${versions.codex0177.remoteClientExecutable}
-  test -x ${versions.codex0177.clientExecutable}
+  test "$(${versions.codex01773.package}/bin/codex --version)" = "codex-cli 0.177.3"
+  test -x ${versions.codex01773.remoteClientExecutable}
+  test -x ${versions.codex01773.clientExecutable}
   shared="$(grep -o '/nix/store/[^ ]*hexis-declared.json' <<'DECLARED'
-${configuration.home.activation.mergeCodex0177PermissionDefaults.data}
+${configuration.home.activation.mergeCodex01773PermissionDefaults.data}
 DECLARED
 )"
   ${pkgs.jq}/bin/jq -e '
