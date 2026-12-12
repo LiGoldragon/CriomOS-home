@@ -1,28 +1,28 @@
 { pkgs, ... }:
-let inherit (pkgs) lib stdenvNoCC fetchurl; in
+let
+  inherit (pkgs) lib stdenvNoCC fetchurl;
+  release = builtins.fromJSON (builtins.readFile ./release.json);
+in
 stdenvNoCC.mkDerivation (final: {
   pname = "opencode";
-  version = "2.4.5";
+  inherit (release) version;
   src = fetchurl (let
-    sources = {
-      x86_64-linux = { name = "cli-linux-x64-baseline"; hash = "sha512-sJn71wR2ue+dbYnmykn8yQ8CCJCp+zRGQA9T0lI5dIiNKDoD41CQCwxwXEpYx8TnjLoZ4yuyeMFNXxRdbe9Z2A=="; };
-      aarch64-linux = { name = "cli-linux-arm64"; hash = "sha512-FmY8zIyPf9D2S6XepCmZPWxkIm6f7KR4Jgj8D5J2XKX4JH1A+pbxgzFDyXLM+haJOJWIukOg7XqIRXog0+hqiA=="; };
-    };
-    source = sources.${stdenvNoCC.hostPlatform.system};
+    source = release.sources.${stdenvNoCC.hostPlatform.system};
   in {
     inherit (source) hash;
     url = "https://registry.npmjs.org/@opencode/${source.name}/-/${source.name}-${final.version}.tgz";
   });
   sourceRoot = "package";
-  nativeBuildInputs = [ pkgs.makeWrapper ];
+  nativeBuildInputs = [ pkgs.makeWrapper pkgs.patchelf ];
   # Bun's single-file release includes a payload at the end of the executable.
-  # Preserve the published bytes and select the host's ELF loader in the wrapper.
+  # Patch only the ELF interpreter. Executing the loader as the program
+  # makes the CLI re-exec the loader, not OpenCode, for its background service.
   dontFixup = true;
   installPhase = ''
     runHook preInstall
     install -Dm755 bin/opencode "$out/libexec/opencode"
-    makeWrapper "${pkgs.stdenv.cc.bintools.dynamicLinker}" "$out/bin/opencode" \
-      --add-flags "$out/libexec/opencode" \
+    patchelf --set-interpreter "${pkgs.stdenv.cc.bintools.dynamicLinker}" "$out/libexec/opencode"
+    makeWrapper "$out/libexec/opencode" "$out/bin/opencode" \
       --prefix PATH : "${lib.makeBinPath [ pkgs.ripgrep ]}"
     runHook postInstall
   '';
@@ -32,6 +32,13 @@ stdenvNoCC.mkDerivation (final: {
     mkdir -p "$HOME"
     cd "$HOME"
     "$out/bin/opencode" --version | grep -F "opencode v${final.version}"
+    export XDG_RUNTIME_DIR="$TMPDIR/opencode-runtime"
+    export OPENCODE_DISABLE_MODELS_FETCH=true
+    mkdir -m 700 "$XDG_RUNTIME_DIR"
+    trap 'timeout 5 "$out/bin/opencode" service stop >/dev/null 2>&1 || true' EXIT
+    timeout 30 "$out/bin/opencode" mcp list | grep -Fx "No MCP servers configured"
+    timeout 5 "$out/bin/opencode" service stop
+    trap - EXIT
   '';
   meta = {
     description = "OpenCode terminal coding agent";

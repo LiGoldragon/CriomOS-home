@@ -2,6 +2,7 @@
 let
   system = pkgs.stdenv.hostPlatform.system;
   lib = pkgs.lib;
+  expectedModel = (builtins.fromJSON (builtins.readFile ../../modules/home/profiles/min/codex-default-model.json)).id;
   codexCliPackage = pkgs.callPackage ../../owned-agents/codex { inherit inputs; };
   claudeCodePackage = pkgs.callPackage ../../owned-agents/claude-code { inherit inputs; };
   fixtureUser = {
@@ -111,7 +112,7 @@ pkgs.runCommand "ai-agent-launch-orchestration"
     ${pkgs.yq-go}/bin/yq -p toml -o json -e '.' ${roleFile "worker"} > /dev/null
     ${pkgs.yq-go}/bin/yq -p toml -o json -e '.' ${roleFile "explorer"} > /dev/null
 
-    test "$( ${pkgs.yq-go}/bin/yq -p toml '.model' "$codexHome/.codex/config.toml" )" = "gpt-6-astra"
+    test "$( ${pkgs.yq-go}/bin/yq -p toml '.model' "$codexHome/.codex/config.toml" )" = "${expectedModel}"
     test "$( ${pkgs.yq-go}/bin/yq -p toml '.model_reasoning_effort' "$codexHome/.codex/config.toml" )" = "xhigh"
     test "$( ${pkgs.yq-go}/bin/yq -p toml '.agents.default_subagent_model' "$codexHome/.codex/config.toml" )" = "gpt-5.6-luna"
     test "$( ${pkgs.yq-go}/bin/yq -p toml '.agents.default_subagent_reasoning_effort' "$codexHome/.codex/config.toml" )" = "xhigh"
