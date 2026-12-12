@@ -6,6 +6,12 @@ role and state modules. The four targets are `.agents/skills` (Codex),
 `.codex/skills` root may be read for cleanup; it is never written.
 `.codex/agents` is out of scope.
 
+The source adapter reads legacy `kind/topic/N.md` (including spans and
+`all`), legacy `role/topic.md`, nested `kind/topic/N.M.R.md`, and root
+`kind:topic:N.M.R.md`. It preserves the published skill spelling and actual
+source path. For duplicate detection, `N` and `N.0.0` are one identity,
+as are nested and root files for the same full version.
+
 A new workspace can use the package defaults. An existing override must keep
 its source routes, custody checks, lock, and ownership record. Deploying only
 the base package does not replace an effective ExecStart override. The

@@ -82,27 +82,46 @@
 
 ;; Temporary filesystem adapter. Curriculum's client module listing will
 ;; replace this traversal and supply identity, description and file together.
-(defn flat-role-module [file revision]
+(def number-component "(?:0|[1-9][0-9]*)")
+(def integer-version (re-pattern number-component))
+(def full-version (re-pattern (str/join "\\." (repeat 3 number-component))))
+(def span-version (re-pattern (str "(" number-component ")-(" number-component ")")))
+
+(defn version-identity [version]
+  (cond
+    (re-matches full-version version) version
+    (re-matches integer-version version) (str version ".0.0")
+    (= version "all") version
+    :else (when-let [[_ first-version last-version] (re-matches span-version version)]
+            (when (< (bigint first-version) (bigint last-version))
+              version))))
+
+(defn module-stem [file]
   (let [file-name (.getName file)]
     (when-not (and (.isFile file) (not (symbolic-link? file)) (str/ends-with? file-name ".md"))
-      (fail "not a module topic directory: " file))
-    (let [subject (str/replace file-name #"\.md$" "")]
-      (when-not (re-matches #"[a-z0-9-]+" subject) (fail "invalid role subject: " file))
-      {:name (str "role:" subject)
-       :body (slurp file)
-       :source (str "role/" file-name)
-       :revision revision})))
+      (fail "not a module source: " file))
+    (subs file-name 0 (- (count file-name) 3))))
 
-(defn valid-version?
-  "A version is a plain integer, a span `<first>-<last>` with first < last, or `all`."
-  [version]
-  (let [integer #"(?:0|[1-9][0-9]*)"]
-    (or (boolean (re-matches integer version))
-        (= version "all")
-        (when-let [[_ first-version last-version] (re-matches #"([^-]+)-([^-]+)" version)]
-          (and (re-matches integer first-version)
-               (re-matches integer last-version)
-               (< (bigint first-version) (bigint last-version)))))))
+(defn identify-module [kind topic version file source revision]
+  (when-not (re-matches #"[a-z0-9-]+" topic)
+    (fail "invalid topic: " file))
+  (let [identity (when version (version-identity version))]
+    (when (and version (nil? identity)) (fail "invalid version: " file))
+    {:name (str/join ":" (cond-> [kind topic] version (conj version)))
+     :identity (cond-> [kind topic] identity (conj identity))
+     :body (slurp file)
+     :source source
+     :revision revision}))
+
+(defn legacy-role-module [file revision]
+  (identify-module "role" (module-stem file) nil file (str "role/" (.getName file)) revision))
+
+(defn rooted-flat-module [file revision]
+  (let [stem (module-stem file)
+        [_ kind topic version] (re-matches #"([^:]+):([^:]+):([^:]+)" stem)]
+    (when-not (and version (re-matches full-version version))
+      (fail "invalid flat module name: " file))
+    (identify-module kind topic version file (.getName file) revision)))
 
 (defn singleton-modules [kind topic-dir revision]
   (let [topic (.getName topic-dir)]
@@ -110,19 +129,11 @@
       (fail "not a module topic directory: " topic-dir))
     (when-not (re-matches #"[a-z0-9-]+" topic)
       (fail "invalid topic: " topic-dir))
-    (for [file (sort-by #(.getName %) (.listFiles topic-dir))
-          :let [file-name (.getName file)]]
-      (do
-        (when-not (and (.isFile file) (not (symbolic-link? file)) (str/ends-with? file-name ".md"))
-          (fail "not a module source: " file))
-        (let [version (str/replace file-name #"\.md$" "")]
-          (when-not (valid-version? version) (fail "invalid version: " file))
-          {:name (str kind ":" topic ":" version)
-           :body (slurp file)
-           :source (str kind "/" topic "/" file-name)
-           :revision revision})))))
+    (for [file (sort-by #(.getName %) (.listFiles topic-dir))]
+      (identify-module kind topic (module-stem file) file
+                       (str kind "/" topic "/" (.getName file)) revision))))
 
-(defn modules [root revision]
+(defn directory-modules [root revision]
   (mapcat
     (fn [kind]
       (let [kind-dir (io/file root kind)]
@@ -134,15 +145,31 @@
             (mapcat
               (fn [entry]
                 (if (and (= kind "role") (.isFile entry))
-                  [(flat-role-module entry revision)]
+                  [(legacy-role-module entry revision)]
                   (singleton-modules kind entry revision)))
               (sort-by #(.getName %) (.listFiles kind-dir)))))))
     module-types))
 
+(defn rooted-flat-modules [root revision]
+  (let [prefixes (set module-types)]
+    (for [file (sort-by #(.getName %) (.listFiles (io/file root)))
+          :let [name (.getName file)]
+          :when (and (str/includes? name ":") (prefixes (first (str/split name #":" 2))))]
+      (rooted-flat-module file revision))))
+
+(defn modules [root revision]
+  (concat (directory-modules root revision) (rooted-flat-modules root revision)))
+
 (let [[out & sources] *command-line-args*
       all (mapcat #(apply modules (str/split % #"=" 2)) sources)
       skills (filterv visible-skill? all)
-      duplicates (->> all (map :name) frequencies (filter #(> (val %) 1)) keys)]
+      duplicates (->> all
+                      (group-by :identity)
+                      vals
+                      (filter #(> (count %) 1))
+                      (mapcat #(map :name %))
+                      distinct
+                      sort)]
   (when (empty? sources) (fail "no context repository given"))
   (when (seq duplicates) (fail "duplicate module ids: " (str/join " " duplicates)))
   (doseq [surface surfaces
