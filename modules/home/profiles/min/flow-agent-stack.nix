@@ -146,6 +146,12 @@ in
     };
 
     xdg.configFile."nexus/${data.clientSelector}".text = "{ ${place} }\n";
+    # A disabled place can still have a wants link left by an older Home.
+    # Mask that retired service at user-unit precedence before user login.
+    xdg.configFile."systemd/user/${data.retiredFlowService}" = {
+      source = config.lib.file.mkOutOfStoreSymlink "/dev/null";
+      force = true;
+    };
     xdg.configFile."user-tmpfiles.d/${data.forwardingTmpfiles}".text = lib.concatMapStrings (
       alias: "L %t/${alias.from} - - - - %t/${alias.to}\n"
     ) aliases;
