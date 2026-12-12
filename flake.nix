@@ -180,7 +180,7 @@
 
     # The public immutable recipe owns the audited proprietary installer source;
     # this lock identifies the exact v2 status-bridge producer.
-    wispr-flow-linux.url = "github:LiGoldragon/wispr-flow-linux";
+    wispr-flow-linux.url = "github:LiGoldragon/wispr-flow-linux/387f8a4a0bbd42e582af1e15dd06a54c05d95821";
     wispr-flow-linux.inputs.nixpkgs.follows = "nixpkgs";
 
     # `annas` — Anna's Archive book/article search + download CLI. Upstream
