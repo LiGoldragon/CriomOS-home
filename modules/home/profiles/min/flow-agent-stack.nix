@@ -19,6 +19,7 @@ let
   home = config.home.homeDirectory;
   packages = inputs.${data.source}.packages.${system};
   runtime = packages.default;
+  userRuntime = import ../../../../lib/user-runtime-activation.nix;
   configure = packages.nexus-configure;
   herdr = config.criomosHome.herdrSessions.${legacyPlace};
   previousRoots = config.criomosHome.isolatedRoots.${previousPlace};
@@ -163,7 +164,7 @@ in
         ''
           (
             set -e
-            runtimeRoot="/run/user/$(id -u)"
+            ${userRuntime.root}
             if [[ -v DRY_RUN ]]; then
               echo "Verify or declare the Flow place, matched clients, and old socket aliases."
               exit 0
@@ -221,7 +222,10 @@ in
                 exit 1
               fi
             }
-            ${lib.concatMapStringsSep "\n" (alias: "ensureAlias ${q alias.from} ${q alias.to}") aliases}
+            # Before first login, user tmpfiles applies these same aliases.
+            ${userRuntime.whenAvailable (
+              lib.concatMapStringsSep "\n" (alias: "ensureAlias ${q alias.from} ${q alias.to}") aliases
+            )}
           )
         '';
   };
