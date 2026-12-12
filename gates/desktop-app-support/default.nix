@@ -71,7 +71,7 @@ pkgs.runCommand "desktop-app-support-contract"
 
     # Compare against the vendor archive, including its unpacked scripts.
     # Only the local Code initializer and one wake-lock call may change,
-    # and the main-view preload may gain the label-separation routine.
+    # and the main-view preload must append the exact label-separation routine.
     claude_pristine="$TMPDIR/claude-pristine"
     mkdir -p "$claude_pristine"
     dpkg-deb --fsys-tarfile ${claudePristineArchive} \
@@ -83,6 +83,7 @@ pkgs.runCommand "desktop-app-support-contract"
       "${claudeDesktopPackage}/lib/claude-desktop/resources/app.asar" \
       "${ownedAgentPackages.claudeCodePackage}/bin/claude" \
       ${../../owned-agents/claude-desktop/keep-awake-removal.json} \
+      ${../../owned-agents/claude-desktop/label-separation.js} \
       ${../../owned-agents/claude-desktop/label-separation.json}
 
     # This archive is fetched independently from the ChatGPT derivation. The

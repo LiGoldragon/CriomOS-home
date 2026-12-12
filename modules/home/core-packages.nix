@@ -9,9 +9,16 @@
   options.criomos.corePackages = {
     codex = lib.mkOption {
       type = lib.types.package;
+      default = pkgs.callPackage ../../owned-agents/codex-plain { };
+      defaultText = lib.literalExpression "pkgs.callPackage ../../owned-agents/codex-plain { }";
+      description = "The pinned Codex CLI derivation for existing servers and their clients.";
+    };
+
+    codexLaunch = lib.mkOption {
+      type = lib.types.package;
       default = pkgs.callPackage ../../owned-agents/codex { inherit inputs; };
       defaultText = lib.literalExpression "pkgs.callPackage ../../owned-agents/codex { inherit inputs; }";
-      description = "The canonical Codex CLI derivation used by every Home consumer.";
+      description = "The bare Codex CLI derivation for new local launches, independent of serving endpoints.";
     };
 
     codexNextServer = lib.mkOption {

@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const [asarModule, vendor, packaged, claudeCode, keepAwakeRemoval, labelSeparationSettings] =
+const [asarModule, vendor, packaged, claudeCode, keepAwakeRemoval, labelSeparation, labelSeparationSettings] =
   process.argv.slice(2);
 const asar = require(asarModule);
 const entries = (archive) => asar.listPackage(archive).sort();
@@ -16,7 +16,12 @@ const localInitializer =
   ")";
 const keepAwake = JSON.parse(fs.readFileSync(keepAwakeRemoval, "utf8"));
 const keepAwakeStart = keepAwake.call;
-const preload = JSON.parse(fs.readFileSync(labelSeparationSettings, "utf8")).preload;
+const labelSettings = JSON.parse(fs.readFileSync(labelSeparationSettings, "utf8"));
+const labelSuffix = Buffer.from(
+  "\n;(" + fs.readFileSync(labelSeparation, "utf8").trim() + "\n)(" +
+    JSON.stringify(labelSettings) + ");\n",
+);
+let checkedPreloads = 0;
 let changedManagers = 0;
 let removedWakeLocks = 0;
 
@@ -28,6 +33,9 @@ for (const entry of vendorEntries) {
   assert.equal(after.link, before.link, `${name}: link target`);
   assert.equal(Boolean(after.unpacked), Boolean(before.unpacked), `${name}: unpacked`);
   assert.equal(Boolean(after.executable), Boolean(before.executable), `${name}: executable`);
+  if (name === labelSettings.preload) {
+    assert.ok(!before.files && !before.link && !before.unpacked, `${name}: packed preload`);
+  }
   if (before.files || before.link) continue;
 
   const packagedScript = /\.[cm]?js$/.test(name) ? asar.extractFile(packaged, name, false) : null;
@@ -50,17 +58,13 @@ for (const entry of vendorEntries) {
 
   const vendorBytes = asar.extractFile(vendor, name, false);
   const packagedBytes = packagedScript ?? asar.extractFile(packaged, name, false);
-  if (packagedBytes.equals(vendorBytes)) continue;
-
-  if (name === preload) {
-    // The label-separation routine is appended to the vendor preload; what it
-    // does is the claude-desktop-label-separation gate's to prove.
-    assert.ok(
-      packagedBytes.subarray(0, vendorBytes.length).equals(vendorBytes),
-      `${name}: preload changed other than by an appended routine`,
-    );
+  if (name === labelSettings.preload) {
+    assert.ok(packagedBytes.equals(Buffer.concat([vendorBytes, labelSuffix])),
+      `${name}: exact label-separation suffix`);
+    checkedPreloads++;
     continue;
   }
+  if (packagedBytes.equals(vendorBytes)) continue;
   assert.match(name, /^\.vite\/build\/index\.chunk-[\w-]+\.js$/, "modified packed entry");
   let expected = vendorBytes.toString("utf8");
   if (expected.includes(vendorInitializer)) {
@@ -82,3 +86,5 @@ for (const entry of vendorEntries) {
 
 assert.equal(changedManagers, 1, "exactly one packed manager must change");
 assert.equal(removedWakeLocks, 1, "exactly one packed prevent-app-suspension call must be removed");
+
+assert.equal(checkedPreloads, 1, "exactly one packed preload must carry label separation");

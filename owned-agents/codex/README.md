@@ -1,10 +1,10 @@
 # Managed Codex package
 
-The canonical package uses the exact official complete stable package
-from the checked release manifest, hashes.json, which the package updater
-keeps at the latest release. The plain, stable and next profiles share that
-package. Each remains a distinct runtime with its own configuration, session
-home and, where configured, app-server endpoint.
+The bare launch package uses the official complete stable release selected
+by `hashes.json`, which the package updater refreshes independently.
+Existing stable and next servers and their matched clients instead use the
+serving manifest selected by `../codex-plain/release.json`. Refreshing the
+bare launch package changes no serving manifest or endpoint.
 
 The declared app-server versions (modules/home/profiles/min/codex-<slug>.nix)
 are each built from their own release manifest, releases/<version>.json, so

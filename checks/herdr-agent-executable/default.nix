@@ -32,6 +32,7 @@ let
     }).config;
   herdrPackage = configuration.criomosHome.herdr.package;
   expectedPathPackage = pkgs.callPackage ../../owned-agents/codex { inherit inputs; };
+  expectedServingPackage = pkgs.callPackage ../../owned-agents/codex-plain { };
   pathPackage = builtins.head (
     builtins.filter (package: lib.getName package == lib.getName expectedPathPackage) configuration.home.packages
   );
@@ -48,6 +49,9 @@ assert
 assert lib.hasInfix (builtins.unsafeDiscardStringContext "\"${plainClient}/bin/codex-plain-flow-client\"") configToml;
 assert builtins.elem plainClient configuration.home.packages;
 assert pathPackage == expectedPathPackage;
+assert configuration.criomos.corePackages.codex == expectedServingPackage;
+assert configuration.criomosHome.codexPlain.package == expectedServingPackage;
+assert configuration.criomos.corePackages.codexNextServer == expectedServingPackage;
 assert nextRaw == pkgs.callPackage ../../owned-agents/codex {
   codexRelease = ../../owned-agents/codex/releases + "/${seat.version}.json";
 };
@@ -59,7 +63,7 @@ pkgs.runCommand "herdr-agent-executable-contract" { } ''
   remote=${seat.remoteClientExecutable}
 
   grep -F 'export CODEX_HOME=' "$stable"
-  grep -F 'exec ${expectedPathPackage}/bin/codex "$@"' "$stable"
+  grep -F 'exec ${expectedServingPackage}/bin/codex "$@"' "$stable"
   ! grep -F -- '--remote' "$stable"
   grep -F 'export CODEX_HOME=' "$next"
   grep -F 'exec ${nextRaw}/bin/codex "$@"' "$next"

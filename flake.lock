@@ -451,6 +451,22 @@
         "type": "github"
       }
     },
+    "browser-tools-nixpkgs": {
+      "locked": {
+        "lastModified": 1796759870,
+        "narHash": "sha256-VOpY2+ZkjM73wWLzA8h/wH6K6oCNd0xkPz/pTEQ4uPE=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "4d32be5ef474bfdd57d7074c70e61e1f029b62af",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "4d32be5ef474bfdd57d7074c70e61e1f029b62af",
+        "type": "github"
+      }
+    },
     "buzz-desktop-rust": {
       "inputs": {
         "nixpkgs": [
@@ -4355,6 +4371,7 @@
         "annas-mcp": "annas-mcp",
         "base": "base",
         "blueprint": "blueprint",
+        "browser-tools-nixpkgs": "browser-tools-nixpkgs",
         "buzz-desktop-rust": "buzz-desktop-rust",
         "chroma": "chroma",
         "chroma-emacs": "chroma-emacs",
@@ -6246,11 +6263,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794374474,
-        "narHash": "sha256-a2nqHoVW2eKlOUPCMUElyOcxgEQDOeSUUWenCk+e7Co=",
+        "lastModified": 1796987902,
+        "narHash": "sha256-XqzetlmKXQzgGYKF7FUoy6sSjQ0LhR4zKPk6mrcDs24=",
         "owner": "LiGoldragon",
         "repo": "wispr-flow-linux",
-        "rev": "7ad78043b9c948b50a9be31785ec613f39db2a3a",
+        "rev": "387f8a4a0bbd42e582af1e15dd06a54c05d95821",
         "type": "github"
       },
       "original": {
