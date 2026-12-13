@@ -73,9 +73,8 @@ let
   previous = "${state}/${data.previousPlace}";
   pre = strings svc.Service.ExecStartPre;
   curriculum = stack.criomosHome.curriculumInstances.${data.place};
-  # The bare curriculum client: the instance's own CLI, on its socket.
-  bareClient = packages: lib.findFirst (package: (package.name or "") == "curriculum") null packages;
-  client = bareClient stack.home.packages;
+  resolver = pkgs.callPackage ../../packages/curriculum-resolver-deployment { inherit inputs; };
+  hasResolver = packages: lib.any (package: package.outPath == resolver.outPath) packages;
   expectedBackups = "${previous}/${data.storeBackup.directory}";
   backupTmpfiles = "user-tmpfiles.d/${data.storeBackup.tmpfiles}";
   runtimeUnitOptions = builtins.attrNames svc.Service;
@@ -153,9 +152,8 @@ assert curriculum.contextEnvironment == {
   CURRICULUM_CONTEXT_LAYOUT = toString data.curriculum.pair.contextLayout;
 };
 assert !(stack.systemd.user.services.${curriculum.unit}.Service ? RuntimeDirectory);
-assert bareClient basic.home.packages == null;
-assert lib.hasInfix (plain "export XDG_RUNTIME_DIR=\"/run/user/$UID/${curriculum.runtimeHome}\"") (plain client.text);
-assert lib.hasInfix (plain "exec ${curriculum.package}/bin/curriculum \"$@\"") (plain client.text);
+assert hasResolver basic.home.packages;
+assert hasResolver stack.home.packages;
 assert !(stack.systemd.user.services ? curriculum-nexus);
 assert
   forwarding == ''
@@ -167,6 +165,8 @@ assert
   stack.criomosHome.flowHeartbeat.nexus.clientDirectory
   == "${state}/${data.place}/current/bin";
 pkgs.runCommand "flow-agent-stack" { } ''
+  test -x "${resolver}/bin/curriculum"
+  grep -F -- 'exec ${resolver.runtime}/bin/curriculum "$@"' "${resolver}/bin/curriculum"
   grep -F -- 'exec ${state}/${data.place}/current/bin/flow "$@"' "${stack.criomosHome.flowCurrent.directory}/flow"
   grep -F -- 'exec ${state}/${data.place}/current/bin/flow-meta "$@"' "${stack.criomosHome.flowCurrent.directory}/flow-meta"
   touch "$out"
