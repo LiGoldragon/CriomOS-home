@@ -5,6 +5,7 @@
   "previousPlace": "v0810",
   "source": "flow-0810",
   "legacyPlace": "v0670",
+  "herdrPaneZsh": true,
   "matrixFile": "flow.sema",
   "clients": {
     "ordinary": "flow",
