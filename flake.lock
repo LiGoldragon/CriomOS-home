@@ -970,17 +970,17 @@
         "base": "base_4"
       },
       "locked": {
-        "lastModified": 1797110378,
-        "narHash": "sha256-TDj1J/DTNxB/jfmwmGV0/dI07vAG/1uAhYhqU68AClg=",
+        "lastModified": 1797185767,
+        "narHash": "sha256-XHK4lPzpBkEG1DB0rriisJkVoCs5xYgGzJI8ytORZ3w=",
         "owner": "LiGoldragon",
         "repo": "Curriculum",
-        "rev": "209df6d086d48cc0d32583577d9a43c2923eba3b",
+        "rev": "f2f65d7b3cd3409933a50a031be92a66b742dd59",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "Curriculum",
-        "rev": "209df6d086d48cc0d32583577d9a43c2923eba3b",
+        "rev": "f2f65d7b3cd3409933a50a031be92a66b742dd59",
         "type": "github"
       }
     },
