@@ -35,6 +35,10 @@ let
               default = [ ];
             };
             herdr.paneZsh.enable = lib.mkEnableOption "fixture pane shell";
+            herdr.onboarding = lib.mkOption {
+              type = lib.types.nullOr lib.types.bool;
+              default = null;
+            };
             flow0670.nexusConfiguration.codexEndpoints.next.clientPath = lib.mkOption {
               type = lib.types.str;
               default = "/fixture/codex-v0670-shared";
@@ -95,6 +99,8 @@ in
 assert !(basic.systemd.user.services ? ${unit});
 assert basic.criomosHome.herdr.extraCodexExecutables == [ ];
 assert !basic.criomosHome.herdr.paneZsh.enable;
+assert basic.criomosHome.herdr.onboarding == null;
+assert stack.criomosHome.herdr.onboarding == false;
 assert stack.criomosHome.herdr.extraCodexExecutables == [ "/fixture/codex-v0670-shared" ];
 assert stack.criomosHome.herdr.paneZsh.enable == data.herdrPaneZsh;
 assert data.userServiceSwitch == "suggest";

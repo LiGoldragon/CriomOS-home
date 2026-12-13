@@ -69,6 +69,7 @@ in
         config.criomosHome.flow0670.nexusConfiguration.codexEndpoints.next.clientPath
       ];
       paneZsh.enable = data.herdrPaneZsh;
+      onboarding = data.herdrOnboarding;
     };
     systemd.user.startServices = data.userServiceSwitch;
     criomosHome.nexusPlaces.places = [

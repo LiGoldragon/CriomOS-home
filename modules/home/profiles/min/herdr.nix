@@ -28,7 +28,9 @@ let
   # its protocol. The Flow next client sets CODEX_HOME=.codex-next, so the
   # ordinary .codex installation is deliberately not reused for this seat.
   codexNextHook = builtins.readFile "${inputs.herdr}/src/integration/assets/codex/herdr-agent-state.sh";
-  herdrConfig = pkgs.writeText "herdr-config.toml" ''
+  herdrConfig = pkgs.writeText "herdr-config.toml" (
+    lib.optionalString (cfg.onboarding != null) "onboarding = ${lib.boolToString cfg.onboarding}\n"
+    + ''
     [agents]
     codex_executables = [
       "${stableCodexClientPackage}/bin/codex-stable-flow-client",
@@ -50,7 +52,8 @@ let
 
     [ui]
     agent_panel_sort = "spaces"
-  '';
+    ''
+  );
 in
 {
   imports = [ ./herdr-pane-zsh.nix ];
@@ -83,6 +86,11 @@ in
       type = lib.types.listOf (lib.types.strMatching "/.+");
       default = [ ];
       description = "Further exact Codex executables the shared configuration (herdr/config.toml) accepts, after the stable, next and plain Flow clients: those of a session that runs at the user's own configuration root.";
+    };
+    onboarding = lib.mkOption {
+      type = lib.types.nullOr lib.types.bool;
+      default = null;
+      description = "The default Herdr's onboarding setting; null leaves it to Herdr.";
     };
     servicePath = lib.mkOption {
       type = lib.types.str;
