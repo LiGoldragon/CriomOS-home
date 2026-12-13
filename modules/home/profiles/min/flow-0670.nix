@@ -373,8 +373,7 @@ in
       # from 0.67.0's own build.
       source = "flow-0720";
       clientRuntime = inputs.flow-0670.packages.${system}.default;
-      # v0670's own Codex app-server (wfe0, lsp9): it stays stopped until the
-      # living's device login writes ~/.codex-v0670/auth.json.
+      # The inherited Codex client uses the shared app-server.
       codex.enable = true;
       isolation = place;
       # Keep-old: an activation never restarts the daemon; a change lands at

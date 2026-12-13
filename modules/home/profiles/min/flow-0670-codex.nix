@@ -1,5 +1,5 @@
 # Codex tools inherit the app-server's PATH, not the Herdr pane's.
-# v0670's seats use the shared Codex home; its private server stays inactive.
+# v0670's client uses the shared Codex home.
 {
   config,
   inputs,
@@ -12,20 +12,8 @@ let
   cfg = flow.codex;
   system = pkgs.stdenv.hostPlatform.system;
   home = config.home.homeDirectory;
-  codexHome = "${home}/.codex-v0670";
-  socket = "${codexHome}/app-server.sock";
   native = "${candidate.package}/bin/codex";
   path = lib.concatStringsSep ":" config.criomosHome.isolatedRoots.v0670.path;
-  client = pkgs.writeShellApplication {
-    name = "codex-v0670";
-    text = ''
-      export CODEX_HOME=${lib.escapeShellArg codexHome}
-      export PATH=${lib.escapeShellArg path}
-      export __NIXOS_SET_ENVIRONMENT_DONE=1
-      exec ${native} "$@"
-    '';
-  };
-  executable = "${client}/bin/codex-v0670";
   # v0670's Codex seats, TUI and proxy, run on the one authenticated home
   # of the Flow seat's app-server (codex-current.nix); no
   # login of their own. Its PATH is v0670's, so anything the TUI spawns
@@ -41,20 +29,6 @@ let
     '';
   };
   sharedExecutable = "${sharedClient}/bin/codex-v0670-shared";
-  authReady = pkgs.writeShellApplication {
-    name = "codex-v0670-auth-ready";
-    runtimeInputs = [ pkgs.coreutils ];
-    text = ''
-      home=${lib.escapeShellArg codexHome}
-      auth="$home/auth.json"
-      fail() { echo "Codex v0670: a private, owner-provisioned auth.json is required" >&2; exit 1; }
-      uid=$(id -u)
-      [ -d "$home" ] && [ ! -L "$home" ] || fail
-      [ -f "$auth" ] && [ ! -L "$auth" ] || fail
-      [ "$(stat -c '%u:%a' -- "$home")" = "$uid:700" ] || fail
-      [ "$(stat -c '%u:%a' -- "$auth")" = "$uid:600" ] || fail
-    '';
-  };
   # The allowlist names exactly the Flow endpoint's clientPath, in the
   # session whose configuration root is the Nexus's HerdrConfigRoot: Herdr
   # compares the requested executable exactly, so any other wrapper would
@@ -75,7 +49,7 @@ let
 in
 {
   options.criomosHome.flow0670.codex = {
-    enable = lib.mkEnableOption "the independent Codex app-server for Flow v0670";
+    enable = lib.mkEnableOption "the shared Codex client for Flow v0670";
     models = lib.mkOption {
       type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9._-]+");
       # As v0670 serves them live, in its order.
@@ -84,12 +58,11 @@ in
         "gpt-6.2-sol"
         "gpt-6.2-astra"
       ];
-      description = "Exact native models served from v0670's dedicated Codex endpoint.";
+      description = "Exact native models served through v0670's shared Codex endpoint.";
     };
   };
 
   config = lib.mkIf (flow.enable && cfg.enable) {
-    criomosHome.ownedDirectories.absolute = [ codexHome ];
     # The endpoint is the shared app-server's: its home and control socket
     # come from the one candidate option, as the wrapper's CODEX_HOME does.
     criomosHome.flow0670.nexusConfiguration.codexEndpoints.next = {
@@ -97,34 +70,6 @@ in
       clientPath = sharedExecutable;
       controlSocketPath = candidate.socket;
       models = cfg.models;
-    };
-
-    # The private server, on ~/.codex-v0670 under its own wrapper, stays
-    # declared and inactive while that home holds no auth.json.
-    systemd.user.services.codex-app-server-v0670 = {
-      Unit = {
-        Description = "Codex app-server for Flow v0670";
-        ConditionPathExists = "${codexHome}/auth.json";
-        # It holds the running v0670 Codex sessions, so an activation never
-        # restarts it.
-        X-SwitchMethod = "keep-old";
-      };
-      Service = {
-        WorkingDirectory = flow.nexusConfiguration.sourceRoot;
-        ExecStartPre = "${authReady}/bin/codex-v0670-auth-ready";
-        ExecStart = lib.escapeShellArgs [
-          executable
-          "app-server"
-          "--listen"
-          "unix://${socket}"
-        ];
-        UMask = "0077";
-        # Stopping it leaves the sessions running; it is never restarted on
-        # its own or by an activation.
-        KillMode = "process";
-        Restart = "no";
-      };
-      Install.WantedBy = [ "default.target" ];
     };
 
     # v0670's Herdr configuration, written and, when it changes, reloaded
