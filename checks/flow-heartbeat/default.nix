@@ -139,14 +139,14 @@ let
         && hasInfix "/watcher.py --config %h/.config/flow-outside-watcher/config.json run" (
           text services.flow-outside-watcher.Service.ExecStart
         )
-        && (text services.flow-outside-watcher.Service.Environment) == nextEnvironment;
-      msg = "the outside watcher does not run with the Flow Next environment";
+        && !(services.flow-outside-watcher.Service ? Environment);
+      msg = "the outside watcher must use the user manager environment without an override";
     }
     {
       ok =
         settings.systemd.onCalendar == "*-*-* *:19,39,59:00"
         && settings.helper.env.WATCHER_HERDR_BIN == "${onOuranos.criomosHome.herdr.package}/bin/herdr"
-        && settings.helper.env.WATCHER_XDG_CONFIG_HOME == "/home/li/.config"
+        && !(settings.helper.env ? WATCHER_XDG_CONFIG_HOME)
         && !(settings.helper.env ? WATCHER_HERDR_SESSION)
         && hasPrefix "/nix/store/" settings.helper.path
         && lib.elem (builtins.dirOf settings.helper.path) settings.outside.pathPrepend

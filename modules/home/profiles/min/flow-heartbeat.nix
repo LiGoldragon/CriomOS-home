@@ -156,7 +156,6 @@ let
     helper = {
       path = "${helperBin}/bin/${helperName}";
       env = {
-        WATCHER_XDG_CONFIG_HOME = config.xdg.configHome;
         WATCHER_HERDR_BIN = "${config.criomosHome.herdr.package}/bin/herdr";
       };
     };
@@ -261,7 +260,6 @@ in
         Unit.Description = "Outside watcher of the Flow Nexus";
         Service = {
           Type = "oneshot";
-          Environment = [ flowEnvironment ];
           ExecStart = "${pkgs.python3}/bin/python3 -I ${watcherScript} --config %h/.config/${configFileName} run";
         };
       };
