@@ -11,11 +11,8 @@
 # /run/user/<uid>/nexus/v0670 (flow.sock, flow-meta.sock), its State
 # ~/.local/state/nexus/v0670 (flow.sema).
 #
-# Its Herdr server, session v0670, runs in the user manager's environment,
-# so its panes have the user's HOME, runtime directory, graphical session
-# and agents, with only XDG_CONFIG_HOME replaced by the session's own root
-# (herdrConfigRoot), where its sockets lie. Its panes put ~/.local/bin first
-# on PATH, so a bare flow and flow-meta in them are the one wrapper pair.
+# The retired place no longer declares a Herdr session. Its client PATH
+# stays byte-for-byte the one stored by the surviving shared Codex client.
 #
 # Its routing to the incumbent: flow-incumbent.datom in the Runtime names the
 # incumbent's ordinary socket and a handshake timeout. The 0.67.0 clients
@@ -237,7 +234,6 @@ in
 {
   imports = [
     ./isolated-roots.nix
-    ./herdr-sessions.nix
     ./curriculum-instances.nix
     ./flow-0670-codex.nix
     (import ./flow-nexus-place.nix {
@@ -266,6 +262,13 @@ in
     readOnly = true;
     default = flowOnlyMcpFile;
     description = "The flow-only MCP configuration of v0670's Claude threads, the path a seat's harness flags name with --mcp-config: flow-mcp on v0670's ordinary socket, no flow-meta-mcp.";
+  };
+
+  options.criomosHome.flow0670.compatibilityHerdrPackage = lib.mkOption {
+    type = lib.types.package;
+    readOnly = true;
+    default = herdr;
+    description = "Herdr executable retained in the exact PATH of inherited clients; it declares no server or route.";
   };
 
   options.criomosHome.flow0670.nexusConfiguration = {
@@ -328,13 +331,13 @@ in
     };
     herdrSessionName = lib.mkOption {
       type = lib.types.strMatching "[A-Za-z0-9._-]+";
-      default = place;
-      description = "HerdrSessionName: the session of v0670's own Herdr server.";
+      default = "default";
+      description = "HerdrSessionName in the legacy Configure.Nexus format.";
     };
     herdrConfigRoot = lib.mkOption {
       type = absolute;
-      default = "${config.xdg.configHome}/herdr-${place}";
-      description = "HerdrConfigRoot: the session's own configuration root, where its sockets lie, apart from the user's configuration home and every other session's.";
+      default = config.xdg.configHome;
+      description = "HerdrConfigRoot in the legacy Configure.Nexus format.";
     };
     file = lib.mkOption {
       type = absolute;
@@ -354,13 +357,8 @@ in
         assertion = !(lib.any (directory: under directory selection.file) [
           configRoot
           stateRoot
-          selection.herdrConfigRoot
         ]);
         message = "criomosHome.flow0670.nexusConfiguration.file lies where a daemon of ${place} reads.";
-      }
-      {
-        assertion = selection.herdrConfigRoot != config.xdg.configHome;
-        message = "criomosHome.flow0670.nexusConfiguration.herdrConfigRoot is the user's configuration home; v0670's Herdr root is its own.";
       }
     ];
 
@@ -412,18 +410,6 @@ in
           "/run/wrappers/bin"
           "/run/current-system/sw/bin"
         ];
-      };
-    };
-
-    # Keep the legacy session's files for the server that still holds its
-    # panes. Home must not declare or start a second server for this session.
-    criomosHome.herdrSessions = lib.mkIf flow.enable {
-      ${selection.herdrSessionName} = {
-        package = herdr;
-        configRoot = selection.herdrConfigRoot;
-        pathPrefix = [ "${home}/.local/bin" ];
-        keepOld = true;
-        userManagerUnit = false;
       };
     };
 

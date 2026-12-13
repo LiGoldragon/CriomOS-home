@@ -31,8 +31,9 @@ let
   watcherScript = "${scriptDirectory}/watcher.py";
   # The helper is found by name through the watcher's pathPrepend, so it sits
   # alone in a bin directory of its own.
+  helperName = "herdr-watch";
   helperBin = pkgs.runCommand "flow-outside-watcher-bin" { } ''
-    install -Dm755 ${scriptDirectory}/herdr-v0670 $out/bin/herdr-v0670
+    install -Dm755 ${scriptDirectory}/${helperName} $out/bin/${helperName}
   '';
   configFileName = "flow-outside-watcher/config.json";
 
@@ -107,9 +108,9 @@ let
       maxTurns = 20;
       timeoutSeconds = 600;
       allowedTools = [
-        "Bash(herdr-v0670 agent list*)"
-        "Bash(herdr-v0670 agent read*)"
-        "Bash(herdr-v0670 agent prompt*)"
+        "Bash(${helperName} agent list*)"
+        "Bash(${helperName} agent read*)"
+        "Bash(${helperName} agent prompt*)"
         "Bash(${flowClient} 'Current.*)"
         "Bash(${flowClient} 'Queues')"
         "Bash(${flowClient} 'Answer.*)"
@@ -131,7 +132,7 @@ let
         5. End with a one-paragraph report of what you saw and did.'';
       testPrompt = "Read only. Run {helper} agent list and ${flowClient} 'Current.{ Psyche direction Opus }'. Prompt nobody. Report in exactly two lines: line one what agent list showed (pane count and statuses), line two what Current answered.";
       testAllowedTools = [
-        "Bash(herdr-v0670 agent list*)"
+        "Bash(${helperName} agent list*)"
         "Bash(${flowClient} 'Current.*)"
       ];
       testMaxTurns = 8;
@@ -153,10 +154,9 @@ let
       ];
     };
     helper = {
-      path = "${helperBin}/bin/herdr-v0670";
+      path = "${helperBin}/bin/${helperName}";
       env = {
-        WATCHER_HERDR_SESSION = "v0670";
-        WATCHER_XDG_CONFIG_HOME = "${config.xdg.configHome}/herdr-v0670";
+        WATCHER_XDG_CONFIG_HOME = config.xdg.configHome;
         WATCHER_HERDR_BIN = "${config.criomosHome.herdr.package}/bin/herdr";
       };
     };

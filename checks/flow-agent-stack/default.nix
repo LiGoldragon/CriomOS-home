@@ -28,7 +28,7 @@ let
         ../../modules/home/core-packages.nix
         {
           options.criomosHome = {
-            herdrSessions = lib.mkOption { type = lib.types.attrs; };
+            flow0670.compatibilityHerdrPackage = lib.mkOption { type = lib.types.package; };
             herdr.package = lib.mkOption { type = lib.types.package; };
             herdr.extraCodexExecutables = lib.mkOption {
               type = lib.types.listOf lib.types.str;
@@ -54,10 +54,7 @@ let
               homeDirectory = "/home/fixture";
               stateVersion = "26.11";
             };
-            criomosHome.herdrSessions.${data.legacyPlace} = {
-              unit = "herdr-${data.legacyPlace}";
-              package = pkgs.coreutils;
-            };
+            criomosHome.flow0670.compatibilityHerdrPackage = pkgs.coreutils;
             criomosHome.herdr.package = pkgs.hello;
           };
         }

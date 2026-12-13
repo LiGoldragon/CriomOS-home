@@ -1,5 +1,5 @@
 # Owned directories: the exact directories a group of isolated units runs in
-# (isolated-roots.nix, herdr-sessions.nix, curriculum-instances.nix), made by
+# (isolated-roots.nix and curriculum-instances.nix), made by
 # Home and owned by the user, mode 0700. Each module that declares such a
 # directory lists it here, and declares it besides as a systemd user tmpfiles
 # rule in its own file under ~/.config/user-tmpfiles.d, written parent-first.

@@ -12,7 +12,6 @@ let
   data = builtins.fromJSON (builtins.readFile ./flow-agent-stack.json);
   inherit (data)
     place
-    legacyPlace
     previousPlace
     ;
   system = pkgs.stdenv.hostPlatform.system;
@@ -21,7 +20,7 @@ let
   runtime = packages.default;
   userRuntime = import ../../../../lib/user-runtime-activation.nix;
   configure = packages.nexus-configure;
-  herdr = config.criomosHome.herdrSessions.${legacyPlace};
+  compatibilityHerdr = config.criomosHome.flow0670.compatibilityHerdrPackage;
   previousRoots = config.criomosHome.isolatedRoots.${previousPlace};
   curriculum = config.criomosHome.curriculumInstances.${place};
   privateCurriculum = import ./flow-agent-stack-curriculum.nix {
@@ -71,7 +70,6 @@ in
       paneZsh.enable = data.herdrPaneZsh;
       onboarding = data.herdrOnboarding;
     };
-    systemd.user.startServices = data.userServiceSwitch;
     criomosHome.nexusPlaces.places = [
       place
       data.candidatePlace
@@ -87,7 +85,7 @@ in
       runtimeHome = "nexus/${previousPlace}";
       variables.CLAUDE_CONFIG_DIR = "${home}/.claude";
       path = [
-        "${herdr.package}/bin"
+        "${compatibilityHerdr}/bin"
         "${config.criomos.corePackages.flowId}/bin"
       ];
     };
