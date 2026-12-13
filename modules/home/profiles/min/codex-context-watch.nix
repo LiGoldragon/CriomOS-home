@@ -70,7 +70,6 @@ in
       value = {
         Unit = {
           Description = "Codex context refresh watcher for ${address}";
-          After = [ "herdr-server.service" ];
           StartLimitIntervalSec = 0;
         };
         Service = {

@@ -6,7 +6,7 @@
 # it. A Flow Nexus and the Herdr server it drives name the same set, so its
 # panes share the Nexus's HOME, state and runtime roots and PATH; the server
 # alone replaces XDG_CONFIG_HOME by its own configuration root
-# (herdr-sessions.nix), which the Nexus is given as data, never as a root.
+# for the default server, which the Nexus is given as data, never as an isolated root.
 #
 # The runtime root is named under the user's runtime directory (%t), since
 # no declaration holds the uid. The set's four directories are owned

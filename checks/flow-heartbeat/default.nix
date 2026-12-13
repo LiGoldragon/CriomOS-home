@@ -146,6 +146,8 @@ let
       ok =
         settings.systemd.onCalendar == "*-*-* *:19,39,59:00"
         && settings.helper.env.WATCHER_HERDR_BIN == "${onOuranos.criomosHome.herdr.package}/bin/herdr"
+        && settings.helper.env.WATCHER_XDG_CONFIG_HOME == "/home/li/.config"
+        && !(settings.helper.env ? WATCHER_HERDR_SESSION)
         && hasPrefix "/nix/store/" settings.helper.path
         && lib.elem (builtins.dirOf settings.helper.path) settings.outside.pathPrepend
         && settings.operatorBeat.unit == "field-operator-heartbeat.service"
@@ -172,7 +174,7 @@ else
     set -eu
     # The outside watcher and its helper are the ones the units run.
     test -f ${../../modules/home/profiles/min/flow-heartbeat/watcher.py}
-    test -x ${../../modules/home/profiles/min/flow-heartbeat/herdr-v0670}
+    test -x ${../../modules/home/profiles/min/flow-heartbeat/herdr-watch}
     ${pkgs.python3}/bin/python3 -B ${./next_route.py} \
       ${../../modules/home/profiles/min/flow-heartbeat/watcher.py} \
       ${pkgs.writeText "flow-heartbeat-config.json" (builtins.toJSON settings)}

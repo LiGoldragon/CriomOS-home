@@ -143,7 +143,7 @@
     flow-0670.url = "github:LiGoldragon/flow";
     # The AgentStack daemon and its matched clients, pinned as one Flow main
     # release. The v0670 input above now supplies compatibility clients only.
-    flow-0810.url = "github:LiGoldragon/flow/5f5d3e183b41dfb4bb53c2f52dc352ffdf840d41";
+    flow-0810.url = "github:LiGoldragon/flow/afc847d936ebab974145c402ada59de34bc77391";
     # flow-mcp for v0670's Claude threads, locked at 5ac537c (0.2.3), the
     # revision whose flow-mcp-signal Flow 0.67.0 serves and whose server Book
     # proved MCP-only send, receive and answer with (eulw). Only Book names
@@ -665,7 +665,6 @@
             inherit inputs;
           };
           herdr-server = checkPkgs.callPackage ./checks/herdr-server { inherit inputs; };
-          herdr-session-reload = checkPkgs.callPackage ./checks/herdr-session-reload { inherit inputs; };
           field-monitoring = checkPkgs.callPackage ./checks/field-monitoring { inherit inputs; };
           flow-heartbeat = checkPkgs.callPackage ./checks/flow-heartbeat { inherit inputs; };
           flow-agent-stack = checkPkgs.callPackage ./checks/flow-agent-stack { inherit inputs; };
