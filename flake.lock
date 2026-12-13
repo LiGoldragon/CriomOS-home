@@ -2639,17 +2639,17 @@
         "translator": "translator_4"
       },
       "locked": {
-        "lastModified": 1797175924,
-        "narHash": "sha256-9YtdUojZ1hMIKh+N/+5JuxDRq/ODf5N4N7GCvC8sIHo=",
+        "lastModified": 1797182541,
+        "narHash": "sha256-gWSYdxrSB/ofuvvtWRtrx4bVw2HcSN+ihxHlwvQ6cT0=",
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "2defdfaa04088e5f3c315a14ddd2b95ae2b553a8",
+        "rev": "5f5d3e183b41dfb4bb53c2f52dc352ffdf840d41",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "2defdfaa04088e5f3c315a14ddd2b95ae2b553a8",
+        "rev": "5f5d3e183b41dfb4bb53c2f52dc352ffdf840d41",
         "type": "github"
       }
     },
