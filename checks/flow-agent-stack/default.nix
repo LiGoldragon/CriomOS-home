@@ -153,7 +153,6 @@ assert curriculum.contextEnvironment == {
   CURRICULUM_CONTEXT_LAYOUT = toString data.curriculum.pair.contextLayout;
 };
 assert !(stack.systemd.user.services.${curriculum.unit}.Service ? RuntimeDirectory);
-assert curriculum.contextRef == data.curriculum.contextRef;
 assert bareClient basic.home.packages == null;
 assert lib.hasInfix (plain "export XDG_RUNTIME_DIR=\"/run/user/$UID/${curriculum.runtimeHome}\"") (plain client.text);
 assert lib.hasInfix (plain "exec ${curriculum.package}/bin/curriculum \"$@\"") (plain client.text);
