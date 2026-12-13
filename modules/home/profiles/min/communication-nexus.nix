@@ -37,6 +37,7 @@ let
   # The place's name and its two directories, as the pair launcher takes them.
   bootstrap = lib.escapeShellArg "{ «${cfg.place}» «${runtime}» «%S/nexus/${cfg.place}» }";
   runtime = "%t/nexus/${cfg.place}";
+  routes = "${config.xdg.stateHome}/nexus/${cfg.place}/communication-ingress-routes.datom";
   # A pair that was killed leaves its sockets behind, and its translator will
   # not start over them; they are cleared before each start and after each
   # stop. Every one of them is named for the Nexus.
@@ -108,6 +109,10 @@ in
       Service = {
         Type = "exec";
         UMask = "0077";
+        Environment = [
+          "COMMUNICATION_INGRESS_ROUTES_FILE=${routes}"
+          "COMMUNICATION_INITIAL_INTAKE=Held"
+        ];
         ExecStartPre = "${clearSockets} ${runtime}";
         ExecStart = "${package}/bin/communication-pair ${bootstrap}";
         ExecStopPost = "${clearSockets} ${runtime}";
