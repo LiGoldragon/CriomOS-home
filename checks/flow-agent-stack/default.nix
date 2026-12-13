@@ -31,7 +31,16 @@ let
         {
           options.criomosHome = {
             herdrSessions = lib.mkOption { type = lib.types.attrs; };
-            herdr = lib.mkOption { type = lib.types.attrs; };
+            herdr.package = lib.mkOption { type = lib.types.package; };
+            herdr.extraCodexExecutables = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              default = [ ];
+            };
+            herdr.paneZsh.enable = lib.mkEnableOption "fixture pane shell";
+            flow0670.nexusConfiguration.codexEndpoints.next.clientPath = lib.mkOption {
+              type = lib.types.str;
+              default = "/fixture/codex-v0670-shared";
+            };
             flowHeartbeat.nexus = lib.mkOption {
               type = lib.types.attrs;
               default = { };
@@ -90,6 +99,10 @@ let
       };
 in
 assert !(basic.systemd.user.services ? ${unit});
+assert basic.criomosHome.herdr.extraCodexExecutables == [ ];
+assert !basic.criomosHome.herdr.paneZsh.enable;
+assert stack.criomosHome.herdr.extraCodexExecutables == [ "/fixture/codex-v0670-shared" ];
+assert stack.criomosHome.herdr.paneZsh.enable == data.herdrPaneZsh;
 assert !(basic.xdg.configFile ? ${backupTmpfiles});
 assert !(basic.home.file ? ".local/bin/flow");
 assert !legacy.config.content.systemd.user.services.${oldUnit}.condition;

@@ -65,6 +65,12 @@ let
 in
 {
   config = lib.mkIf (builtins.elem data.capability user.capabilities) {
+    criomosHome.herdr = {
+      extraCodexExecutables = [
+        config.criomosHome.flow0670.nexusConfiguration.codexEndpoints.next.clientPath
+      ];
+      paneZsh.enable = data.herdrPaneZsh;
+    };
     criomosHome.nexusPlaces.places = [
       place
       data.candidatePlace

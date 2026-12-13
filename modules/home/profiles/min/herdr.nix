@@ -53,6 +53,8 @@ let
   '';
 in
 {
+  imports = [ ./herdr-pane-zsh.nix ];
+
   options.criomosHome.herdr = {
     package = lib.mkOption {
       type = lib.types.package;
