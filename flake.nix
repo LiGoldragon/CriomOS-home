@@ -77,6 +77,9 @@
       flake = false;
     };
 
+    # Match the running Communication Nexus and its clients in this adoption.
+    communication-nexus.url = "github:LiGoldragon/communication-nexus/3a6138f6865c36cad6f5adcc96b3f2660f06aa9f";
+
     pkgs.url = "github:LiGoldragon/CriomOS-pkgs";
     pkgs.inputs.nixpkgs.follows = "nixpkgs";
     pkgs.inputs.system.follows = "system";
