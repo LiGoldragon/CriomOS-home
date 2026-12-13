@@ -5,9 +5,9 @@
   "previousPlace": "v0810",
   "source": "flow-0810",
   "legacyPlace": "v0670",
+  "retiredFlowService": "flow-nexus-0609.service",
   "herdrPaneZsh": true,
   "herdrOnboarding": false,
-  "userServiceSwitch": "suggest",
   "matrixFile": "flow.sema",
   "clients": {
     "ordinary": "flow",
