@@ -40,6 +40,7 @@ let
   };
 
   localModel = cfg.localModel;
+  browserStdio = config.criomosHome.browserControl.stdio;
   providerName = "criomos-local";
   modelReference = "${providerName}/${localModel.id}";
 
@@ -73,6 +74,13 @@ let
     autoupdate = false;
     share = "disabled";
   }
+  // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+    mcp.agent_browser = {
+      type = "local";
+      command = [ browserStdio.command ] ++ browserStdio.args;
+      enabled = true;
+    };
+  }
   // lib.optionalAttrs localModel.enable {
     model = modelReference;
     small_model = modelReference;
@@ -80,6 +88,8 @@ let
   };
 in
 {
+  imports = [ ./browser-control.nix ];
+
   options.criomosHome.opencode = {
     package = lib.mkOption {
       type = lib.types.package;
@@ -130,6 +140,9 @@ in
             "/plugin" = "always";
             "/autoupdate" = "always";
             "/share" = "always";
+          }
+          // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+            "/mcp/agent_browser" = "always";
           }
           // lib.optionalAttrs localModel.enable {
             "/provider/${providerName}" = "always";

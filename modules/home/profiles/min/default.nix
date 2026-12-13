@@ -76,7 +76,7 @@ let
   codexStatusLine = builtins.fromJSON (builtins.readFile ./codex-status-line.json);
   codexConfig = codexPermissionDefaults // {
     developer_instructions = codexSkillReadDeduplicationInstruction;
-    model = "gpt-6-astra";
+    model = (builtins.fromJSON (builtins.readFile ./codex-default-model.json)).id;
     model_reasoning_effort = "xhigh";
     personality = "pragmatic";
     plan_mode_reasoning_effort = "xhigh";
@@ -423,6 +423,7 @@ let
 in
 {
   imports = [
+    ./browser-control.nix
     ./codex-plain.nix
     ./codex-context-watch.nix
     ./default-opener.nix
@@ -756,8 +757,12 @@ in
       activation.mergeCodexConfig = inputs.hexis.lib.mkManagedConfig {
         inherit lib pkgs hexis;
         file = "$HOME/.codex/config.toml";
-        declared = codexConfig;
-        modes = codexStatusLine.modes // {
+        declared = codexConfig // optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          mcp_servers.agent_browser = config.criomosHome.browserControl.stdio;
+        };
+        modes = codexStatusLine.modes // optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          "/mcp_servers/agent_browser" = "always";
+        } // {
           "/model" = "always";
           "/model_reasoning_effort" = "always";
           "/agents/default_subagent_model" = "always";

@@ -30,13 +30,17 @@ let
         ../../modules/home/core-packages.nix
         {
           options.criomosHome = {
-            herdrSessions = lib.mkOption { type = lib.types.attrs; };
+            flow0670.compatibilityHerdrPackage = lib.mkOption { type = lib.types.package; };
             herdr.package = lib.mkOption { type = lib.types.package; };
             herdr.extraCodexExecutables = lib.mkOption {
               type = lib.types.listOf lib.types.str;
               default = [ ];
             };
             herdr.paneZsh.enable = lib.mkEnableOption "fixture pane shell";
+            herdr.onboarding = lib.mkOption {
+              type = lib.types.nullOr lib.types.bool;
+              default = null;
+            };
             flow0670.nexusConfiguration.codexEndpoints.next.clientPath = lib.mkOption {
               type = lib.types.str;
               default = "/fixture/codex-v0670-shared";
@@ -52,11 +56,8 @@ let
               homeDirectory = "/home/fixture";
               stateVersion = "26.11";
             };
+            criomosHome.flow0670.compatibilityHerdrPackage = pkgs.coreutils;
             criomosHome.herdr.package = homeHerdr;
-            criomosHome.herdrSessions.${data.legacyPlace} = {
-              unit = "herdr-${data.legacyPlace}";
-              package = pkgs.coreutils;
-            };
           };
         }
       ];
@@ -101,6 +102,8 @@ in
 assert !(basic.systemd.user.services ? ${unit});
 assert basic.criomosHome.herdr.extraCodexExecutables == [ ];
 assert !basic.criomosHome.herdr.paneZsh.enable;
+assert basic.criomosHome.herdr.onboarding == null;
+assert stack.criomosHome.herdr.onboarding == false;
 assert stack.criomosHome.herdr.extraCodexExecutables == [ "/fixture/codex-v0670-shared" ];
 assert stack.criomosHome.herdr.paneZsh.enable == data.herdrPaneZsh;
 assert !(basic.xdg.configFile ? ${backupTmpfiles});
@@ -144,8 +147,12 @@ assert lib.hasSuffix "${data.curriculum.selector}" curriculum.environment.CURRIC
 assert curriculum.environment.CURRICULUM_B_REFRESH_SHA == data.curriculum.selectorSha256;
 assert data.curriculum.trackMain;
 assert curriculum.environment.CURRICULUM_B_TRACK_MAIN == builtins.toJSON data.curriculum.trackMain;
+assert builtins.head curriculum.command == "${curriculum.package}/bin/curriculum-pair";
+assert lib.elem "${curriculum.package}/bin/curriculum-translator" curriculum.command;
+assert curriculum.contextEnvironment == {
+  CURRICULUM_CONTEXT_LAYOUT = toString data.curriculum.pair.contextLayout;
+};
 assert !(stack.systemd.user.services.${curriculum.unit}.Service ? RuntimeDirectory);
-assert stack.criomosHome.curriculum.instance == data.place;
 assert curriculum.contextRef == data.curriculum.contextRef;
 assert bareClient basic.home.packages == null;
 assert lib.hasInfix (plain "export XDG_RUNTIME_DIR=\"/run/user/$UID/${curriculum.runtimeHome}\"") (plain client.text);

@@ -4,6 +4,9 @@
   inputs = {
     nixpkgs.url = "github:LiGoldragon/nixpkgs?ref=main";
 
+    # Browser automation packages only; independent of the Home package set.
+    browser-tools-nixpkgs.url = "github:NixOS/nixpkgs/4d32be5ef474bfdd57d7074c70e61e1f029b62af";
+
     blueprint.url = "github:numtide/blueprint";
     blueprint.inputs.nixpkgs.follows = "nixpkgs";
 
@@ -26,9 +29,37 @@
     };
 
 
-    # Stable Flow's private Curriculum, main's; its CLI is the bare curriculum
-    # (modules/home/profiles/min/curriculum.nix).
-    curriculum-main.url = "github:LiGoldragon/Curriculum";
+    # Primary's immutable Curriculum package provides the user CLI and Nexus.
+    primary = {
+      url = "github:LiGoldragon/primary";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flow.follows = "flow-0607";
+      inputs.curriculum = {
+        url = "github:LiGoldragon/Curriculum";
+        flake = false;
+      };
+      inputs.mind-belief = {
+        url = "github:LiGoldragon/mind-belief";
+        flake = false;
+      };
+      inputs.psyche-belief = {
+        url = "github:LiGoldragon/psyche-belief";
+        flake = false;
+      };
+      inputs.field-belief = {
+        url = "github:LiGoldragon/field-belief";
+        flake = false;
+      };
+
+    };
+
+    # The Curriculum the Home service runs: its Nexus and CLI are built from
+    # this revision's own Cargo.nix on the build base its lock names, and the
+    # CLI reads this revision's role configuration at the process boundary.
+    curriculum-source.url = "github:LiGoldragon/Curriculum";
+
+    # Stable Flow's private Curriculum; pinned independently of the shared service.
+    curriculum-main.url = "github:LiGoldragon/Curriculum/f2f65d7b3cd3409933a50a031be92a66b742dd59";
 
     # Field monitoring script sources (modules/home/profiles/min/field-monitoring.nix).
     # core-checkup is pinned to the revision the hand-made unit ran; the Field
@@ -118,7 +149,7 @@
     flow-0670.url = "github:LiGoldragon/flow";
     # The AgentStack daemon and its matched clients, pinned as one Flow main
     # release. The v0670 input above now supplies compatibility clients only.
-    flow-0810.url = "github:LiGoldragon/flow";
+    flow-0810.url = "github:LiGoldragon/flow/afc847d936ebab974145c402ada59de34bc77391";
     # flow-mcp for v0670's Claude threads, locked at 5ac537c (0.2.3), the
     # revision whose flow-mcp-signal Flow 0.67.0 serves and whose server Book
     # proved MCP-only send, receive and answer with (eulw). Only Book names
@@ -206,7 +237,8 @@
     # `packages/{codex,claude-code,chatgpt,claude-desktop}`. Keep independent
     # VSIX inputs versioned separately from those package derivations.
     # Herdr supplies its official tagged flake; Orca uses official Linux artifacts.
-    herdr.url = "github:herdrdev/herdr";
+    # v0.9.5: the plain Herdr client and candidate server share this pin.
+    herdr.url = "github:herdrdev/herdr/2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01";
     # The Herdr 0.8.2 the Flow v0670 place pins, with its own lock, and
     # patches for its own server and PATH (modules/home/profiles/min/flow-0670.nix).
     # The input keeps its herdr-0609 name: renaming it would move its lock node.
@@ -644,7 +676,6 @@
             inherit inputs;
           };
           herdr-server = checkPkgs.callPackage ./checks/herdr-server { inherit inputs; };
-          herdr-session-reload = checkPkgs.callPackage ./checks/herdr-session-reload { inherit inputs; };
           field-monitoring = checkPkgs.callPackage ./checks/field-monitoring { inherit inputs; };
           flow-heartbeat = checkPkgs.callPackage ./checks/flow-heartbeat { inherit inputs; };
           flow-agent-stack = checkPkgs.callPackage ./checks/flow-agent-stack { inherit inputs; };
@@ -660,7 +691,7 @@
           owned-agent-updater = checkPkgs.callPackage ./checks/owned-agent-updater { inherit inputs; };
           context-skills-singleton-layout =
             checkPkgs.callPackage ./checks/context-skills-singleton-layout { };
-          context-skills-activation = checkPkgs.callPackage ./checks/context-skills-activation { };
+          context-skills-activation = checkPkgs.callPackage ./checks/context-skills-activation { inherit inputs; };
           codex-release-manifest = checkPkgs.callPackage ./checks/codex-release-manifest { };
           bird-codex-selection = checkPkgs.callPackage ./checks/bird-codex-selection { inherit inputs; };
           opencode-harness = checkPkgs.callPackage ./checks/opencode-harness { inherit inputs; };

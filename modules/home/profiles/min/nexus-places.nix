@@ -4,14 +4,15 @@
 # <place>/), for memory. Every Nexus at a place shares them and none owns
 # them: each makes and removes only its own sockets and files inside.
 #
-# They are declared once, here, as systemd user tmpfiles rules (`d`, mode
-# 0700, no age, so nothing in them is ever cleaned), in their own file
-# under ~/.config/user-tmpfiles.d, read by the host's own user unit:
+# They are declared once, here. The Home activation makes the runtime
+# parents when logind has already made the user's runtime directory.
+# The same places are systemd user tmpfiles rules (`d`, mode 0700, no
+# age) in their own file under ~/.config/user-tmpfiles.d:
 # - A unit's RuntimeDirectory= or StateDirectory= belongs to that unit, and
 #   stopping it removes the runtime directory with every other Nexus's
 #   sockets in it.
-# - Runtime is a tmpfs emptied at logout and reboot; a Home activation step
-#   runs only at a switch. systemd-tmpfiles-setup.service runs at every start
+# - Runtime is a tmpfs emptied at logout and reboot.
+#   systemd-tmpfiles-setup.service runs at every start
 #   of the user manager, before basic.target, so the places exist before any
 #   Nexus unit starts. When the rules change, activation has the user
 #   manager apply this file at once, in a unit of its own: a Lojix
@@ -37,18 +38,16 @@
 }:
 let
   cfg = config.criomosHome.nexusPlaces;
+  runtime = import ../../../../lib/user-runtime-activation.nix;
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   directory = path: "d ${path} 0700 - - -";
-  roots = [
-    "%t/nexus"
-    "%S/nexus"
-  ];
-  place = name: [
-    "%t/nexus/${name}"
-    "%S/nexus/${name}"
-  ];
+  root = "nexus";
+  paths = [ root ] ++ map (name: "${root}/${name}") cfg.places;
+  tmpfiles = path: [ "%t/${path}" "%S/${path}" ];
 in
 {
+  imports = [ ./owned-directories.nix ];
+
   options.criomosHome.nexusPlaces = {
     places = lib.mkOption {
       type = lib.types.listOf (lib.types.strMatching "[a-z][a-z0-9-]*");
@@ -64,12 +63,20 @@ in
   };
 
   config = lib.mkIf (sizeAtLeast "Min" && cfg.places != [ ]) {
+    criomosHome.ownedDirectories.runtime = paths;
     xdg.configFile."user-tmpfiles.d/nexus-places.conf" = {
-      text = lib.concatMapStrings (path: directory path + "\n") (roots ++ lib.concatMap place cfg.places);
+      text = lib.concatMapStrings (path: directory path + "\n") (lib.concatMap tmpfiles paths);
       onChange = ''
-        run env XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
-          ${pkgs.systemd}/bin/systemd-run --user --wait --pipe --collect --quiet --service-type=exec -- \
-          ${pkgs.systemd}/bin/systemd-tmpfiles --user --create "${config.xdg.configHome}/user-tmpfiles.d/nexus-places.conf"
+        (
+          ${runtime.root}
+          ${runtime.whenAvailable ''
+            if [[ -S $runtimeRoot/bus ]]; then
+              run env XDG_RUNTIME_DIR="$runtimeRoot" \
+                ${pkgs.systemd}/bin/systemd-run --user --wait --pipe --collect --quiet --service-type=exec -- \
+                ${pkgs.systemd}/bin/systemd-tmpfiles --user --create "${config.xdg.configHome}/user-tmpfiles.d/nexus-places.conf"
+            fi
+          ''}
+        )
       '';
     };
   };

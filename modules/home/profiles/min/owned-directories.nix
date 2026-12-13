@@ -1,5 +1,5 @@
 # Owned directories: the exact directories a group of isolated units runs in
-# (isolated-roots.nix, herdr-sessions.nix, curriculum-instances.nix), made by
+# (isolated-roots.nix and curriculum-instances.nix), made by
 # Home and owned by the user, mode 0700. Each module that declares such a
 # directory lists it here, and declares it besides as a systemd user tmpfiles
 # rule in its own file under ~/.config/user-tmpfiles.d, written parent-first.
@@ -18,10 +18,12 @@
 #   the path, mode 0700, only when nothing stands there, and fails when
 #   anything but a directory owned by the user stands there. It follows no
 #   symbolic link and writes to no existing directory but by making the one
-#   listed path in it: the shared parents (~/.config, ~/.local/state/nexus,
-#   /run/user/<uid>/nexus) are checked and never changed. The runtime root
-#   is /run/user/$(id -u), since a Lojix activation runs without
-#   XDG_RUNTIME_DIR.
+#   listed path in it. Shared runtime parents such as nexus and its places
+#   are listed by nexus-places.nix, from the same declaration as tmpfiles.
+#   The runtime root is /run/user/$(id -u), since a Lojix activation runs
+#   without XDG_RUNTIME_DIR. Before first login it does not exist yet:
+#   activation handles persistent paths and the user manager makes the
+#   runtime paths when it starts.
 # - At every start of the user manager, the host's systemd-tmpfiles-setup
 #   user service applies the tmpfiles rules. Directories under /run/user
 #   vanish at reboot, and that service runs in the user manager itself, with
@@ -38,6 +40,7 @@
 }:
 let
   cfg = config.criomosHome.ownedDirectories;
+  runtime = import ../../../../lib/user-runtime-activation.nix;
   absolute = lib.types.strMatching "/.+";
   underRuntime = lib.types.strMatching "[^/].*";
   # Parent-first: a path sorts after every proper prefix of it.
@@ -67,7 +70,7 @@ in
   config = lib.mkIf (cfg.absolute != [ ] || cfg.runtime != [ ]) {
     home.activation.${cfg.step} = lib.hm.dag.entryBetween [ "reloadSystemd" ] [ "writeBoundary" ] (
       ''
-        runtimeRoot="/run/user/$(id -u)"
+        ${runtime.root}
         declare -A ownedDirectoryPlanned=()
         ownedDirectory() {
           local path=$1
@@ -92,9 +95,11 @@ in
         }
       ''
       + lib.concatMapStrings (path: ownedDirectory (lib.escapeShellArg path)) (parentFirst cfg.absolute)
-      + lib.concatMapStrings (path: ownedDirectory ''"$runtimeRoot"/${lib.escapeShellArg path}'') (
-        parentFirst cfg.runtime
-      )
+      + lib.optionalString (cfg.runtime != [ ]) (runtime.whenAvailable (
+        lib.concatMapStrings (path: ownedDirectory ''"$runtimeRoot"/${lib.escapeShellArg path}'') (
+          parentFirst cfg.runtime
+        )
+      ))
       + ''
         unset -f ownedDirectory
         unset ownedDirectoryPlanned runtimeRoot

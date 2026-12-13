@@ -1,0 +1,16 @@
+#!/bin/sh
+# Permits only: agent list | agent read <pane> [opts] | agent prompt <pane> <text>
+# Use the configured default Herdr root, never a caller's scoped session.
+xdg="${WATCHER_XDG_CONFIG_HOME:?the watcher names the default Herdr configuration root}"
+bin="${WATCHER_HERDR_BIN:?the watcher names the Herdr executable}"
+
+[ "$1" = agent ] || exit 2
+case "$2" in
+  list) ;;
+  read) [ -n "$3" ] || exit 2 ;;
+  prompt) [ -n "$3" ] && [ -n "$4" ] || exit 2 ;;
+  *) exit 2 ;;
+esac
+shift
+unset HERDR_SESSION HERDR_CONFIG_PATH HERDR_SOCKET_PATH HERDR_CLIENT_SOCKET_PATH
+XDG_CONFIG_HOME="$xdg" exec "$bin" agent "$@"

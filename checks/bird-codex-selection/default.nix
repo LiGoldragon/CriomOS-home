@@ -1,11 +1,12 @@
 { pkgs, inputs, ... }:
 let
   lib = pkgs.lib;
-  # A distinct injected canonical package proves consumers select the option,
-  # rather than independently repeating a version or constructor.
-  selected = pkgs.writeShellScriptBin "codex" ''
+  # Distinct fixtures prove that installing the bare command does not
+  # also substitute the protected client or the next server.
+  selectedServingClient = pkgs.writeShellScriptBin "codex" ''
     printf '%s\n' "$CODEX_HOME" "$@"
   '';
+  selectedLaunch = pkgs.writeShellScriptBin "codex" "echo bare-launch";
   selectedNextServer = pkgs.writeShellScriptBin "codex" "echo next-server";
   fakeClaude = pkgs.writeShellScriptBin "claude" "exit 0";
   fakeHexis = pkgs.writeShellScriptBin "hexis" "exit 0";
@@ -35,7 +36,8 @@ let
           home.username = name;
           home.homeDirectory = "/home/${name}";
           home.stateVersion = "26.05";
-          criomos.corePackages.codex = selected;
+          criomos.corePackages.codex = selectedServingClient;
+          criomos.corePackages.codexLaunch = selectedLaunch;
           criomos.corePackages.codexNextServer = selectedNextServer;
           criomos.corePackages.claude = fakeClaude;
         }
@@ -44,18 +46,15 @@ let
   bird = mkConfiguration "bird";
   li = mkConfiguration "li";
   next = configuration: configuration.systemd.user.services.codex-remote-control-next.Service;
-  birdClient = builtins.head (
-    builtins.filter (package: lib.getName package == "codex") bird.home.packages
-  );
-  liClient = builtins.head (
-    builtins.filter (package: lib.getName package == "codex") li.home.packages
-  );
   birdNext = builtins.head (next bird).ExecStart;
   liNext = builtins.head (next li).ExecStart;
 in
-assert bird.criomosHome.codexNext.rawClientPackage == selected;
-assert birdClient == selected;
-assert liClient == selected;
+assert bird.criomosHome.codexNext.rawClientPackage == selectedServingClient;
+assert li.criomosHome.codexNext.rawClientPackage == selectedServingClient;
+assert builtins.elem selectedLaunch bird.home.packages;
+assert builtins.elem selectedLaunch li.home.packages;
+assert !(builtins.elem selectedServingClient bird.home.packages);
+assert !(builtins.elem selectedServingClient li.home.packages);
 assert
   birdNext
   == "${selectedNextServer}/bin/codex app-server --remote-control --listen unix:///home/bird/.codex-next/app-server-control/app-server-control.sock";
@@ -64,7 +63,6 @@ assert builtins.isString (next bird).ExecStartPre;
 assert
   liNext
   == "${selectedNextServer}/bin/codex app-server --remote-control --listen unix:///home/li/.codex-next/app-server-control/app-server-control.sock";
-assert selected != selectedNextServer;
 assert
   builtins.attrNames bird.systemd.user.services == [
     "codex-remote-control-next"

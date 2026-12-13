@@ -12,15 +12,15 @@ let
   data = builtins.fromJSON (builtins.readFile ./flow-agent-stack.json);
   inherit (data)
     place
-    legacyPlace
     previousPlace
     ;
   system = pkgs.stdenv.hostPlatform.system;
   home = config.home.homeDirectory;
   packages = inputs.${data.source}.packages.${system};
   runtime = packages.default;
+  userRuntime = import ../../../../lib/user-runtime-activation.nix;
   configure = packages.nexus-configure;
-  herdr = config.criomosHome.herdrSessions.${legacyPlace};
+  compatibilityHerdr = config.criomosHome.flow0670.compatibilityHerdrPackage;
   previousRoots = config.criomosHome.isolatedRoots.${previousPlace};
   curriculum = config.criomosHome.curriculumInstances.${place};
   privateCurriculum = import ./flow-agent-stack-curriculum.nix {
@@ -49,8 +49,6 @@ let
   );
   q = lib.escapeShellArg;
   core = "${pkgs.coreutils}/bin";
-  # The v0670 Herdr server is no prerequisite: the daemon reaches Home's
-  # plain Herdr, and the cutover stops v0670 on its own.
   prerequisites = [ "${curriculum.unit}.service" ];
   stableClients = pkgs.symlinkJoin {
     name = "flow-agent-stack-clients-${place}";
@@ -70,14 +68,13 @@ in
         config.criomosHome.flow0670.nexusConfiguration.codexEndpoints.next.clientPath
       ];
       paneZsh.enable = data.herdrPaneZsh;
+      onboarding = data.herdrOnboarding;
     };
     criomosHome.nexusPlaces.places = [
       place
       data.candidatePlace
     ];
     criomosHome.curriculumInstances.${place} = privateCurriculum;
-    # The bare curriculum client and the Primary skills follow this Curriculum.
-    criomosHome.curriculum.instance = place;
 
     # Preserve the old client configuration and roots; running threads
     # still hold paths into this state directory.
@@ -88,7 +85,7 @@ in
       runtimeHome = "nexus/${previousPlace}";
       variables.CLAUDE_CONFIG_DIR = "${home}/.claude";
       path = [
-        "${herdr.package}/bin"
+        "${compatibilityHerdr}/bin"
         "${config.criomos.corePackages.flowId}/bin"
       ];
     };
@@ -128,10 +125,8 @@ in
           "${core}/test -f ${matrix}"
           "${core}/test ! -L ${matrix}"
         ];
-        # li's ordinary environment, from the user manager (ggkt), with Flow's
-        # own state and runtime roots until Flow takes them from its own
-        # configuration, and Home's Herdr first on the user manager's PATH,
-        # which systemd expands.
+        # Herdr uses the user manager's normal configuration and default
+        # session. Flow keeps its own Matrix and Runtime paths.
         Environment = [
           "XDG_STATE_HOME=${state}"
           "XDG_RUNTIME_DIR=%t/${runtimeHome}"
@@ -153,6 +148,12 @@ in
     };
 
     xdg.configFile."nexus/${data.clientSelector}".text = "{ ${place} }\n";
+    # A disabled place can still have a wants link left by an older Home.
+    # Mask that retired service at user-unit precedence before user login.
+    xdg.configFile."systemd/user/${data.retiredFlowService}" = {
+      source = config.lib.file.mkOutOfStoreSymlink "/dev/null";
+      force = true;
+    };
     xdg.configFile."user-tmpfiles.d/${data.forwardingTmpfiles}".text = lib.concatMapStrings (
       alias: "L %t/${alias.from} - - - - %t/${alias.to}\n"
     ) aliases;
@@ -171,7 +172,7 @@ in
         ''
           (
             set -e
-            runtimeRoot="/run/user/$(id -u)"
+            ${userRuntime.root}
             if [[ -v DRY_RUN ]]; then
               echo "Verify or declare the Flow place, matched clients, and old socket aliases."
               exit 0
@@ -229,7 +230,10 @@ in
                 exit 1
               fi
             }
-            ${lib.concatMapStringsSep "\n" (alias: "ensureAlias ${q alias.from} ${q alias.to}") aliases}
+            # Before first login, user tmpfiles applies these same aliases.
+            ${userRuntime.whenAvailable (
+              lib.concatMapStringsSep "\n" (alias: "ensureAlias ${q alias.from} ${q alias.to}") aliases
+            )}
           )
         '';
   };
