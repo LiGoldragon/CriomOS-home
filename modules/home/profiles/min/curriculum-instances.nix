@@ -1,5 +1,5 @@
-# A dedicated Curriculum Nexus, beside curriculum-nexus.service and touching
-# none of it: its own runtime namespace, socket and context. It binds
+# Each declared Curriculum Nexus has its own runtime namespace, socket and
+# context. It binds
 # $XDG_RUNTIME_DIR/curriculum/curriculum.sock, so its XDG_RUNTIME_DIR is a
 # directory of its own under the user's runtime directory, and the
 # `curriculum` directory in it is made before it starts. It runs under env -i

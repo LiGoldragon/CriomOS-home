@@ -71,7 +71,6 @@ in
       paneZsh.enable = data.herdrPaneZsh;
       onboarding = data.herdrOnboarding;
     };
-    systemd.user.startServices = data.userServiceSwitch;
     criomosHome.nexusPlaces.places = [
       place
       data.candidatePlace

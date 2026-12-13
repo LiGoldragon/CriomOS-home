@@ -103,8 +103,6 @@ assert basic.criomosHome.herdr.onboarding == null;
 assert stack.criomosHome.herdr.onboarding == false;
 assert stack.criomosHome.herdr.extraCodexExecutables == [ "/fixture/codex-v0670-shared" ];
 assert stack.criomosHome.herdr.paneZsh.enable == data.herdrPaneZsh;
-assert data.userServiceSwitch == "suggest";
-assert !stack.systemd.user.startServices;
 assert !(basic.xdg.configFile ? ${backupTmpfiles});
 assert !(basic.home.file ? ".local/bin/flow");
 assert !legacy.config.content.systemd.user.services.${oldUnit}.condition;

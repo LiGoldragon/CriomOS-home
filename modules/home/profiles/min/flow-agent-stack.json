@@ -7,7 +7,6 @@
   "legacyPlace": "v0670",
   "herdrPaneZsh": true,
   "herdrOnboarding": false,
-  "userServiceSwitch": "suggest",
   "matrixFile": "flow.sema",
   "clients": {
     "ordinary": "flow",

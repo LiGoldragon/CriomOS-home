@@ -206,7 +206,7 @@ in
     };
     dependencies = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [ "curriculum-nexus.service" ];
+      default = [ ];
       description = "The units the Nexus wants and starts after: the Curriculum that composes every launch's context and, for an isolated version, its own Herdr server.";
     };
     isolation = lib.mkOption {

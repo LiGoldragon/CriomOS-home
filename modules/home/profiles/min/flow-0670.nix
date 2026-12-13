@@ -69,36 +69,6 @@ let
   runtimeHome = "nexus/${place}";
   # Where the request and its helper lie: read by no daemon.
   bootstrapDirectory = "${config.xdg.configHome}/nexus-${place}-bootstrap";
-  # v0670's Curriculum (dig7, mc2c): the revision whose contract Flow 0.67.0
-  # speaks, built on its own build base. Roles stay with that source; the
-  # three context checkouts have no writer besides the Nexus's refresh hook.
-  curriculumSource = inputs.curriculum-0670;
-  curriculumContext = curriculumSource.inputs.base.lib.contexts.${system};
-  curriculumPackage =
-    (import "${curriculumSource}/Cargo.nix" {
-      inherit (curriculumContext) pkgs buildRustCrateForPkgs;
-      defaultCrateOverrides = curriculumContext.crateOverrides;
-      rootFeatures = [
-        "default"
-        "datom"
-      ];
-    }).rootCrate.build;
-  curriculumCheckouts =
-    lib.mapAttrs
-      (name: origin: {
-        directory = "${stateRoot}/curriculum-context/${name}";
-        inherit origin;
-        branch = "main";
-      })
-      {
-        psyche = "https://github.com/LiGoldragon/psyche-belief.git";
-        mind = "https://github.com/LiGoldragon/mind-belief.git";
-        field = "https://github.com/LiGoldragon/field-belief.git";
-      };
-  curriculumRefresh = import ./flow-0670-curriculum-refresh.nix {
-    inherit lib pkgs;
-    checkouts = curriculumCheckouts;
-  };
   absolute = lib.types.strMatching "/.+";
   pathOrEmpty = lib.types.strMatching "(/.+)?";
 
@@ -345,7 +315,7 @@ in
     };
     curriculumNexusPath = lib.mkOption {
       type = lib.types.strMatching "[A-Za-z0-9._-][A-Za-z0-9/._-]*";
-      default = config.criomosHome.curriculumInstances.${place}.socket;
+      default = "${runtimeHome}/curriculum-runtime/curriculum/curriculum.sock";
       description = "CurriculumNexusPath, as a path under the user's runtime directory; written absolute.";
     };
     lease = lib.mkOption {
@@ -396,7 +366,7 @@ in
 
     criomosHome.flow0670 = {
       inherit place daemonVersion;
-      # v0670 still supplies the inherited clients and Curriculum.
+      # v0670 still supplies the inherited clients.
       # A daemon must not be able to take the forwarded ordinary socket back.
       runDaemon = false;
       # The daemon from exact 0.72.0; the clients, hook and place clients
@@ -413,9 +383,6 @@ in
       # Its own flow-hook, the sibling of its daemon: no bare link.
       stableHook = false;
       nativePromptReceiptWaitMilliseconds = 60000;
-      dependencies = [
-        "${config.criomosHome.curriculumInstances.${place}.unit}.service"
-      ];
       glibcAllocator = {
         arenaMaximum = 2;
         mmapThreshold = 1048576;
@@ -461,19 +428,6 @@ in
       };
     };
 
-    criomosHome.curriculumInstances = lib.mkIf flow.enable {
-      ${place} = {
-        package = curriculumPackage;
-        runtimeHome = "${runtimeHome}/curriculum-runtime";
-        psychesRepository = curriculumCheckouts.psyche.directory;
-        mindContext = curriculumCheckouts.mind.directory;
-        fieldContext = curriculumCheckouts.field.directory;
-        refreshProgram = "${curriculumRefresh}";
-        rolesFile = "${curriculumSource}/roles.datom";
-        recordsDirectory = "${home}/primary/flows";
-      };
-    };
-
     # The request and the incumbent file, written at every activation, before
     # units are reloaded; the incumbent file after the owned directories are
     # made, since it lies in the Runtime.
@@ -505,15 +459,10 @@ in
     );
 
     # At every start of the user manager, after the Runtime is made.
-    xdg.configFile = lib.mkIf flow.enable (
-      lib.optionalAttrs (!flow.runDaemon) {
-        "systemd/user/${flow.unit}.service".source = config.lib.file.mkOutOfStoreSymlink "/dev/null";
-      }
-      // lib.optionalAttrs flow.runDaemon {
-        "user-tmpfiles.d/flow-${place}-incumbent.conf".text =
-          "f+ %t/${runtimeHome}/flow-incumbent.datom 0600 - - - { %t/${flow.incumbent.socket} ${toString flow.incumbent.handshakeMilliseconds} }\n";
-      }
-    );
+    xdg.configFile = lib.mkIf (flow.enable && flow.runDaemon) {
+      "user-tmpfiles.d/flow-${place}-incumbent.conf".text =
+        "f+ %t/${runtimeHome}/flow-incumbent.datom 0600 - - - { %t/${flow.incumbent.socket} ${toString flow.incumbent.handshakeMilliseconds} }\n";
+    };
 
     home.packages = lib.mkIf flow.enable [ matchedClients ];
 
