@@ -59,7 +59,7 @@
     curriculum-source.url = "github:LiGoldragon/Curriculum";
 
     # Stable Flow's private Curriculum; pinned independently of the shared service.
-    curriculum-main.url = "github:LiGoldragon/Curriculum";
+    curriculum-main.url = "github:LiGoldragon/Curriculum/209df6d086d48cc0d32583577d9a43c2923eba3b";
 
     # Field monitoring script sources (modules/home/profiles/min/field-monitoring.nix).
     # core-checkup is pinned to the revision the hand-made unit ran; the Field
@@ -143,7 +143,7 @@
     flow-0670.url = "github:LiGoldragon/flow";
     # The AgentStack daemon and its matched clients, pinned as one Flow main
     # release. The v0670 input above now supplies compatibility clients only.
-    flow-0810.url = "github:LiGoldragon/flow/eb713a5ec80c504fea5a5af37b08e78a635233de";
+    flow-0810.url = "github:LiGoldragon/flow/6ed686b1653f3415c7ffa292d08768919342118f";
     # flow-mcp for v0670's Claude threads, locked at 5ac537c (0.2.3), the
     # revision whose flow-mcp-signal Flow 0.67.0 serves and whose server Book
     # proved MCP-only send, receive and answer with (eulw). Only Book names

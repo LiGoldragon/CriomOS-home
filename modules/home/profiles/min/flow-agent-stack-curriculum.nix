@@ -14,6 +14,11 @@ let
   workspace = source.inputs.base.lib.workspace.${system} {
     cargoNix = source.outPath + "/Cargo.nix";
   };
+  package = workspace.binaries cfg.packageName cfg.features;
+  inherit (cfg) pair;
+  instance = config.criomosHome.curriculumInstances.${data.place};
+  pairRuntime = "%t/${builtins.dirOf instance.socket}";
+  pairState = "${config.xdg.stateHome}/nexus/${data.place}/${pair.stateSubdirectory}";
   state = "${config.xdg.stateHome}/${cfg.previousStateSubdirectory}";
   home = "${state}/${cfg.executionHome}";
   context = name: "${state}/${cfg.contextDirectory}/${cfg.contexts.${name}}";
@@ -22,7 +27,19 @@ let
   );
 in
 {
-  package = workspace.binaries cfg.packageName cfg.features;
+  inherit package;
+  command = [
+    "${package}/bin/curriculum-pair"
+    (builtins.toJSON "{ ${data.place} ${pairRuntime} ${pairState} }")
+    "${package}/bin/curriculum-nexus"
+    "${package}/bin/curriculum-translator"
+    (toString pair.frameDeadlineMilliseconds)
+    (toString pair.frameCapacityBytes)
+    (toString pair.retryDelayMilliseconds)
+    (toString pair.textNodeLimit)
+    (toString pair.textDepthLimit)
+  ];
+  contextEnvironment.CURRICULUM_CONTEXT_LAYOUT = toString pair.contextLayout;
   runtimeHome = "nexus/${data.place}/${cfg.runtimeSubdirectory}";
   psychesRepository = context "psyche";
   mindContext = context "mind";

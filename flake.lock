@@ -273,11 +273,11 @@
         "nixpkgs": "nixpkgs_4"
       },
       "locked": {
-        "lastModified": 1795283921,
-        "narHash": "sha256-ZJt6Ws/6G7DdmkdBHoKjYwyJusrlg+pE79MgX7iSuyY=",
+        "lastModified": 1796941140,
+        "narHash": "sha256-d84SgLtQrdfTATod8y3PWR0qA+ed9/qyfQmW3g+8XVM=",
         "owner": "LiGoldragon",
         "repo": "build-base",
-        "rev": "408d31c07b68274ee9660b94afeeca92a27e323f",
+        "rev": "4c0fca6e41e478eff827784d227dba87a9bab781",
         "type": "github"
       },
       "original": {
@@ -970,16 +970,17 @@
         "base": "base_4"
       },
       "locked": {
-        "lastModified": 1796793107,
-        "narHash": "sha256-nAxQeck/82sOAkgVQq/P/RZYjLH3e9jDoOXiswAa5hs=",
+        "lastModified": 1797110378,
+        "narHash": "sha256-TDj1J/DTNxB/jfmwmGV0/dI07vAG/1uAhYhqU68AClg=",
         "owner": "LiGoldragon",
         "repo": "Curriculum",
-        "rev": "de28528725f9d763a0e2879a8e2749e9251d6826",
+        "rev": "209df6d086d48cc0d32583577d9a43c2923eba3b",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "Curriculum",
+        "rev": "209df6d086d48cc0d32583577d9a43c2923eba3b",
         "type": "github"
       }
     },
@@ -2638,17 +2639,17 @@
         "translator": "translator_4"
       },
       "locked": {
-        "lastModified": 1797109414,
-        "narHash": "sha256-wK9zUAX1Wjoc/G+yAGPa+h8uul6iTBmkzba1SfNq8jk=",
+        "lastModified": 1797123375,
+        "narHash": "sha256-mrVi+2ycquIoIoCh+UuxZ6FT9qf+p0vOBkfnUwTX6D4=",
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "eb713a5ec80c504fea5a5af37b08e78a635233de",
+        "rev": "6ed686b1653f3415c7ffa292d08768919342118f",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "eb713a5ec80c504fea5a5af37b08e78a635233de",
+        "rev": "6ed686b1653f3415c7ffa292d08768919342118f",
         "type": "github"
       }
     },

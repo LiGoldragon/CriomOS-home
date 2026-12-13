@@ -97,6 +97,8 @@ assert basic.criomosHome.herdr.extraCodexExecutables == [ ];
 assert !basic.criomosHome.herdr.paneZsh.enable;
 assert stack.criomosHome.herdr.extraCodexExecutables == [ "/fixture/codex-v0670-shared" ];
 assert stack.criomosHome.herdr.paneZsh.enable == data.herdrPaneZsh;
+assert data.userServiceSwitch == "suggest";
+assert !stack.systemd.user.startServices;
 assert !(basic.xdg.configFile ? ${backupTmpfiles});
 assert !(basic.home.file ? ".local/bin/flow");
 assert !legacy.config.content.systemd.user.services.${oldUnit}.condition;
@@ -130,6 +132,11 @@ assert lib.hasSuffix "${data.curriculum.selector}" curriculum.environment.CURRIC
 assert curriculum.environment.CURRICULUM_B_REFRESH_SHA == data.curriculum.selectorSha256;
 assert data.curriculum.trackMain;
 assert curriculum.environment.CURRICULUM_B_TRACK_MAIN == builtins.toJSON data.curriculum.trackMain;
+assert builtins.head curriculum.command == "${curriculum.package}/bin/curriculum-pair";
+assert lib.elem "${curriculum.package}/bin/curriculum-translator" curriculum.command;
+assert curriculum.contextEnvironment == {
+  CURRICULUM_CONTEXT_LAYOUT = toString data.curriculum.pair.contextLayout;
+};
 assert !(stack.systemd.user.services.${curriculum.unit}.Service ? RuntimeDirectory);
 assert
   forwarding == ''

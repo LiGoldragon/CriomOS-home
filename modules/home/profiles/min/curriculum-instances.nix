@@ -37,7 +37,30 @@ let
       options = {
         package = lib.mkOption {
           type = lib.types.package;
-          description = "The Curriculum whose bin/curriculum-nexus the unit runs.";
+          description = "The package that supplies the Curriculum executables.";
+        };
+        command = lib.mkOption {
+          type = lib.types.nonEmptyListOf lib.types.str;
+          default = [ "${config.package}/bin/curriculum-nexus" ];
+          description = "The instance's launcher and its systemd-escaped arguments.";
+        };
+        contextEnvironment = lib.mkOption {
+          type = lib.types.attrsOf lib.types.str;
+          default = {
+            CURRICULUM_CONTEXT_LAYOUT = "2";
+            CURRICULUM_PSYCHES_REPOSITORY_DIR = config.psychesRepository;
+            CURRICULUM_MIND_CONTEXT_DIR = config.mindContext;
+            CURRICULUM_FIELD_CONTEXT_DIR = config.fieldContext;
+            CURRICULUM_CONTEXT_REFRESH_PROGRAM = config.refreshProgram;
+            CURRICULUM_RECORDS_DIR = config.recordsDirectory;
+          }
+          // lib.optionalAttrs (config.rolesFile != null) {
+            CURRICULUM_ROLES_FILE = config.rolesFile;
+          }
+          // lib.optionalAttrs (config.trackingConfig != null) {
+            CURRICULUM_TRACKING_CONFIG = config.trackingConfig;
+          };
+          description = "The context variables consumed by the instance's launcher.";
         };
         runtimeHome = lib.mkOption {
           type = lib.types.strMatching "[^/].*";
@@ -130,20 +153,9 @@ in
           ExecStart = isolatedCommand {
             variables = curriculum.environment // {
               XDG_RUNTIME_DIR = "%t/${curriculum.runtimeHome}";
-              CURRICULUM_CONTEXT_LAYOUT = "2";
-              CURRICULUM_PSYCHES_REPOSITORY_DIR = curriculum.psychesRepository;
-              CURRICULUM_MIND_CONTEXT_DIR = curriculum.mindContext;
-              CURRICULUM_FIELD_CONTEXT_DIR = curriculum.fieldContext;
-              CURRICULUM_CONTEXT_REFRESH_PROGRAM = curriculum.refreshProgram;
-              CURRICULUM_RECORDS_DIR = curriculum.recordsDirectory;
             }
-            // lib.optionalAttrs (curriculum.rolesFile != null) {
-              CURRICULUM_ROLES_FILE = curriculum.rolesFile;
-            }
-            // lib.optionalAttrs (curriculum.trackingConfig != null) {
-              CURRICULUM_TRACKING_CONFIG = curriculum.trackingConfig;
-            };
-            argv = [ "${curriculum.package}/bin/curriculum-nexus" ];
+            // curriculum.contextEnvironment;
+            argv = curriculum.command;
           };
           Restart = "on-failure";
           RestartSec = "2s";

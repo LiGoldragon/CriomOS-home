@@ -6,6 +6,7 @@
   "source": "flow-0810",
   "legacyPlace": "v0670",
   "herdrPaneZsh": true,
+  "userServiceSwitch": "suggest",
   "matrixFile": "flow.sema",
   "clients": {
     "ordinary": "flow",
@@ -30,8 +31,18 @@
     "packageName": "curriculum",
     "features": [
       "default",
-      "datom"
+      "datom",
+      "text"
     ],
+    "pair": {
+      "stateSubdirectory": "curriculum-0.4.5",
+      "contextLayout": 2,
+      "frameDeadlineMilliseconds": 10000,
+      "frameCapacityBytes": 8388608,
+      "retryDelayMilliseconds": 25,
+      "textNodeLimit": 1048576,
+      "textDepthLimit": 64
+    },
     "rolesInput": "curriculum-0670",
     "rolesFile": "roles.datom",
     "executionHome": "home",
