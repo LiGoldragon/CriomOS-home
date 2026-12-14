@@ -11,7 +11,7 @@
 let
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   terminal = "${pkgs.ghostty}/bin/ghostty";
-  noctaliaShell = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  noctaliaShell = config.programs.noctalia.package;
   noctaliaExecutable = lib.getExe' noctaliaShell "noctalia";
   wisprRuntimeInputs = pkgs.callPackage "${inputs.wispr-flow-linux}/nix/runtime-inputs.nix" { };
   wisprFlow = pkgs.callPackage "${inputs.wispr-flow-linux}/nix/wispr-flow.nix" {
@@ -315,8 +315,7 @@ in
       spawn-at-startup = [
         { command = [ "${syncSessionEnvironment}" ]; }
         { command = [ "mako" ]; }
-        { command = [ noctaliaExecutable ]; }
-      ];
+      ] ++ lib.optional config.programs.noctalia.enable { command = [ noctaliaExecutable ]; };
 
       animations = {
         window-open.kind.easing = {

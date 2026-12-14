@@ -10,7 +10,7 @@
 let
   inherit (horizon.node) behavesAs;
   colors = config.lib.stylix.colors.withHashtag;
-  noctaliaShell = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  noctaliaShell = pkgs.callPackage ../../../../packages/noctalia-audio-reconnect { inherit inputs; };
   listenerLevelWidget = pkgs.replaceVars ./noctalia-plugins/listener-level/level.luau {
     SOCAT = "${pkgs.socat}/bin/socat";
   };

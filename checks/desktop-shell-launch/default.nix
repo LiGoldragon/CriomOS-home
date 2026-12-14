@@ -3,14 +3,15 @@ let
   niri = builtins.readFile ../../modules/home/profiles/min/niri.nix;
   sfwbar = builtins.readFile ../../modules/home/profiles/min/sfwbar.nix;
   uiPriority = builtins.readFile ../../modules/home/profiles/min/ui-priority.nix;
-  noctalia = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  noctalia = pkgs.callPackage ../../packages/noctalia-audio-reconnect { inherit inputs; };
   noctaliaExecutable = pkgs.lib.getExe' noctalia "noctalia";
 in
 assert pkgs.lib.hasInfix
-  "noctaliaShell = inputs.noctalia.packages.\${pkgs.stdenv.hostPlatform.system}.default;"
+  "noctaliaShell = config.programs.noctalia.package;"
   niri;
 assert pkgs.lib.hasInfix ''noctaliaExecutable = lib.getExe' noctaliaShell "noctalia";'' niri;
-assert pkgs.lib.hasInfix "{ command = [ noctaliaExecutable ]; }" niri;
+assert pkgs.lib.hasInfix "lib.optional config.programs.noctalia.enable { command = [ noctaliaExecutable ]; }" niri;
+assert !(pkgs.lib.hasInfix "inputs.noctalia.packages." niri);
 assert pkgs.lib.hasInfix ''exec ''${noctaliaExecutable} msg "$@"'' niri;
 assert !(pkgs.lib.hasInfix "noctalia-shell" niri);
 assert pkgs.lib.hasInfix ''"Mod+D".action = a.spawn "''${noctaliaIpc}" "panel-toggle" "launcher";''

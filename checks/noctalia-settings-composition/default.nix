@@ -42,7 +42,7 @@ let
     builtins.readFile
       homeConfiguration.config.xdg.configFile."noctalia/config.toml".source;
   parsedConfigToml = builtins.fromTOML (builtins.unsafeDiscardStringContext configToml);
-  noctaliaShell = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  noctaliaShell = homeConfiguration.config.programs.noctalia.package;
   noctaliaExecutable = pkgs.lib.getExe' noctaliaShell "noctalia";
   generatedConfig = pkgs.writeText "noctalia-settings-composition.toml" configToml;
   activation = homeConfiguration.config.home.activation;
