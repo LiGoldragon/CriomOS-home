@@ -10,7 +10,8 @@
     }
   ],
   "sharedAuthLink": {
-      "targetSlug": "0171"
+    "capability": "AgentStack",
+    "targetSlug": "0171"
   },
   "managedSettings": {
     "declared": {
