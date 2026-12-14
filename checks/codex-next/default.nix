@@ -5,7 +5,8 @@ let
     size = "Min";
     capabilities = [ ];
   };
-  configuration =
+  configurationFor =
+    user:
     (inputs.home-manager.lib.homeManagerConfiguration {
       inherit pkgs;
       extraSpecialArgs = { inherit inputs user; };
@@ -20,12 +21,26 @@ let
         }
       ];
     }).config;
+  configuration = configurationFor user;
+  sharedConfiguration = configurationFor (user // { capabilities = [ "AgentStack" ]; });
   service = configuration.systemd.user.services.codex-remote-control-next;
   package = pkgs.callPackage ../../owned-agents/codex-next { };
   versions = configuration.criomosHome;
   current = versions.codexCurrent.server;
   seat = versions.codexAppServers.flowSeatServer;
   services = configuration.systemd.user.services;
+  sharedUnit = versions.codex01773.unit;
+  ordinarySideLane = services.${sharedUnit};
+  sharedServices = sharedConfiguration.systemd.user.services;
+  linkedSideLane = sharedServices.${sharedUnit};
+  execPre = unit: builtins.head unit.Service.ExecStartPre;
+  command = unit:
+    let
+      line = execPre unit;
+      executable = builtins.head (pkgs.lib.splitString " " line);
+    in builtins.appendContext executable (builtins.getContext line);
+  approvedTarget = "${versions.codex0171.homeDirectory}/auth.json";
+
 in
 # Each declared version has its own home, unit and socket, built from its
 # own release; 0.171.0 keeps the names it runs under on x86_64-linux.
@@ -49,6 +64,13 @@ assert versions.codex01773.socket == "/home/next-test/.codex-01773/app-server-co
 assert services.${versions.codex01773.unit}.Unit.ConditionPathExists == "/home/next-test/.codex-01773/auth.json";
 assert builtins.head services.${versions.codex01773.unit}.Service.ExecStart
   == "${versions.codex01773.package}/bin/codex app-server --remote-control --listen unix://${versions.codex01773.socket}";
+# Only the opted shared lane gets the guard. All unit fields besides its preflight are unchanged.
+assert pkgs.lib.hasSuffix "/bin/codex-next-auth-readiness ${versions.codex01773.homeDirectory}" (execPre ordinarySideLane);
+assert pkgs.lib.hasSuffix "/bin/codex-shared-auth-readiness ${versions.codex01773.homeDirectory} ${approvedTarget}" (execPre linkedSideLane);
+assert linkedSideLane == (ordinarySideLane // {
+  Service = ordinarySideLane.Service // { inherit (linkedSideLane.Service) ExecStartPre; };
+});
+assert builtins.removeAttrs sharedServices [ sharedUnit ] == builtins.removeAttrs services [ sharedUnit ];
 assert !(versions ? codex01773Shellfree);
 assert !(services ? codex-shellfree-01773);
 assert !(services ? codex-shellfree);
@@ -105,4 +127,67 @@ DECLARED
     and .tui.status_line[0:2] == ["context-used", "context-window-size"]
   ' "$shared"
   test -x ${package}/bin/codex-code-mode-host
+
+  # All fixtures are empty files; these are metadata-only checks, not logins.
+  scratch="$(mktemp -d)"
+  home="$scratch/lane"
+  shared_home="$scratch/companion"
+  mkdir "$home" "$shared_home"
+  auth="$home/auth.json"
+  target="$shared_home/auth.json"
+  shared=${command linkedSideLane}
+  ordinary=${command ordinarySideLane}
+  refuse() {
+    if "$@" 2>"$scratch/refusal"; then
+      echo "readiness accepted an invalid synthetic fixture" >&2
+      exit 1
+    fi
+  }
+  : > "$target"
+  chmod 600 "$target"
+  ln -s "$target" "$auth"
+  "$shared" "$home" "$target"
+  refuse "$ordinary" "$home"
+  unlink "$auth"
+  : > "$auth"
+  chmod 600 "$auth"
+  "$ordinary" "$home"
+  refuse "$shared" "$home" "$target"
+  unlink "$auth"
+
+  : > "$target.wrong"
+  chmod 600 "$target.wrong"
+  ln -s "$target.wrong" "$auth"
+  refuse "$shared" "$home" "$target"
+  unlink "$auth"
+  ln -s "../companion/auth.json" "$auth"
+  refuse "$shared" "$home" "$target"
+  unlink "$auth"
+  ln -s "$target"$'\n' "$auth"
+  refuse "$shared" "$home" "$target"
+  unlink "$auth"
+  ln -s "$target" "$auth"
+
+  chmod 640 "$target"
+  refuse "$shared" "$home" "$target"
+  chmod 600 "$target"
+  ln "$target" "$shared_home/second-link"
+  refuse "$shared" "$home" "$target"
+  unlink "$shared_home/second-link"
+  unlink "$target"
+  refuse "$shared" "$home" "$target"
+  mkdir "$target"
+  refuse "$shared" "$home" "$target"
+  rmdir "$target"
+  mkfifo "$target"
+  refuse "$shared" "$home" "$target"
+  unlink "$target"
+
+  : > "$target"
+  chmod 600 "$target"
+  ln -s "$shared_home" "$scratch/alias"
+  alias_target="$scratch/alias/auth.json"
+  unlink "$auth"
+  ln -s "$alias_target" "$auth"
+  refuse "$shared" "$home" "$alias_target"
 ''

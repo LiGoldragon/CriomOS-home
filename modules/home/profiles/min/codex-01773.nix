@@ -1,4 +1,5 @@
-# The shared-only lane has its own login, home, socket and client.
+# The shared-only lane has its own home, socket and client. Its declared
+# cohort may share only the explicitly named companion login.
 # Its store-only installer does not select it as a pointer target.
 let
   declaration = builtins.fromJSON (builtins.readFile ./codex-01773-shared.json);
@@ -6,7 +7,7 @@ in
 {
   imports = [
     (import ./codex-app-server.nix {
-      inherit (declaration) version slug managedSettings;
+      inherit (declaration) version slug managedSettings sharedAuthLink;
     })
   ];
 }

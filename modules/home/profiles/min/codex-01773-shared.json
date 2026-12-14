@@ -10,5 +10,9 @@
     "modes": {
       "/features/apps": "always"
     }
+  },
+  "sharedAuthLink": {
+    "capability": "AgentStack",
+    "targetSlug": "0171"
   }
 }
