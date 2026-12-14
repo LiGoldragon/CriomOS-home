@@ -33,8 +33,6 @@ pkgs.stdenvNoCC.mkDerivation (final: {
     runHook preInstall
     mkdir -p "$out/lib" "$out/bin" "$out/share"
     cp -a opt/Orca "$out/lib/orca"
-    # Programs for the desktop vendor's other platforms aren't used on Linux.
-    rm -r "$out/lib/orca/resources/app.asar.unpacked/resources/darwin"
     cp -a usr/share/{applications,icons} "$out/share/"
     substituteInPlace "$out/share/applications/orca-ide.desktop" \
       --replace-fail "Exec=/opt/Orca/orca-ide %U" "Exec=$out/bin/orca-ide-gui %U"
