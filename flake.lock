@@ -2745,17 +2745,17 @@
         "translator": "translator_4"
       },
       "locked": {
-        "lastModified": 1797184044,
-        "narHash": "sha256-NcPrs6rLY0ZWvyD8NMpxuHZWLE2JWD0vx0bfx2b+CXI=",
+        "lastModified": 1797289461,
+        "narHash": "sha256-GqhX3f5I9t0dDKBSk7KENAqErYwjZqSvoWuWxFxGT0A=",
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "afc847d936ebab974145c402ada59de34bc77391",
+        "rev": "1e61ad15e6fc372c529f30da0ccb1e14d8d91d08",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "afc847d936ebab974145c402ada59de34bc77391",
+        "rev": "1e61ad15e6fc372c529f30da0ccb1e14d8d91d08",
         "type": "github"
       }
     },
