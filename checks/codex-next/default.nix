@@ -23,7 +23,10 @@ let
       ];
     }).config;
   outsideCohort = configurationFor user { };
-  configuration = configurationFor user { criomosHome.codex01773.enable = true; };
+  configuration = configurationFor user {
+    criomosHome.codex01773.enable = true;
+    criomosHome.codex01774.enable = true;
+  };
   sharedConfiguration = configurationFor (user // { capabilities = [ "AgentStack" ]; }) { };
   service = configuration.systemd.user.services.codex-remote-control-next;
   # The legacy next server uses the serving release, not the bare launch
@@ -34,6 +37,7 @@ let
   seat = versions.codexAppServers.flowSeatServer;
   services = configuration.systemd.user.services;
   sharedUnit = versions.codex01773.unit;
+  nextSharedUnit = versions.codex01774.unit;
   ordinarySideLane = services.${sharedUnit};
   sharedServices = sharedConfiguration.systemd.user.services;
   linkedSideLane = sharedServices.${sharedUnit};
@@ -76,7 +80,7 @@ assert pkgs.lib.hasSuffix "/bin/codex-shared-auth-readiness ${versions.codex0177
 assert linkedSideLane == (ordinarySideLane // {
   Service = ordinarySideLane.Service // { inherit (linkedSideLane.Service) ExecStartPre; };
 });
-assert builtins.removeAttrs sharedServices [ sharedUnit ] == builtins.removeAttrs services [ sharedUnit ];
+assert builtins.removeAttrs sharedServices [ sharedUnit nextSharedUnit ] == builtins.removeAttrs services [ sharedUnit nextSharedUnit ];
 assert !(versions ? codex01773Shellfree);
 assert !(services ? codex-shellfree-01773);
 assert !(services ? codex-shellfree);
@@ -123,6 +127,9 @@ DECLARED
   test "$(${versions.codex01773.package}/bin/codex --version)" = "codex-cli 0.177.3"
   test -x ${versions.codex01773.remoteClientExecutable}
   test -x ${versions.codex01773.clientExecutable}
+  test "$(${versions.codex01774.package}/bin/codex --version)" = "codex-cli 0.177.4"
+  test -x ${versions.codex01774.remoteClientExecutable}
+  test -x ${versions.codex01774.clientExecutable}
   shared="$(grep -o '/nix/store/[^ ]*hexis-declared.json' <<'DECLARED'
 ${configuration.home.activation.mergeCodex01773PermissionDefaults.data}
 DECLARED

@@ -1,5 +1,5 @@
 {
-  "agentBrowserVersion": "0.41.1",
+  "codexEnvironment": ["XDG_RUNTIME_DIR"],
   "runtimeName": "criomos-agent-browser",
   "mcpArguments": ["mcp", "--tools", "core"],
   "homeSkillTargets": [".codex/skills/agent-browser/SKILL.md", ".claude/skills/agent-browser/SKILL.md"],

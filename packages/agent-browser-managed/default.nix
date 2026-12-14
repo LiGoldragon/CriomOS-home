@@ -5,18 +5,18 @@ let
     inherit system;
     config.allowUnfreePredicate = pkg: pkgs.lib.getName pkg == "google-chrome";
   };
-  inherit (browserPackages) agent-browser google-chrome;
+  inherit (browserPackages) google-chrome;
+  agent-browser = pkgs.callPackage ./upstream.nix { };
   settings = builtins.fromJSON (builtins.readFile ./browser.json);
   name = "agent-browser-managed";
   plan = pkgs.writeText "agent-browser-plan.json" (builtins.toJSON (
-    (removeAttrs settings [ "homeSkillTargets" "xdgSkillTarget" ]) // {
+    (removeAttrs settings [ "homeSkillTargets" "xdgSkillTarget" "codexEnvironment" ]) // {
       agent = pkgs.lib.getExe agent-browser;
       chrome = pkgs.lib.getExe google-chrome;
       config = pkgs.writeText "agent-browser.json" (builtins.toJSON { noWebmcp = true; });
     }
   ));
 in
-assert agent-browser.version == settings.agentBrowserVersion;
 pkgs.runCommand "${name}-${agent-browser.version}"
   {
     inherit (agent-browser) version;

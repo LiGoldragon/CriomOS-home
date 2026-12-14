@@ -66,8 +66,8 @@ in
     criomosHome.herdr = {
       extraCodexExecutables = [
         config.criomosHome.flow0670.nexusConfiguration.codexEndpoints.next.clientPath
-        config.criomosHome.codex01773.clientExecutable
-      ];
+      ]
+      ++ config.criomosHome.codexSharedLanes.clientExecutables;
       paneZsh.enable = data.herdrPaneZsh;
       onboarding = data.herdrOnboarding;
     };

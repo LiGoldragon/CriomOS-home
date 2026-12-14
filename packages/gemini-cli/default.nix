@@ -1,11 +1,14 @@
 { pkgs, ... }:
-let inherit (pkgs) lib stdenvNoCC fetchurl nodejs_24 ripgrep unzip makeWrapper writeText; in
+let
+  inherit (pkgs) lib stdenvNoCC fetchurl nodejs_24 ripgrep unzip makeWrapper writeText;
+  release = builtins.fromJSON (builtins.readFile ./release.json);
+in
 stdenvNoCC.mkDerivation (final: {
   pname = "gemini-cli";
-  version = "0.70.0";
+  inherit (release) version;
   src = fetchurl {
     url = "https://github.com/google-gemini/gemini-cli/releases/download/v${final.version}/gemini-cli-bundle.zip";
-    hash = "sha256-bxEE9n2xt3HDMEDod13hFDJjo0JHQ8hgEjfmUb5SMPU=";
+    hash = release.sourceHash;
   };
   nativeBuildInputs = [ unzip makeWrapper ];
   sourceRoot = ".";

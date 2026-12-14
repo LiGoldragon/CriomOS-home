@@ -1,13 +1,13 @@
 {
   "name": "claude-agent-acp",
   "upstream": "https://github.com/agentclientprotocol/claude-agent-acp",
-  "version": "0.115.1",
+  "version": "0.117.1",
   "claudeExecutable": "claude",
-  "claudeVersion": "2.1.337",
+  "claudeVersion": "2.1.347",
   "assets": {
     "x86_64-linux": {
       "file": "claude-agent-acp-linux-x64.tar.gz",
-      "hash": "sha256-oLG04jw0cmQ80L2CCX7Bn/PoMpbkbNCfpGzYvgqcJDY="
+      "hash": "sha256-tWKbTa3ItPYSnjSt7porGc15Z0z76E2rhT1OhzfWdOU="
     }
   }
 }

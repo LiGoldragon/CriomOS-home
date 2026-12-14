@@ -758,7 +758,9 @@ in
         inherit lib pkgs hexis;
         file = "$HOME/.codex/config.toml";
         declared = codexConfig // optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-          mcp_servers.agent_browser = config.criomosHome.browserControl.stdio;
+          mcp_servers.agent_browser = config.criomosHome.browserControl.stdio // {
+            env_vars = config.criomosHome.browserControl.codexEnvironment;
+          };
         };
         modes = codexStatusLine.modes // optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           "/mcp_servers/agent_browser" = "always";

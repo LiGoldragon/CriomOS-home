@@ -1,0 +1,13 @@
+{
+  "targets": {
+    "aarch64-linux": {
+      "hash": "sha256-cI+lU68AuwztNpW01GFReicnSqlbsNRDEGHnH5YsD5Q=",
+      "target": "aarch64-unknown-linux-musl"
+    },
+    "x86_64-linux": {
+      "hash": "sha256-VyPFHHFTLtSxT4QqE3ixZi7IkxZGE/Y5qmGmvbEySOk=",
+      "target": "x86_64-unknown-linux-musl"
+    }
+  },
+  "version": "0.177.4"
+}

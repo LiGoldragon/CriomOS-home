@@ -1,0 +1,26 @@
+{
+  "releases": [
+    {
+      "version": "0.177.3",
+      "slug": "01773"
+    },
+    {
+      "version": "0.177.4",
+      "slug": "01774"
+    }
+  ],
+  "sharedAuthLink": {
+      "targetSlug": "0171"
+  },
+  "managedSettings": {
+    "declared": {
+      "features": {
+        "apps": false
+      }
+    },
+    "modes": {
+      "/features/apps": "always"
+    }
+  },
+  "install": {}
+}

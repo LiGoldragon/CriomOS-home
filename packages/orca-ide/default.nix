@@ -1,18 +1,15 @@
 { pkgs, ... }:
 let
   inherit (pkgs) lib;
+  release = builtins.fromJSON (builtins.readFile ./release.json);
   python = pkgs.python3.withPackages (packages: [ packages.pygobject3 ]);
 in
 pkgs.stdenvNoCC.mkDerivation (final: {
   pname = "orca-ide";
-  version = "1.4.272";
+  inherit (release) version;
   src = pkgs.fetchurl (
     let
-      sources = {
-        x86_64-linux = { debArchitecture = "amd64"; hash = "sha256-GtSIQbZ9JfdUry+lFjUUgXCdK0SBx0YIazNMoe8GnOE="; };
-        aarch64-linux = { debArchitecture = "arm64"; hash = "sha256-Oel1iOYwfFDAhKbVJ9PiakbcAzA94sVq7jtMdXqV+nI="; };
-      };
-      source = sources.${pkgs.stdenv.hostPlatform.system};
+      source = release.targets.${pkgs.stdenv.hostPlatform.system};
     in {
       inherit (source) hash;
       url = "https://github.com/stablyai/orca/releases/download/v${final.version}/orca-ide_${final.version}_${source.debArchitecture}.deb";

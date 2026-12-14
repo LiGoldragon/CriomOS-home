@@ -45,9 +45,9 @@ let
               type = lib.types.str;
               default = "/fixture/codex-v0670-shared";
             };
-            codex01773.clientExecutable = lib.mkOption {
-              type = lib.types.str;
-              default = "/fixture/codex-01773-flow-client";
+            codexSharedLanes.clientExecutables = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              default = [ "/fixture/codex-01773-flow-client" "/fixture/codex-01774-flow-client" ];
             };
             flowHeartbeat.nexus = lib.mkOption {
               type = lib.types.attrs;
@@ -110,6 +110,7 @@ assert stack.criomosHome.herdr.onboarding == false;
 assert stack.criomosHome.herdr.extraCodexExecutables == [
   "/fixture/codex-v0670-shared"
   "/fixture/codex-01773-flow-client"
+  "/fixture/codex-01774-flow-client"
 ];
 assert stack.criomosHome.herdr.paneZsh.enable == data.herdrPaneZsh;
 assert !(basic.xdg.configFile ? ${backupTmpfiles});

@@ -12,6 +12,12 @@ in
       default = package;
       description = "Disposable Nix agent-browser command for this Home.";
     };
+    codexEnvironment = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      readOnly = true;
+      default = settings.codexEnvironment;
+      description = "Ambient environment keys the Codex stdio browser may inherit.";
+    };
     stdio = lib.mkOption {
       type = lib.types.submodule {
         options = {

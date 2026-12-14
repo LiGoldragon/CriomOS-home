@@ -1,12 +1,13 @@
 { pkgs, ... }:
+let release = builtins.fromJSON (builtins.readFile ./release.json); in
 pkgs.buildNpmPackage (finalAttrs: {
   pname = "pi";
-  version = "1.6.0";
+  inherit (release) version;
 
   # The official release asset contains the model catalog used by this build.
   src = pkgs.fetchurl {
     url = "https://github.com/earendil-works/pi/releases/download/v${finalAttrs.version}/pi-${finalAttrs.version}-source.tar.gz";
-    hash = "sha256-FFGeKI6E5xNimyILtq3mgY4y1P8j8gX9gKfMSd7cQT4=";
+    hash = release.sourceHash;
   };
 
   patches = [
@@ -15,7 +16,7 @@ pkgs.buildNpmPackage (finalAttrs: {
     ./patches/extension-context-theme-persistence.patch
   ];
 
-  npmDepsHash = "sha256-V7fRy44X50tqfFewWQ/k5UjvUt+AoMOZkTw/v0bib6o=";
+  inherit (release) npmDepsHash;
   nodejs = pkgs.nodejs_24;
   npmRebuildFlags = [ "--ignore-scripts" ];
   npmBuildScript = "build:offline";
