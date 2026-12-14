@@ -33,7 +33,7 @@ let
       "${stableCodexClientPackage}/bin/codex-stable-flow-client",
       "${nextCodexClientExecutable}",
       ${lib.optionalString (config.criomosHome.codexPlain.enable or false) ''"${config.criomosHome.codexPlain.clientPackage}/bin/codex-plain-flow-client",''}
-      ${lib.concatMapStrings (executable: ''"${executable}",'') cfg.extraCodexExecutables}
+      ${lib.concatMapStringsSep "\n  " (executable: ''"${executable}",'') cfg.extraCodexExecutables}
     ]
 
     [theme]

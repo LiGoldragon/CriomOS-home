@@ -27,6 +27,9 @@
   version,
   slug,
   legacyIdentity ? null,
+  managedSettings ? { },
+  sharedAuthLink ? null,
+  install ? { WantedBy = [ "default.target" ]; },
 }:
 {
   config,
@@ -57,6 +60,10 @@ let
   ownLogin = !legacy;
   codexHome = "${config.home.homeDirectory}/${home}";
   codexStatusLine = builtins.fromJSON (builtins.readFile ./codex-status-line.json);
+  declared = lib.recursiveUpdate (
+    (import ./codex-permission-defaults.nix) // { inherit (codexStatusLine) tui; }
+  ) (managedSettings.declared or { });
+  declaredModes = codexStatusLine.modes // (managedSettings.modes or { });
   socket = "${codexHome}/app-server-control/app-server-control.sock";
   # The versioned remote client, `codex-<version>`, reaching this version's
   # app-server; ~/.local/bin/codex-next is the current version's.
@@ -70,32 +77,66 @@ let
     name = flowClientName;
     text = ''export CODEX_HOME=${lib.escapeShellArg codexHome}; exec ${package}/bin/codex "$@"'';
   };
-  # The readiness check reads only the type, owner and mode of the home and
-  # of its auth.json, by test and stat; it opens no file and copies,
-  # creates and changes nothing. Any other state exits non-zero, so the
-  # app-server does not start.
+  # A link grant belongs to this declaration and cohort, never to the
+  # mutable current or Flow seat pointer. The exact companion's home is
+  # derived from its own declaration, including its per-platform identity.
+  sharedAuthTarget =
+    if sharedAuthLink != null && lib.elem sharedAuthLink.capability (user.capabilities or [ ]) then
+      "${config.criomosHome."codex${sharedAuthLink.targetSlug}".homeDirectory}/auth.json"
+    else
+      null;
+  # These checks only inspect path metadata. They do not open, copy or
+  # change the authentication file.
+  authHomeCheck = ''
+    home=$1
+    auth=$home/auth.json
+    uid=$(id -u)
+    fail() { printf 'codex-next auth readiness: %s\n' "$1" >&2; exit 1; }
+    [ ! -L "$home" ] || fail "$home is a symbolic link"
+    [ -d "$home" ] || fail "$home is not a directory"
+    [ "$(stat -c %u -- "$home")" = "$uid" ] || fail "$home is not owned by uid $uid"
+  '';
   authReadinessCheck = pkgs.writeShellApplication {
     name = "codex-next-auth-readiness";
     runtimeInputs = [ pkgs.coreutils ];
-    text = ''
-      home=$1
-      auth=$home/auth.json
-      uid=$(id -u)
-      fail() { printf 'codex-next auth readiness: %s\n' "$1" >&2; exit 1; }
-      [ ! -L "$home" ] || fail "$home is a symbolic link"
-      [ -d "$home" ] || fail "$home is not a directory"
-      [ "$(stat -c %u -- "$home")" = "$uid" ] || fail "$home is not owned by uid $uid"
+    text = authHomeCheck + ''
       [ ! -L "$auth" ] || fail "$auth is a symbolic link"
       [ -f "$auth" ] || fail "$auth is missing or not a regular file"
       [ "$(stat -c %u -- "$auth")" = "$uid" ] || fail "$auth is not owned by uid $uid"
       [ "$(stat -c %a -- "$auth")" = 600 ] || fail "$auth does not have mode 600"
     '';
   };
+  sharedAuthReadinessCheck = pkgs.writeShellApplication {
+    name = "codex-shared-auth-readiness";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = authHomeCheck + ''
+      target=$2
+      [[ "$target" = /* ]] || fail 'approved target is not absolute'
+      [ -L "$auth" ] || fail 'expected the declared auth symlink'
+      [ "$(stat -c '%u %h' -- "$auth")" = "$uid 1" ] || fail 'auth link owner or link count differs'
+      IFS= read -r -d "" direct < <(readlink -z -- "$auth") || fail 'cannot read auth link'
+      [ "$direct" = "$target" ] || fail 'auth link is not the approved absolute target'
+      IFS= read -r -d "" resolved < <(realpath -ez -- "$auth") || fail 'auth target is missing'
+      [ "$resolved" = "$target" ] || fail 'auth target path is not canonical'
+      if [ -L "$target" ] || [ ! -f "$target" ]; then
+        fail 'auth target is not a non-symlink regular file'
+      fi
+      [ "$(stat -c '%u %a %h' -- "$target")" = "$uid 600 1" ] || fail 'auth target owner, mode or link count differs'
+    '';
+  };
   authPreparation = {
     copy = "${pkgs.bash}/bin/bash -c 'set -eu; mkdir -p ${codexHome}; for f in auth.json; do if [ ! -e ${codexHome}/$f ] && [ -f ${config.home.homeDirectory}/.codex-next/$f ]; then install -m600 ${config.home.homeDirectory}/.codex-next/$f ${codexHome}/$f; fi; done'";
     require = "${authReadinessCheck}/bin/codex-next-auth-readiness ${codexHome}";
+    requireSharedLink = lib.escapeShellArgs [
+      "${sharedAuthReadinessCheck}/bin/codex-shared-auth-readiness"
+      codexHome
+      sharedAuthTarget
+    ];
   };
-  authReadiness = if ownLogin then "require" else servers.authReadiness;
+  authReadiness =
+    if sharedAuthTarget != null then "requireSharedLink"
+    else if ownLogin then "require"
+    else servers.authReadiness;
 in
 {
   options.criomosHome.${optionName} = {
@@ -145,8 +186,8 @@ in
       inherit lib pkgs;
       hexis = inputs.hexis.packages.${pkgs.stdenv.hostPlatform.system}.default;
       file = "${codexHome}/config.toml";
-      declared = (import ./codex-permission-defaults.nix) // { inherit (codexStatusLine) tui; };
-      inherit (codexStatusLine) modes;
+      inherit declared;
+      modes = declaredModes;
     };
     # keep-old: an activation leaves the app-server, and every Codex seat's
     # turn it runs, as it is; a changed unit takes effect at its next start (dp6u).
@@ -172,7 +213,7 @@ in
         Restart = "on-failure";
         RestartSec = "2s";
       };
-      Install.WantedBy = [ "default.target" ];
+      Install = install;
     };
   };
 }
