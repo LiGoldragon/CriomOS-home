@@ -33,7 +33,9 @@ let
   ordinarySideLane = services.${sharedUnit};
   sharedServices = sharedConfiguration.systemd.user.services;
   linkedSideLane = sharedServices.${sharedUnit};
-  execPre = unit: builtins.head unit.Service.ExecStartPre;
+  execPre = unit:
+    let value = unit.Service.ExecStartPre;
+    in if builtins.isList value then builtins.head value else value;
   command = unit:
     let
       line = execPre unit;
