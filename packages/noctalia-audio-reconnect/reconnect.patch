@@ -1,0 +1,939 @@
+--- a/src/pipewire/pipewire_service.cpp
++++ b/src/pipewire/pipewire_service.cpp
+@@ -4,14 +4,17 @@
+ #include "core/log.h"
+ #include "ipc/ipc_arg_parse.h"
+ #include "ipc/ipc_service.h"
++#include "pipewire/pipewire_error.h"
+ #include "pipewire/wireplumber_mixer.h"
+ #include "util/string_utils.h"
+
+ #include <algorithm>
+ #include <array>
+ #include <cctype>
++#include <cerrno>
+ #include <charconv>
+ #include <chrono>
++#include <climits>
+ #include <cmath>
+ #include <cstring>
+ #include <memory>
+@@ -48,6 +51,29 @@
+   // Write guard: keep optimistic local volume briefly and ignore echoes within epsilon.
+   constexpr auto kVolumeWriteGuardDuration = std::chrono::milliseconds(400);
+   constexpr auto kVolumeWriteGuardEpsilon = 0.02F;
++  constexpr auto kInitialSyncTimeout = std::chrono::seconds(1);
++  constexpr auto kReconnectInitialDelay = std::chrono::milliseconds(250);
++  constexpr auto kReconnectMaxDelay = std::chrono::seconds(5);
++
++  void onCoreInfo(void* data, const pw_core_info* info) {
++    auto* svc = static_cast<PipeWireService*>(data);
++    svc->onCoreInfo(info);
++  }
++  void onCoreDone(void* data, std::uint32_t id, int sequence) {
++    auto* svc = static_cast<PipeWireService*>(data);
++    svc->onCoreDone(id, sequence);
++  }
++  void onCoreError(void* data, std::uint32_t id, int sequence, int result, const char* message) {
++    auto* svc = static_cast<PipeWireService*>(data);
++    svc->onCoreError(id, sequence, result, message);
++  }
++
++  const pw_core_events kCoreEvents = {
++      .version = PW_VERSION_CORE_EVENTS,
++      .info = onCoreInfo,
++      .done = onCoreDone,
++      .error = onCoreError,
++  };
+
+   // Registry events.
+   void onRegistryGlobal(
+@@ -736,33 +762,108 @@
+     throw std::runtime_error("pipewire: failed to create context");
+   }
+
+-  m_core = pw_context_connect(m_context, nullptr, 0);
+-  if (m_core == nullptr) {
++  pw_loop_enter(m_loop);
++  if (!connectRemote(true)) {
++    kLog.warn("PipeWire daemon unavailable at startup; retrying in the background");
++    scheduleReconnect();
++  }
++}
++
++PipeWireService::~PipeWireService() {
++  disconnectRemote(false);
++  if (m_context != nullptr) {
+     pw_context_destroy(m_context);
++  }
++  if (m_loop != nullptr) {
++    pw_loop_leave(m_loop);
+     pw_loop_destroy(m_loop);
+-    throw std::runtime_error("pipewire: failed to connect to daemon");
+   }
+
++  pw_deinit();
++}
++
++bool PipeWireService::connectRemote(bool waitForSync) {
++  if (m_core != nullptr || m_context == nullptr || m_loop == nullptr) {
++    return m_core != nullptr;
++  }
++
++  m_connectionLossPending = false;
++  m_serverVersion.clear();
++  m_initialSyncSequence = -1;
++  m_initialSyncPending = false;
++  m_reconnecting = m_hasConnected;
++  m_connectionAnnouncementPending = true;
++
++  m_core = pw_context_connect(m_context, nullptr, 0);
++  if (m_core == nullptr) {
++    return false;
++  }
++
++  m_coreListener = new spa_hook{};
++  spa_zero(*m_coreListener);
++  pw_core_add_listener(m_core, m_coreListener, &kCoreEvents, this);
++
+   m_registry = pw_core_get_registry(m_core, PW_VERSION_REGISTRY, 0);
+   if (m_registry == nullptr) {
+-    pw_core_disconnect(m_core);
+-    pw_context_destroy(m_context);
+-    pw_loop_destroy(m_loop);
+-    throw std::runtime_error("pipewire: failed to get registry");
++    disconnectRemote(false);
++    return false;
+   }
+
+   m_registryListener = new spa_hook{};
+   spa_zero(*m_registryListener);
+   pw_registry_add_listener(m_registry, m_registryListener, &kRegistryEvents, this);
+
+-  // Do initial roundtrip to discover existing objects
+-  auto* loop = m_loop;
+-  pw_core_sync(m_core, PW_ID_CORE, 0);
+-  while (pw_loop_iterate(loop, 0) > 0) {
++  m_initialSyncSequence = pw_core_sync(m_core, PW_ID_CORE, 0);
++  m_initialSyncPending = m_initialSyncSequence >= 0;
++  if (m_initialSyncSequence < 0) {
++    m_connectionLossPending = true;
++  }
++
++  if (waitForSync && m_initialSyncPending) {
++    const auto syncDeadline = std::chrono::steady_clock::now() + kInitialSyncTimeout;
++    while (m_initialSyncPending && !m_connectionLossPending) {
++      const auto remaining =
++          std::chrono::duration_cast<std::chrono::milliseconds>(syncDeadline - std::chrono::steady_clock::now());
++      if (remaining <= std::chrono::milliseconds::zero()) {
++        break;
++      }
++      const int result = pw_loop_iterate(m_loop, static_cast<int>(remaining.count()));
++      if (result == -EINTR) {
++        continue;
++      }
++      if (result < 0) {
++        kLog.warn("initial daemon sync failed: {}", spa_strerror(result));
++        m_connectionLossPending = true;
++        break;
++      }
++    }
++    if (m_initialSyncPending && !m_connectionLossPending) {
++      kLog.warn(
++          "initial daemon sync did not complete within {}ms",
++          std::chrono::duration_cast<std::chrono::milliseconds>(kInitialSyncTimeout).count()
++      );
++    }
+   }
+
+-  enumDefaultAudioDeviceParams();
+-  while (pw_loop_iterate(loop, 0) > 0) {
++  if (m_connectionLossPending) {
++    disconnectRemote(true);
++    return false;
++  }
++
++  m_reconnectAt = {};
++  m_reconnectDelay = kReconnectInitialDelay;
++
++  if (!m_initialSyncPending) {
++    enumDefaultAudioDeviceParams();
++    announceConnection();
++  } else if (waitForSync) {
++    announceConnection();
++  }
++  while (pw_loop_iterate(m_loop, 0) > 0) {
++  }
++  if (m_connectionLossPending) {
++    disconnectRemote(true);
++    return false;
+   }
+   rebuildState();
+
+@@ -771,11 +872,17 @@
+   if (sink != nullptr) {
+     kLog.info("default sink \"{}\" vol={:.0F}%", sink->description, sink->volume * 100.0F);
+   }
++  return true;
+ }
+
+-PipeWireService::~PipeWireService() {
+-  // Destroy node proxies and their listeners
++void PipeWireService::disconnectRemote(bool notifyState) {
++  m_pendingDefaultAudioDevicePropsEnum = false;
++  m_initialSyncSequence = -1;
++  m_initialSyncPending = false;
++
++  // Destroy node proxies and their listeners.
+   for (auto& [id, nd] : m_nodes) {
++    (void)id;
+     if (nd->listener != nullptr) {
+       spa_hook_remove(nd->listener);
+       delete nd->listener;
+@@ -787,6 +894,7 @@
+   m_nodes.clear();
+
+   for (auto& [id, client] : m_clients) {
++    (void)id;
+     if (client.listener != nullptr) {
+       spa_hook_remove(client.listener);
+       delete client.listener;
+@@ -798,6 +906,7 @@
+   m_clients.clear();
+
+   for (auto& [id, device] : m_devices) {
++    (void)id;
+     if (device.listener != nullptr) {
+       spa_hook_remove(device.listener);
+       delete device.listener;
+@@ -807,57 +916,174 @@
+     }
+   }
+   m_devices.clear();
++  m_links.clear();
+
+   for (auto& cleanup : m_metadataCleanups) {
+     cleanup();
+   }
+   m_metadataCleanups.clear();
++  m_defaultMetadata = nullptr;
++  m_defaultSinkName.clear();
++  m_defaultSourceName.clear();
++
++  if (notifyState) {
++    rebuildState();
++  } else {
++    m_state = {};
++    m_privacyState = {};
++  }
+
+   if (m_registryListener != nullptr) {
+     spa_hook_remove(m_registryListener);
+     delete m_registryListener;
++    m_registryListener = nullptr;
+   }
+
+   if (m_registry != nullptr) {
+     pw_proxy_destroy(reinterpret_cast<pw_proxy*>(m_registry));
++    m_registry = nullptr;
++  }
++  if (m_coreListener != nullptr) {
++    spa_hook_remove(m_coreListener);
++    delete m_coreListener;
++    m_coreListener = nullptr;
+   }
+   if (m_core != nullptr) {
+     pw_core_disconnect(m_core);
++    m_core = nullptr;
+   }
+-  if (m_context != nullptr) {
+-    pw_context_destroy(m_context);
++
++  m_serverVersion.clear();
++  m_connectionLossPending = false;
++  m_connectionAnnouncementPending = false;
++}
++
++void PipeWireService::onCoreInfo(const pw_core_info* info) {
++  if (info == nullptr || info->version == nullptr) {
++    kLog.warn("received PipeWire core info without a version");
++    return;
+   }
+-  if (m_loop != nullptr) {
+-    pw_loop_destroy(m_loop);
++  m_serverVersion = info->version;
++}
++
++void PipeWireService::onCoreDone(std::uint32_t id, int sequence) {
++  if (id == PW_ID_CORE && sequence == m_initialSyncSequence) {
++    m_initialSyncPending = false;
++    enumDefaultAudioDeviceParams();
++    announceConnection();
++  }
++}
++
++void PipeWireService::announceConnection() {
++  if (!m_connectionAnnouncementPending) {
++    return;
+   }
++  m_connectionAnnouncementPending = false;
++  m_hasConnected = true;
+
+-  pw_deinit();
++  if (m_serverVersion.empty()) {
++    kLog.warn("PipeWire daemon version unavailable");
++  } else if (m_reconnecting) {
++    kLog.info("reconnected to daemon {}", m_serverVersion);
++  } else {
++    kLog.info("connected to daemon {} (client library {})", m_serverVersion, pw_get_library_version());
++  }
+ }
+
++void PipeWireService::onCoreError(std::uint32_t id, int sequence, int result, const char* message) {
++  const char* const detail = message != nullptr ? message : "unknown";
++  switch (noctalia::pipewire::classifyError(id, result)) {
++  case noctalia::pipewire::ErrorDisposition::Reconnect:
++    kLog.warn("core connection error seq={} result={} ({}): {}", sequence, result, spa_strerror(result), detail);
++    m_connectionLossPending = true;
++    return;
++  case noctalia::pipewire::ErrorDisposition::StaleObject:
++    kLog.debug("request target {} seq={} no longer available: {}", id, sequence, detail);
++    return;
++  case noctalia::pipewire::ErrorDisposition::Report:
++    break;
++  }
++
++  kLog.warn("PipeWire error id={} seq={} result={} ({}): {}", id, sequence, result, spa_strerror(result), detail);
++}
++
++
+ int PipeWireService::fd() const noexcept {
+-  if (m_loop == nullptr) {
++  if (m_loop == nullptr || m_core == nullptr) {
+     return -1;
+   }
+   auto* loop = m_loop;
+   return pw_loop_get_fd(loop);
+ }
+
++int PipeWireService::pollTimeoutMs() const noexcept {
++  if (m_core != nullptr || m_reconnectAt.time_since_epoch().count() == 0) {
++    return -1;
++  }
++
++  const auto remaining = std::chrono::ceil<std::chrono::milliseconds>(m_reconnectAt - std::chrono::steady_clock::now());
++  if (remaining <= std::chrono::milliseconds::zero()) {
++    return 0;
++  }
++  return static_cast<int>(std::min(remaining, std::chrono::milliseconds{INT_MAX}).count());
++}
++
+ void PipeWireService::dispatch() {
+   if (m_loop == nullptr) {
+     return;
+   }
+-  auto* loop = m_loop;
+-  // Process all pending events without blocking
+-  while (pw_loop_iterate(loop, 0) > 0) {
++
++  if (m_core == nullptr) {
++    if (m_reconnectAt.time_since_epoch().count() != 0 && std::chrono::steady_clock::now() >= m_reconnectAt) {
++      if (!connectRemote(false)) {
++        scheduleReconnect();
++      }
++    }
++    return;
+   }
++
++  int result = 0;
++  do {
++    result = pw_loop_iterate(m_loop, 0);
++  } while (result > 0 && !m_connectionLossPending);
++  if (result < 0 && result != -EINTR) {
++    kLog.warn("PipeWire dispatch failed: {}", spa_strerror(result));
++    m_connectionLossPending = true;
++  }
++  if (m_connectionLossPending) {
++    handleConnectionLoss();
++    return;
++  }
++
+   if (m_pendingDefaultAudioDevicePropsEnum) {
+     m_pendingDefaultAudioDevicePropsEnum = false;
+     enumDefaultAudioDeviceParams();
+-    while (pw_loop_iterate(loop, 0) > 0) {
++    do {
++      result = pw_loop_iterate(m_loop, 0);
++    } while (result > 0 && !m_connectionLossPending);
++    if (result < 0 && result != -EINTR) {
++      kLog.warn("PipeWire parameter dispatch failed: {}", spa_strerror(result));
++      m_connectionLossPending = true;
++    }
++    if (m_connectionLossPending) {
++      handleConnectionLoss();
+     }
+   }
+ }
+
++void PipeWireService::scheduleReconnect() {
++  m_reconnectAt = std::chrono::steady_clock::now() + m_reconnectDelay;
++  kLog.info("retrying PipeWire connection in {}ms", m_reconnectDelay.count());
++  m_reconnectDelay =
++      std::min(m_reconnectDelay * 2, std::chrono::duration_cast<std::chrono::milliseconds>(kReconnectMaxDelay));
++}
++
++void PipeWireService::handleConnectionLoss() {
++  kLog.warn("PipeWire connection lost; audio devices will be unavailable until reconnection");
++  disconnectRemote(true);
++  scheduleReconnect();
++}
++
+ void PipeWireService::enumDefaultAudioDeviceParams() {
+   for (auto& [id, nd] : m_nodes) {
+     (void)id;
+@@ -867,8 +1093,12 @@
+     if (nd->mediaClass != "Audio/Sink" && nd->mediaClass != "Audio/Source") {
+       continue;
+     }
+-    pw_node_enum_params(nd->proxy, 0, SPA_PARAM_Props, 0, UINT32_MAX, nullptr);
+-    pw_node_enum_params(nd->proxy, 0, SPA_PARAM_Route, 0, UINT32_MAX, nullptr);
++    if (nd->hasReadablePropsParam) {
++      pw_node_enum_params(nd->proxy, 0, SPA_PARAM_Props, 0, UINT32_MAX, nullptr);
++    }
++    if (nd->hasReadableRouteParam) {
++      pw_node_enum_params(nd->proxy, 0, SPA_PARAM_Route, 0, UINT32_MAX, nullptr);
++    }
+   }
+ }
+
+@@ -937,7 +1167,6 @@
+         pw_device_add_listener(proxy, stored.listener, &kDeviceEvents, &stored);
+         std::uint32_t params[] = {SPA_PARAM_Route};
+         pw_device_subscribe_params(proxy, params, 1);
+-        pw_device_enum_params(proxy, 0, SPA_PARAM_Route, 0, UINT32_MAX, nullptr);
+       }
+     }
+     return;
+@@ -1029,9 +1258,6 @@
+       // Subscribe to Props param changes
+       std::uint32_t params[] = {SPA_PARAM_Props, SPA_PARAM_Route};
+       pw_node_subscribe_params(proxy, params, 2);
+-      // Fetch current props so initial UI state does not sit at 100%.
+-      pw_node_enum_params(proxy, 0, SPA_PARAM_Props, 0, UINT32_MAX, nullptr);
+-      pw_node_enum_params(proxy, 0, SPA_PARAM_Route, 0, UINT32_MAX, nullptr);
+     }
+
+     m_nodes[id] = std::move(nd);
+@@ -1233,10 +1459,15 @@
+
+   // Request Props param enumeration if changes flagged
+   if ((info->change_mask & PW_NODE_CHANGE_MASK_PARAMS) != 0) {
++    nd.hasReadablePropsParam = false;
++    nd.hasReadableRouteParam = false;
+     for (std::uint32_t i = 0; i < info->n_params; ++i) {
+-      if (info->params[i].id == SPA_PARAM_Props) {
++      const bool readable = (info->params[i].flags & SPA_PARAM_INFO_READ) != 0;
++      if (info->params[i].id == SPA_PARAM_Props && readable) {
++        nd.hasReadablePropsParam = true;
+         pw_node_enum_params(it->second->proxy, 0, SPA_PARAM_Props, 0, UINT32_MAX, nullptr);
+-      } else if (info->params[i].id == SPA_PARAM_Route) {
++      } else if (info->params[i].id == SPA_PARAM_Route && readable) {
++        nd.hasReadableRouteParam = true;
+         pw_node_enum_params(it->second->proxy, 0, SPA_PARAM_Route, 0, UINT32_MAX, nullptr);
+       }
+     }
+@@ -1384,7 +1615,7 @@
+
+   if ((info->change_mask & PW_DEVICE_CHANGE_MASK_PARAMS) != 0) {
+     for (std::uint32_t i = 0; i < info->n_params; ++i) {
+-      if (info->params[i].id == SPA_PARAM_Route) {
++      if (info->params[i].id == SPA_PARAM_Route && (info->params[i].flags & SPA_PARAM_INFO_READ) != 0) {
+         pw_device_enum_params(it->second.proxy, 0, SPA_PARAM_Route, 0, UINT32_MAX, nullptr);
+       }
+     }
+--- a/src/pipewire/pipewire_service.h
++++ b/src/pipewire/pipewire_service.h
+@@ -13,6 +13,7 @@
+
+ struct pw_context;
+ struct pw_core;
++struct pw_core_info;
+ struct pw_loop;
+ struct pw_registry;
+ struct spa_hook;
+@@ -94,6 +95,7 @@
+
+   // Poll integration
+   [[nodiscard]] int fd() const noexcept;
++  [[nodiscard]] int pollTimeoutMs() const noexcept;
+   void dispatch();
+   [[nodiscard]] pw_core* coreHandle() const noexcept { return m_core; }
+   [[nodiscard]] pw_loop* loop() const noexcept { return m_loop; }
+@@ -155,6 +157,8 @@
+     bool nodePassive = false;
+     bool streamCaptureSink = false;
+     bool streamClassificationReady = false;
++    bool hasReadablePropsParam = false;
++    bool hasReadableRouteParam = false;
+     float volume = 1.0F;
+     // Software / node-route mute from PipeWire props (SPA_PARAM_Props, node routes). For device nodes
+     // swMute mirrors the authoritative mixer-api mute.
+@@ -196,6 +200,9 @@
+     std::uint32_t outputNodeId = 0;
+     std::uint32_t inputNodeId = 0;
+   };
++  void onCoreInfo(const struct pw_core_info* info);
++  void onCoreDone(std::uint32_t id, int sequence);
++  void onCoreError(std::uint32_t id, int sequence, int result, const char* message);
+   void onRegistryGlobal(std::uint32_t id, const char* type, std::uint32_t version, const struct spa_dict* props);
+   void onRegistryGlobalRemove(std::uint32_t id);
+   void onClientInfo(std::uint32_t id, const struct pw_client_info* info);
+@@ -213,6 +220,12 @@
+   void onMixerVolumeChanged(std::uint32_t id, float volume, bool muted);
+
+ private:
++  [[nodiscard]] bool connectRemote(bool waitForSync);
++  void disconnectRemote(bool notifyState);
++  void scheduleReconnect();
++  void handleConnectionLoss();
++  void announceConnection();
++
+   bool m_pendingDefaultAudioDevicePropsEnum = false;
+   void enumDefaultAudioDeviceParams();
+
+@@ -256,6 +269,16 @@
+   spa_hook* m_coreListener = nullptr;
+   spa_hook* m_registryListener = nullptr;
+
++  std::string m_serverVersion;
++  int m_initialSyncSequence = -1;
++  bool m_initialSyncPending = false;
++  bool m_connectionLossPending = false;
++  bool m_connectionAnnouncementPending = false;
++  bool m_reconnecting = false;
++  bool m_hasConnected = false;
++  std::chrono::steady_clock::time_point m_reconnectAt;
++  std::chrono::milliseconds m_reconnectDelay{250};
++
+   std::unordered_map<std::uint32_t, std::unique_ptr<NodeData>> m_nodes;
+   std::unordered_map<std::uint32_t, ClientData> m_clients;
+   std::unordered_map<std::uint32_t, DeviceData> m_devices;
+--- a/src/pipewire/pipewire_poll_source.h
++++ b/src/pipewire/pipewire_poll_source.h
+@@ -7,6 +7,7 @@
+ public:
+   explicit PipeWirePollSource(PipeWireService& service) : m_service(service) {}
+
++  [[nodiscard]] int pollTimeoutMs() const override { return m_service.pollTimeoutMs(); }
+   void dispatch(const std::vector<pollfd>& /*fds*/, std::size_t /*startIdx*/) override { m_service.dispatch(); }
+
+ protected:
+--- a/src/pipewire/wireplumber_mixer.cpp
++++ b/src/pipewire/wireplumber_mixer.cpp
+@@ -2,6 +2,7 @@
+
+ #include "core/log.h"
+
++#include <algorithm>
+ #include <functional>
+ #include <glib.h>
+ #include <optional>
+@@ -12,6 +13,8 @@
+
+ namespace {
+   constexpr Logger kLog("wireplumber");
++  constexpr guint kReconnectInitialDelayMs = 250;
++  constexpr guint kReconnectMaxDelayMs = 5000;
+
+   // wp_mixer_api_volume_scale_enum: SCALE_LINEAR = 0, SCALE_CUBIC = 1. Cubic makes the
+   // "volume" value match what pavucontrol displays, so we pass our perceptual value directly.
+@@ -27,6 +30,12 @@
+   WpPlugin* defaultNodes = nullptr;   // default-nodes-api: default sink/source selection
+   bool ready = false;                 // mixer-api active (gates volume/mute)
+   bool defaultNodesReady = false;     // default-nodes-api active (gates default-device changes)
++  bool disconnectPending = false;
++  GSource* reconnectSource = nullptr;
++  GSource* readyWatchdog = nullptr;
++  guint reconnectDelayMs = kReconnectInitialDelayMs;
++  gulong coreDisconnectedHandler = 0;
++  gulong mixerChangedHandler = 0;
+
+   // Writes requested before the mixer-api finished activating (~1s at startup). Keyed by node id,
+   // latest value wins; flushed once ready so early volume/mute changes are not lost.
+@@ -54,20 +63,53 @@
+     (void)s_wpInit;
+
+     context = g_main_context_new();
+-    cancellable = g_cancellable_new();
+
+     // Run all WirePlumber setup with our private context pushed as the thread-default. The GTasks that
+     // wp_core_load_component / wp_object_activate create capture whatever context is thread-default at
+     // call time; without this they capture the global default context, which the poll bridge never
+     // pumps, so their completion callbacks never fire and the mixer silently never activates.
+     g_main_context_push_thread_default(context);
++    if (!startSession()) {
++      kLog.warn("could not connect to PipeWire; retrying device volume control in the background");
++      resetSession(false);
++      scheduleReconnect();
++    }
++
++    g_main_context_pop_thread_default(context);
++  }
++
++  ~Impl() {
++    clearSource(reconnectSource);
++    resetSession(false);
++    if (context != nullptr) {
++      g_main_context_unref(context);
++    }
++  }
++
++  static void clearSource(GSource*& source) {
++    if (source == nullptr) {
++      return;
++    }
++    g_source_destroy(source);
++    g_source_unref(source);
++    source = nullptr;
++  }
++
++  bool startSession() {
++    if (core != nullptr) {
++      return wp_core_is_connected(core) != FALSE;
++    }
+
++    disconnectPending = false;
++    cancellable = g_cancellable_new();
+     core = wp_core_new(context, nullptr, nullptr);
++    if (core == nullptr) {
++      return false;
++    }
+
++    coreDisconnectedHandler = g_signal_connect(core, "disconnected", G_CALLBACK(&Impl::onCoreDisconnected), this);
+     if (wp_core_connect(core) == FALSE) {
+-      kLog.warn("could not connect to PipeWire; device volume control unavailable");
+-      g_main_context_pop_thread_default(context);
+-      return;
++      return false;
+     }
+
+     // Track nodes so set-default can resolve an id to its media.class / node.name from the daemon's
+@@ -78,7 +120,6 @@
+     wp_core_install_object_manager(core, nodesOm);
+
+     kLog.info("connected; loading mixer-api / default-nodes-api modules");
+-
+     wp_core_load_component(
+         core, "libwireplumber-module-mixer-api", "module", nullptr, nullptr, cancellable, &Impl::onMixerLoaded, this
+     );
+@@ -87,41 +128,106 @@
+         &Impl::onDefaultNodesLoaded, this
+     );
+
+-    // If neither module reports ready within a few seconds, device volume/mute is silently dead
+-    // (every write no-ops until the mixer activates). Surface it so users have something to report.
+-    GSource* watchdog = g_timeout_source_new_seconds(5);
+-    g_source_set_callback(watchdog, &Impl::onReadyWatchdog, this, nullptr);
+-    g_source_attach(watchdog, context);
+-    g_source_unref(watchdog);
+-
+-    g_main_context_pop_thread_default(context);
++    readyWatchdog = g_timeout_source_new_seconds(5);
++    g_source_set_callback(readyWatchdog, &Impl::onReadyWatchdog, this, nullptr);
++    g_source_attach(readyWatchdog, context);
++    reconnectDelayMs = kReconnectInitialDelayMs;
++    return true;
+   }
+
+-  ~Impl() {
++  void resetSession(bool discardPendingWrites) {
++    clearSource(readyWatchdog);
++    ready = false;
++    defaultNodesReady = false;
++
+     if (cancellable != nullptr) {
+       g_cancellable_cancel(cancellable);
+       g_object_unref(cancellable);
++      cancellable = nullptr;
+     }
+     if (defaultNodes != nullptr) {
+       g_object_unref(defaultNodes);
++      defaultNodes = nullptr;
+     }
+     if (mixer != nullptr) {
++      if (mixerChangedHandler != 0) {
++        g_signal_handler_disconnect(mixer, mixerChangedHandler);
++        mixerChangedHandler = 0;
++      }
+       g_object_unref(mixer);
++      mixer = nullptr;
+     }
+     if (nodesOm != nullptr) {
+       g_object_unref(nodesOm);
++      nodesOm = nullptr;
+     }
+     if (core != nullptr) {
+-      wp_core_disconnect(core);
++      if (coreDisconnectedHandler != 0) {
++        g_signal_handler_disconnect(core, coreDisconnectedHandler);
++        coreDisconnectedHandler = 0;
++      }
++      if (wp_core_is_connected(core) != FALSE) {
++        wp_core_disconnect(core);
++      }
+       g_object_unref(core);
++      core = nullptr;
+     }
+-    if (context != nullptr) {
+-      g_main_context_unref(context);
++
++    if (discardPendingWrites) {
++      pendingBeforeReady.clear();
++      pendingDefaultIds.clear();
++    }
++    disconnectPending = false;
++  }
++
++  void scheduleReconnect() {
++    if (reconnectSource != nullptr) {
++      return;
+     }
++    kLog.info("retrying WirePlumber mixer connection in {}ms", reconnectDelayMs);
++    reconnectSource = g_timeout_source_new(reconnectDelayMs);
++    g_source_set_callback(reconnectSource, &Impl::onReconnectTimer, this, nullptr);
++    g_source_attach(reconnectSource, context);
++    reconnectDelayMs = std::min(reconnectDelayMs * 2, kReconnectMaxDelayMs);
++    g_main_context_wakeup(context);
++  }
++
++  static gboolean onReconnectTimer(gpointer data) noexcept {
++    auto* self = static_cast<Impl*>(data);
++    GSource* const source = self->reconnectSource;
++    self->reconnectSource = nullptr;
++    if (source != nullptr) {
++      g_source_unref(source);
++    }
++
++    if (!self->startSession()) {
++      self->resetSession(false);
++      self->scheduleReconnect();
++    }
++    return G_SOURCE_REMOVE;
++  }
++
++  static void onCoreDisconnected(WpCore* /*core*/, gpointer data) noexcept {
++    auto* self = static_cast<Impl*>(data);
++    self->ready = false;
++    self->defaultNodesReady = false;
++    self->disconnectPending = true;
++    g_main_context_wakeup(self->context);
++  }
++
++  void handleDisconnect() {
++    kLog.warn("PipeWire connection lost; device volume control will reconnect");
++    resetSession(true);
++    scheduleReconnect();
+   }
+
+   static gboolean onReadyWatchdog(gpointer data) noexcept {
+     auto* self = static_cast<Impl*>(data);
++    GSource* const source = self->readyWatchdog;
++    self->readyWatchdog = nullptr;
++    if (source != nullptr) {
++      g_source_unref(source);
++    }
+     if (!self->ready || !self->defaultNodesReady) {
+       kLog.warn(
+           "device volume control unavailable after 5s (mixer-api {}, default-nodes-api {}); volume/mute "
+@@ -132,28 +238,41 @@
+     return G_SOURCE_REMOVE;
+   }
+
+-  static void onMixerLoaded(GObject* /*source*/, GAsyncResult* res, gpointer data) noexcept {
++  static void onMixerLoaded(GObject* source, GAsyncResult* res, gpointer data) noexcept {
+     auto* self = static_cast<Impl*>(data);
++    auto* const callbackCore = WP_CORE(source);
+     GError* err = nullptr;
+-    if (wp_core_load_component_finish(self->core, res, &err) == FALSE) {
++    const gboolean loaded = wp_core_load_component_finish(callbackCore, res, &err);
++    if (callbackCore != self->core) {
++      g_clear_error(&err);
++      return;
++    }
++    if (loaded == FALSE) {
+       kLog.warn("mixer-api load failed: {}", err != nullptr ? err->message : "unknown");
+       g_clear_error(&err);
+       return;
+     }
+
+-    self->mixer = wp_plugin_find(self->core, "mixer-api");
++    self->mixer = wp_plugin_find(callbackCore, "mixer-api");
+     if (self->mixer == nullptr) {
+       kLog.warn("mixer-api plugin not found after load");
+       return;
+     }
+
+-    wp_object_activate(WP_OBJECT(self->mixer), WP_PLUGIN_FEATURE_ENABLED, nullptr, &Impl::onMixerActivated, self);
++    wp_object_activate(
++        WP_OBJECT(self->mixer), WP_PLUGIN_FEATURE_ENABLED, self->cancellable, &Impl::onMixerActivated, self
++    );
+   }
+
+-  static void onMixerActivated(GObject* /*source*/, GAsyncResult* res, gpointer data) noexcept {
++  static void onMixerActivated(GObject* source, GAsyncResult* res, gpointer data) noexcept {
+     auto* self = static_cast<Impl*>(data);
+     GError* err = nullptr;
+-    if (wp_object_activate_finish(WP_OBJECT(self->mixer), res, &err) == FALSE) {
++    const gboolean activated = wp_object_activate_finish(WP_OBJECT(source), res, &err);
++    if (source != G_OBJECT(self->mixer)) {
++      g_clear_error(&err);
++      return;
++    }
++    if (activated == FALSE) {
+       kLog.warn("mixer-api activation failed: {}", err != nullptr ? err->message : "unknown");
+       g_clear_error(&err);
+       return;
+@@ -163,7 +282,7 @@
+     self->ready = true;
+     kLog.info("mixer-api ready");
+
+-    g_signal_connect(self->mixer, "changed", G_CALLBACK(&Impl::onMixerChanged), self);
++    self->mixerChangedHandler = g_signal_connect(self->mixer, "changed", G_CALLBACK(&Impl::onMixerChanged), self);
+
+     for (const auto& [id, write] : self->pendingBeforeReady) {
+       if (write.volume.has_value()) {
+@@ -241,30 +360,42 @@
+     }
+   }
+
+-  static void onDefaultNodesLoaded(GObject* /*source*/, GAsyncResult* res, gpointer data) noexcept {
++  static void onDefaultNodesLoaded(GObject* source, GAsyncResult* res, gpointer data) noexcept {
+     auto* self = static_cast<Impl*>(data);
++    auto* const callbackCore = WP_CORE(source);
+     GError* err = nullptr;
+-    if (wp_core_load_component_finish(self->core, res, &err) == FALSE) {
++    const gboolean loaded = wp_core_load_component_finish(callbackCore, res, &err);
++    if (callbackCore != self->core) {
++      g_clear_error(&err);
++      return;
++    }
++    if (loaded == FALSE) {
+       kLog.warn("default-nodes-api load failed: {}", err != nullptr ? err->message : "unknown");
+       g_clear_error(&err);
+       return;
+     }
+
+-    self->defaultNodes = wp_plugin_find(self->core, "default-nodes-api");
++    self->defaultNodes = wp_plugin_find(callbackCore, "default-nodes-api");
+     if (self->defaultNodes == nullptr) {
+       kLog.warn("default-nodes-api plugin not found after load");
+       return;
+     }
+
+     wp_object_activate(
+-        WP_OBJECT(self->defaultNodes), WP_PLUGIN_FEATURE_ENABLED, nullptr, &Impl::onDefaultNodesActivated, self
++        WP_OBJECT(self->defaultNodes), WP_PLUGIN_FEATURE_ENABLED, self->cancellable, &Impl::onDefaultNodesActivated,
++        self
+     );
+   }
+
+-  static void onDefaultNodesActivated(GObject* /*source*/, GAsyncResult* res, gpointer data) noexcept {
++  static void onDefaultNodesActivated(GObject* source, GAsyncResult* res, gpointer data) noexcept {
+     auto* self = static_cast<Impl*>(data);
+     GError* err = nullptr;
+-    if (wp_object_activate_finish(WP_OBJECT(self->defaultNodes), res, &err) == FALSE) {
++    const gboolean activated = wp_object_activate_finish(WP_OBJECT(source), res, &err);
++    if (source != G_OBJECT(self->defaultNodes)) {
++      g_clear_error(&err);
++      return;
++    }
++    if (activated == FALSE) {
+       kLog.warn("default-nodes-api activation failed: {}", err != nullptr ? err->message : "unknown");
+       g_clear_error(&err);
+       return;
+@@ -410,6 +541,9 @@
+     if (ready_ != FALSE) {
+       g_main_context_dispatch(context);
+     }
++    if (disconnectPending) {
++      handleDisconnect();
++    }
+     g_main_context_pop_thread_default(context);
+     g_main_context_release(context);
+   }
+--- /dev/null
++++ b/src/pipewire/pipewire_error.cpp
+@@ -0,0 +1,18 @@
++#include "pipewire/pipewire_error.h"
++
++#include <cerrno>
++#include <pipewire/core.h>
++
++namespace noctalia::pipewire {
++
++  ErrorDisposition classifyError(std::uint32_t objectId, int result) noexcept {
++    if (objectId == PW_ID_CORE && result == -EPIPE) {
++      return ErrorDisposition::Reconnect;
++    }
++    if (result == -ENOENT || result == -ESTALE) {
++      return ErrorDisposition::StaleObject;
++    }
++    return ErrorDisposition::Report;
++  }
++
++} // namespace noctalia::pipewire
+--- /dev/null
++++ b/src/pipewire/pipewire_error.h
+@@ -0,0 +1,15 @@
++#pragma once
++
++#include <cstdint>
++
++namespace noctalia::pipewire {
++
++  enum class ErrorDisposition : std::uint8_t {
++    Reconnect,
++    StaleObject,
++    Report,
++  };
++
++  [[nodiscard]] ErrorDisposition classifyError(std::uint32_t objectId, int result) noexcept;
++
++} // namespace noctalia::pipewire
+--- a/meson.build
++++ b/meson.build
+@@ -519,6 +519,7 @@
+   'src/notification/notification_display_name.cpp',
+   'src/notification/notification_history_store.cpp',
+   'src/pipewire/pipewire_service.cpp',
++  'src/pipewire/pipewire_error.cpp',
+   'src/pipewire/audio_glyphs.cpp',
+   'src/pipewire/wireplumber_mixer.cpp',
+   'src/pipewire/privacy_filter.cpp',
+@@ -1171,6 +1172,7 @@
+     'niri_workspace_backend',
+     'pam_authenticator',
+     'path_browse',
++    'pipewire_error',
+     'plugin_bindings',
+     'plugin_catalog',
+     'plugin_git_export',
+--- /dev/null
++++ b/tests/pipewire_error_test.cpp
+@@ -0,0 +1,16 @@
++#include "pipewire/pipewire_error.h"
++#include "test_check.h"
++
++#include <cerrno>
++#include <pipewire/core.h>
++
++int main() {
++  using noctalia::pipewire::classifyError;
++  using noctalia::pipewire::ErrorDisposition;
++
++  TEST_CHECK(classifyError(PW_ID_CORE, -EPIPE) == ErrorDisposition::Reconnect);
++  TEST_CHECK(classifyError(PW_ID_CORE, -ENOENT) == ErrorDisposition::StaleObject);
++  TEST_CHECK(classifyError(37, -ESTALE) == ErrorDisposition::StaleObject);
++  TEST_CHECK(classifyError(37, -EPIPE) == ErrorDisposition::Report);
++  TEST_CHECK(classifyError(PW_ID_CORE, -EACCES) == ErrorDisposition::Report);
++}
