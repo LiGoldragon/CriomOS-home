@@ -492,6 +492,7 @@ in
 
       gpg-agent = {
         enable = true;
+        enableZshIntegration = false;
         verbose = true;
         pinentry.package = pkgs.pinentry-gnome3;
         defaultCacheTtl = 10800;
