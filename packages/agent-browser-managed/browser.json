@@ -45,6 +45,7 @@
     "--no-default-browser-check",
     "--disable-background-networking",
     "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
     "--disable-component-update",
     "--disable-default-apps",
     "--disable-hang-monitor",
