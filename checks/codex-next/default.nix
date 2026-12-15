@@ -170,4 +170,5 @@ DECLARED
   unlink "$auth"
   ln -s "$alias_target" "$auth"
   refuse "$shared" "$home" "$alias_target"
+  touch "$out"
 ''
