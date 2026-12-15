@@ -23,6 +23,7 @@ let
   compatibilityHerdr = config.criomosHome.flow0670.compatibilityHerdrPackage;
   previousRoots = config.criomosHome.isolatedRoots.${previousPlace};
   curriculum = config.criomosHome.curriculumInstances.${place};
+  inherit (data.curriculum) ordinaryClient;
   privateCurriculum = import ./flow-agent-stack-curriculum.nix {
     inherit config data inputs lib pkgs;
   };
@@ -46,7 +47,12 @@ let
         to = "${runtimeHome}/${socket}";
       })
     ) data.socketAliases
-  );
+  ) ++ [
+    {
+      from = "${runtimeHome}/${ordinaryClient.socket}";
+      to = "${builtins.dirOf curriculum.socket}/${ordinaryClient.socket}";
+    }
+  ];
   q = lib.escapeShellArg;
   core = "${pkgs.coreutils}/bin";
   prerequisites = [ "${curriculum.unit}.service" ];
@@ -76,6 +82,16 @@ in
       data.candidatePlace
     ];
     criomosHome.curriculumInstances.${place} = privateCurriculum;
+    criomosHome.curriculum.client = pkgs.runCommand "curriculum-${place}-client" { } ''
+      mkdir -p "$out/bin"
+      ln -s ${curriculum.package}/bin/${ordinaryClient.executable} "$out/bin/${ordinaryClient.executable}"
+    '';
+    xdg.configFile."nexus/${ordinaryClient.selector}".text = "{ ${place} }\n";
+    criomosHome.contextSkills.sources = map (source: source // { ref = data.curriculum.contextRef; }) [
+      { name = "psyche-belief"; repository = curriculum.psychesRepository; }
+      { name = "mind-belief"; repository = curriculum.mindContext; }
+      { name = "field-belief"; repository = curriculum.fieldContext; }
+    ];
 
     # Preserve the old client configuration and roots; running threads
     # still hold paths into this state directory.

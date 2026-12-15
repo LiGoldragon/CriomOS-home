@@ -25,6 +25,7 @@ let
         (profile + "/nexus-places.nix")
         (profile + "/curriculum-instances.nix")
         (profile + "/curriculum.nix")
+        (profile + "/context-skills.nix")
         (profile + "/flow-current.nix")
         (profile + "/flow-agent-stack.nix")
         ../../modules/home/core-packages.nix
@@ -53,6 +54,10 @@ let
               type = lib.types.attrs;
               default = { };
             };
+            orchestrate.lockSnapshot = lib.mkOption {
+              type = lib.types.package;
+              default = pkgs.coreutils;
+            };
           };
           config = {
             home = {
@@ -78,7 +83,9 @@ let
   pre = strings svc.Service.ExecStartPre;
   curriculum = stack.criomosHome.curriculumInstances.${data.place};
   resolver = pkgs.callPackage ../../packages/curriculum-resolver-deployment { inherit inputs; };
+  client = stack.criomosHome.curriculum.client;
   hasResolver = packages: lib.any (package: package.outPath == resolver.outPath) packages;
+  sources = stack.criomosHome.contextSkills.sources;
   expectedBackups = "${previous}/${data.storeBackup.directory}";
   backupTmpfiles = "user-tmpfiles.d/${data.storeBackup.tmpfiles}";
   runtimeUnitOptions = builtins.attrNames svc.Service;
@@ -161,20 +168,32 @@ assert curriculum.contextEnvironment == {
 };
 assert !(stack.systemd.user.services.${curriculum.unit}.Service ? RuntimeDirectory);
 assert hasResolver basic.home.packages;
-assert hasResolver stack.home.packages;
+assert !(hasResolver stack.home.packages);
+assert lib.elem client stack.home.packages;
+assert !(basic.xdg.configFile ? "nexus/curriculum.datom");
+assert stack.xdg.configFile."nexus/curriculum.datom".text == "{ main }\n";
+assert map (entry: entry.repository) sources == [
+  curriculum.psychesRepository
+  curriculum.mindContext
+  curriculum.fieldContext
+];
+assert map (entry: entry.ref) sources == lib.replicate 3 "refs/heads/main";
+assert stack.systemd.user.paths.context-skills.Path.PathChanged
+  == map (entry: "${entry.repository}/.git/${entry.ref}") sources;
 assert !(stack.systemd.user.services ? curriculum-nexus);
 assert
   forwarding == ''
     L %t/nexus/v0670/flow.sock - - - - %t/nexus/main/flow.sock
     L %t/nexus/v0810/flow.sock - - - - %t/nexus/main/flow.sock
     L %t/nexus/v0810/flow-meta.sock - - - - %t/nexus/main/flow-meta.sock
+    L %t/nexus/main/curriculum-translator.sock - - - - %t/nexus/main/curriculum-runtime/curriculum/curriculum-translator.sock
   '';
 assert
   stack.criomosHome.flowHeartbeat.nexus.clientDirectory
   == "${state}/${data.place}/current/bin";
 pkgs.runCommand "flow-agent-stack" { } ''
-  test -x "${resolver}/bin/curriculum"
-  grep -F -- 'exec ${resolver.runtime}/bin/curriculum "$@"' "${resolver}/bin/curriculum"
+  test -x "${client}/bin/curriculum"
+  test "$(readlink "${client}/bin/curriculum")" = "${curriculum.package}/bin/curriculum"
   grep -F -- 'exec ${state}/${data.place}/current/bin/flow "$@"' "${stack.criomosHome.flowCurrent.directory}/flow"
   grep -F -- 'exec ${state}/${data.place}/current/bin/flow-meta "$@"' "${stack.criomosHome.flowCurrent.directory}/flow-meta"
   touch "$out"

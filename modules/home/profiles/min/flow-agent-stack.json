@@ -30,6 +30,11 @@
     "previousLaunchEnvironment": "curriculum-launch.env",
     "packageInput": "curriculum-main",
     "packageName": "curriculum",
+    "ordinaryClient": {
+      "executable": "curriculum",
+      "selector": "curriculum.datom",
+      "socket": "curriculum-translator.sock"
+    },
     "features": [
       "default",
       "datom",
@@ -55,6 +60,7 @@
     },
     "selector": "refresh.json",
     "trackMain": true,
+    "contextRef": "refs/heads/main",
     "selectorSha256": "9fc70b830e0716f9ea0a8923fd111b2c41419a31ed625a6b7e025ea696579562"
   },
   "socketAliases": {
