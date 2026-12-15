@@ -22,6 +22,8 @@ let
     pkgs.writeText "listener-fixture-selector"
       module.xdg.configFile."nexus/listener.datom".text;
   listener = inputs.listener.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  listenerVersion =
+    (builtins.fromTOML (builtins.readFile "${inputs.listener}/Cargo.toml")).workspace.package.version;
   ordinary = "${listener}/bin/listener";
   meta = "${listener}/bin/listener-meta";
   assertion = lib.assertMsg;
@@ -58,10 +60,10 @@ assert assertion (
   ]
 ) "Listener must preserve session environment and journal Translator stderr";
 assert assertion (
-  !(unit ? EnvironmentFile) && (listener.version or "") == "1.3.7"
+  !(unit ? EnvironmentFile) && listenerVersion == "1.3.7"
 ) "Listener must serve the exact v1 pair without the legacy environment file";
 pkgs.runCommand "listener-dictation-bindings" { } ''
-  set -eu
+  set -eEu -o pipefail
   umask 077
   export HOME="$TMPDIR/home"
   export XDG_RUNTIME_DIR="$TMPDIR/runtime"
@@ -78,6 +80,7 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
     fi
   }
   trap stop_pair EXIT
+  trap 'printf "Listener check failed at line %s\n" "$LINENO" >&2; cat pair.log >&2' ERR
 
   start_pair() {
     ${unit.ExecStart} > pair.log 2>&1 &
