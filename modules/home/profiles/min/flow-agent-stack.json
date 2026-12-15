@@ -61,6 +61,11 @@
     "selector": "refresh.json",
     "trackMain": true,
     "contextRef": "refs/heads/main",
+    "skillSources": [
+      { "name": "psyche-belief", "instanceRepository": "psychesRepository" },
+      { "name": "mind-belief", "instanceRepository": "mindContext" },
+      { "name": "field-belief", "instanceRepository": "fieldContext" }
+    ],
     "selectorSha256": "9fc70b830e0716f9ea0a8923fd111b2c41419a31ed625a6b7e025ea696579562"
   },
   "socketAliases": {

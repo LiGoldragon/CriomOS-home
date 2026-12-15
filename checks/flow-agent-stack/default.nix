@@ -177,6 +177,7 @@ assert map (entry: entry.repository) sources == [
   curriculum.mindContext
   curriculum.fieldContext
 ];
+assert map (entry: entry.name) sources == map (source: source.name) data.curriculum.skillSources;
 assert map (entry: entry.ref) sources == lib.replicate 3 "refs/heads/main";
 assert stack.systemd.user.paths.context-skills.Path.PathChanged
   == map (entry: "${entry.repository}/.git/${entry.ref}") sources;

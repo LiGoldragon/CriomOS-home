@@ -87,11 +87,11 @@ in
       ln -s ${curriculum.package}/bin/${ordinaryClient.executable} "$out/bin/${ordinaryClient.executable}"
     '';
     xdg.configFile."nexus/${ordinaryClient.selector}".text = "{ ${place} }\n";
-    criomosHome.contextSkills.sources = map (source: source // { ref = data.curriculum.contextRef; }) [
-      { name = "psyche-belief"; repository = curriculum.psychesRepository; }
-      { name = "mind-belief"; repository = curriculum.mindContext; }
-      { name = "field-belief"; repository = curriculum.fieldContext; }
-    ];
+    criomosHome.contextSkills.sources = map (source: {
+      inherit (source) name;
+      repository = curriculum.${source.instanceRepository};
+      ref = data.curriculum.contextRef;
+    }) data.curriculum.skillSources;
 
     # Preserve the old client configuration and roots; running threads
     # still hold paths into this state directory.
