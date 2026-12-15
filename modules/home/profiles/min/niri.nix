@@ -5,22 +5,12 @@
   user,
   constants,
   horizon,
-  inputs,
   ...
 }:
 let
-  sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   terminal = "${pkgs.ghostty}/bin/ghostty";
   noctaliaShell = config.programs.noctalia.package;
   noctaliaExecutable = lib.getExe' noctaliaShell "noctalia";
-  wisprRuntimeInputs = pkgs.callPackage "${inputs.wispr-flow-linux}/nix/runtime-inputs.nix" { };
-  wisprFlow = pkgs.callPackage "${inputs.wispr-flow-linux}/nix/wispr-flow.nix" {
-    runtimeInputs = wisprRuntimeInputs;
-  };
-  wisprFlowFhs = pkgs.callPackage "${inputs.wispr-flow-linux}/nix/fhs.nix" {
-    wispr-flow = wisprFlow;
-  };
-  wisprFlowStatus = "${wisprFlowFhs}/bin/wispr-flow-status";
   toggleMicrophoneMute = pkgs.writeShellScript "criomos-toggle-microphone-mute" ''
     set -eu
 
@@ -442,15 +432,6 @@ in
 
         # Hotkey overlay
         "Mod+Shift+S".action = a.show-hotkey-overlay;
-      }
-      // lib.optionalAttrs (sizeAtLeast "Medium") {
-        # The app owns its own single-instance and optional XDG autostart.
-        # This compositor binding only invokes the provider's native control
-        # endpoint; it never injects or holds a key.
-        "Mod+X" = {
-          action = a.spawn wisprFlowStatus "toggle-hands-free";
-          repeat = false;
-        };
       };
 
       gestures = {

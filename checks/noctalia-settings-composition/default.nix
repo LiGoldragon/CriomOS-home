@@ -74,7 +74,6 @@ assert pkgs.lib.assertMsg (
   && settings.bar.main.center == [ "workspaces" ]
   &&
     settings.bar.main.end == [
-      "wispr-status-widget"
       "listener-level"
       "tray"
       "battery"
@@ -82,7 +81,6 @@ assert pkgs.lib.assertMsg (
       "brightness"
       "control-center"
     ]
-  && settings.widget.wispr-status-widget.type == "criomos/wispr-status:wispr-status-widget"
   && settings.widget.listener-level.type == "criomos/listener-level:level"
   && settings.widget.tray.drawer
   && settings.widget.battery.display_mode == "graphic"
@@ -154,7 +152,6 @@ pkgs.runCommand "noctalia-settings-composition" { nativeBuildInputs = [ noctalia
   settings = tomllib.loads(pathlib.Path(sys.argv[1]).read_text())
   assert settings["theme"]["mode"] == "external"
   assert settings["plugins"]["enabled"] == [
-      "criomos/wispr-status",
       "criomos/listener-level",
       "criomos/solar-time",
       "criomos/active-network",

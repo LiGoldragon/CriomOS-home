@@ -17,9 +17,6 @@ let
   listenerTranscriptPanel = pkgs.replaceVars ./noctalia-plugins/listener-level/transcript-panel.luau {
     SOCAT = "${pkgs.socat}/bin/socat";
   };
-  wisprStatusService = pkgs.replaceVars ./noctalia-plugins/wispr-status/WisprStatusService.luau {
-    SOCAT = "${pkgs.socat}/bin/socat";
-  };
 in
 lib.mkIf behavesAs.edge {
   home.packages = [ pkgs.libnotify ];
@@ -54,12 +51,10 @@ lib.mkIf behavesAs.edge {
         };
       };
       plugins.enabled = [
-        "criomos/wispr-status"
         "criomos/listener-level"
         "criomos/solar-time"
         "criomos/active-network"
       ];
-      widget.wispr-status-widget.type = "criomos/wispr-status:wispr-status-widget";
       widget.listener-level.type = "criomos/listener-level:level";
       widget.tray.drawer = true;
       widget.battery.display_mode = "graphic";
@@ -85,7 +80,6 @@ lib.mkIf behavesAs.edge {
           "workspaces"
         ];
         end = [
-          "wispr-status-widget"
           "listener-level"
           "tray"
           "battery"
@@ -109,7 +103,6 @@ lib.mkIf behavesAs.edge {
       notification = config.programs.noctalia.settings.notification;
       battery = config.programs.noctalia.settings.battery;
       plugins.enabled = [
-        "criomos/wispr-status"
         "criomos/listener-level"
         "criomos/solar-time"
         "criomos/active-network"
@@ -135,10 +128,6 @@ lib.mkIf behavesAs.edge {
           enabled = true;
           sourceUrl = "https://github.com/noctalia-dev/noctalia-plugins";
         };
-        wispr-status = {
-          enabled = true;
-          sourceUrl = "https://github.com/noctalia-dev/noctalia-plugins";
-        };
         solar-time = {
           enabled = true;
           sourceUrl = "https://github.com/noctalia-dev/noctalia-plugins";
@@ -152,7 +141,6 @@ lib.mkIf behavesAs.edge {
     modes = {
       "/version" = "always";
       "/states/listener-level" = "always";
-      "/states/wispr-status" = "always";
       "/states/solar-time" = "always";
       "/states/active-network" = "always";
     };
@@ -171,12 +159,6 @@ lib.mkIf behavesAs.edge {
   };
 
   xdg.dataFile = {
-    "noctalia/plugins/wispr-status/plugin.toml".source = ./noctalia-plugins/wispr-status/plugin.toml;
-    "noctalia/plugins/wispr-status/WisprStatusState.luau".source =
-      ./noctalia-plugins/wispr-status/WisprStatusState.luau;
-    "noctalia/plugins/wispr-status/WisprStatusService.luau".source = wisprStatusService;
-    "noctalia/plugins/wispr-status/BarWidget.luau".source =
-      ./noctalia-plugins/wispr-status/BarWidget.luau;
     "noctalia/plugins/listener-level/plugin.toml".source =
       ./noctalia-plugins/listener-level/plugin.toml;
     "noctalia/plugins/listener-level/level.luau".source = listenerLevelWidget;

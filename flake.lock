@@ -4676,7 +4676,6 @@
         "substack-cli": "substack-cli",
         "system": "system",
         "uv2nix": "uv2nix",
-        "wispr-flow-linux": "wispr-flow-linux",
         "yt-dlp": "yt-dlp"
       }
     },
@@ -6514,27 +6513,6 @@
       "original": {
         "owner": "LiGoldragon",
         "repo": "version-projection",
-        "type": "github"
-      }
-    },
-    "wispr-flow-linux": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796987902,
-        "narHash": "sha256-XqzetlmKXQzgGYKF7FUoy6sSjQ0LhR4zKPk6mrcDs24=",
-        "owner": "LiGoldragon",
-        "repo": "wispr-flow-linux",
-        "rev": "387f8a4a0bbd42e582af1e15dd06a54c05d95821",
-        "type": "github"
-      },
-      "original": {
-        "owner": "LiGoldragon",
-        "repo": "wispr-flow-linux",
-        "rev": "387f8a4a0bbd42e582af1e15dd06a54c05d95821",
         "type": "github"
       }
     },

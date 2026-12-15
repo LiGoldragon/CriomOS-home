@@ -209,11 +209,6 @@
     messenger-clj.url = "github:LiGoldragon/messenger-clj";
     messenger-clj.inputs.nixpkgs.follows = "nixpkgs";
 
-    # The public immutable recipe owns the audited proprietary installer source;
-    # this lock identifies the exact v2 status-bridge producer.
-    wispr-flow-linux.url = "github:LiGoldragon/wispr-flow-linux/387f8a4a0bbd42e582af1e15dd06a54c05d95821";
-    wispr-flow-linux.inputs.nixpkgs.follows = "nixpkgs";
-
     # `annas` — Anna's Archive book/article search + download CLI. Upstream
     # (iosifache/annas-mcp) has no flake; consumed as non-flake source and
     # built inline via buildGoModule in modules/home/profiles/med/cli-tools.nix.
@@ -644,11 +639,6 @@
           chatgpt-voice-niri-rule = checkPkgs.callPackage ./checks/chatgpt-voice-niri-rule {
             inherit inputs;
           };
-          wispr-flow-profile-tier = checkPkgs.callPackage ./checks/wispr-flow-profile-tier {
-            inherit inputs;
-          };
-          wispr-status-widget = checkPkgs.callPackage ./checks/wispr-status-widget { inherit inputs; };
-          wispr-status-niri-rule = checkPkgs.callPackage ./checks/wispr-status-niri-rule { inherit inputs; };
           noctalia-settings-composition = checkPkgs.callPackage ./checks/noctalia-settings-composition {
             inherit inputs;
           };
