@@ -284,15 +284,8 @@ let
     ssh-to-age
   ];
 
-  # Codex is the canonical pinned upstream CLI; the separately named remote
-  # client attaches to the shared app-server.
   claudeCodePackage = config.criomos.corePackages.claude;
-  codexCliPackage = config.criomos.corePackages.codex;
   flowIdPackage = config.criomos.corePackages.flowId;
-  codexRemote = pkgs.callPackage ../../../../owned-agents/codex/remote.nix {
-    inherit codexCliPackage;
-    endpoint = "unix://${config.home.homeDirectory}/.codex-next/app-server-control/app-server-control.sock";
-  };
 
   mkRawRecoveryCommand =
     commandName: package: executableName:
@@ -319,9 +312,6 @@ let
     (pkgs.callPackage ../../../../packages/gws { inherit inputs; })
     (pkgs.callPackage ../../../../packages/playwright-cli { })
     (pkgs.callPackage ../../../../packages/plannotator { })
-    # `codex-remote-control.nix` owns the sole logical `codex` launcher.
-    # Adding the raw package here would race it in the profile PATH.
-    codexRemote
     flowIdPackage
   ];
 

@@ -21,13 +21,6 @@
       description = "The bare Codex CLI derivation for new local launches, independent of serving endpoints.";
     };
 
-    codexNextServer = lib.mkOption {
-      type = lib.types.package;
-      default = config.criomos.corePackages.codex;
-      defaultText = lib.literalExpression ''config.criomos.corePackages.codex'';
-      description = "The deployed next Codex server derivation selected for every user.";
-    };
-
     claude = lib.mkOption {
       type = lib.types.package;
       default = pkgs.callPackage ../../owned-agents/claude-code { inherit inputs; };

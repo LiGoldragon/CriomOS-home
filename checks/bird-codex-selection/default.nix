@@ -7,7 +7,6 @@ let
     printf '%s\n' "$CODEX_HOME" "$@"
   '';
   selectedLaunch = pkgs.writeShellScriptBin "codex" "echo bare-launch";
-  selectedNextServer = pkgs.writeShellScriptBin "codex" "echo next-server";
   fakeClaude = pkgs.writeShellScriptBin "claude" "exit 0";
   fakeHexis = pkgs.writeShellScriptBin "hexis" "exit 0";
   testInputs = inputs // {
@@ -31,47 +30,30 @@ let
       modules = [
         ../../modules/home/core-packages.nix
         ../../modules/home/profiles/min/codex-remote-control.nix
-        ../../modules/home/profiles/min/codex-next.nix
+        ../../modules/home/profiles/min/codex-current.nix
         {
           home.username = name;
           home.homeDirectory = "/home/${name}";
           home.stateVersion = "26.05";
           criomos.corePackages.codex = selectedServingClient;
           criomos.corePackages.codexLaunch = selectedLaunch;
-          criomos.corePackages.codexNextServer = selectedNextServer;
           criomos.corePackages.claude = fakeClaude;
         }
       ];
     }).config;
   bird = mkConfiguration "bird";
   li = mkConfiguration "li";
-  next = configuration: configuration.systemd.user.services.codex-remote-control-next.Service;
-  birdNext = builtins.head (next bird).ExecStart;
-  liNext = builtins.head (next li).ExecStart;
 in
-assert bird.criomosHome.codexNext.rawClientPackage == selectedServingClient;
-assert li.criomosHome.codexNext.rawClientPackage == selectedServingClient;
 assert builtins.elem selectedLaunch bird.home.packages;
 assert builtins.elem selectedLaunch li.home.packages;
 assert !(builtins.elem selectedServingClient bird.home.packages);
 assert !(builtins.elem selectedServingClient li.home.packages);
-assert
-  birdNext
-  == "${selectedNextServer}/bin/codex app-server --remote-control --listen unix:///home/bird/.codex-next/app-server-control/app-server-control.sock";
-assert (next bird).Environment == [ "CODEX_HOME=/home/bird/.codex-next" ];
-assert builtins.isString (next bird).ExecStartPre;
-assert
-  liNext
-  == "${selectedNextServer}/bin/codex app-server --remote-control --listen unix:///home/li/.codex-next/app-server-control/app-server-control.sock";
-assert
-  builtins.attrNames bird.systemd.user.services == [
-    "codex-remote-control-next"
-  ];
+assert bird.systemd.user.services == { };
+assert li.systemd.user.services == { };
+assert !(bird.home.file ? ".local/bin/codex-next");
+assert !(li.home.file ? ".local/bin/codex-next");
+assert !(bird.home.activation ? mergeCodexNextStatusLine);
+assert !(li.home.activation ? mergeCodexNextStatusLine);
 pkgs.runCommand "bird-codex-matched-selection" { } ''
-  # No Bird auth bootstrap or copy is introduced by its new preparation script.
-  if grep -Eq 'auth.json|config.toml|install -m600' ${(next bird).ExecStartPre}; then
-    echo 'Bird upgrade must preserve auth in place, not bootstrap another copy' >&2
-    exit 1
-  fi
   touch "$out"
 ''

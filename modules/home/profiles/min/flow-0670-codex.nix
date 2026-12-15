@@ -12,17 +12,15 @@ let
   cfg = flow.codex;
   system = pkgs.stdenv.hostPlatform.system;
   home = config.home.homeDirectory;
-  native = "${candidate.package}/bin/codex";
+  native = "${legacyEndpoint.package}/bin/codex";
   path = lib.concatStringsSep ":" config.criomosHome.isolatedRoots.v0670.path;
-  # v0670's Codex seats, TUI and proxy, run on the one authenticated home
-  # of the Flow seat's app-server (codex-current.nix); no
-  # login of their own. Its PATH is v0670's, so anything the TUI spawns
-  # reaches v0670. It runs the Codex that app-server runs.
-  candidate = config.criomosHome.codexAppServers.flowSeatServer;
+  # Keep the legacy client on the same native executable and home after
+  # retiring the listener. The shared convenience client has its own pointer.
+  legacyEndpoint = import ./codex-legacy-endpoint.nix { inherit pkgs; homeDirectory = home; };
   sharedClient = pkgs.writeShellApplication {
     name = "codex-v0670-shared";
     text = ''
-      export CODEX_HOME=${lib.escapeShellArg candidate.homeDirectory}
+      export CODEX_HOME=${lib.escapeShellArg legacyEndpoint.homeDirectory}
       export PATH=${lib.escapeShellArg path}
       export __NIXOS_SET_ENVIRONMENT_DONE=1
       exec ${native} "$@"
@@ -48,12 +46,11 @@ in
   };
 
   config = lib.mkIf (flow.enable && cfg.enable) {
-    # The endpoint is the shared app-server's: its home and control socket
-    # come from the one candidate option, as the wrapper's CODEX_HOME does.
+    # Preserve the legacy endpoint record while the compatibility client remains declared.
     criomosHome.flow0670.nexusConfiguration.codexEndpoints.next = {
-      home = candidate.homeDirectory;
+      home = legacyEndpoint.homeDirectory;
       clientPath = sharedExecutable;
-      controlSocketPath = candidate.socket;
+      controlSocketPath = legacyEndpoint.socket;
       models = cfg.models;
     };
 

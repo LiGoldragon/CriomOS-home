@@ -30,7 +30,6 @@ let
       };
       modules = [
         ../../modules/home/core-packages.nix
-        ../../modules/home/profiles/min/codex-next.nix
         ../../modules/home/profiles/min/default.nix
         {
           home = {

@@ -48,7 +48,6 @@ in
     ./profiles/min
     ./profiles/min/buzz.nix
     ./profiles/min/codex-plain.nix
-    ./profiles/min/codex-next.nix
     # The Codex app-servers, by version, and the current one.
     ./profiles/min/codex-current.nix
     ./profiles/min/codex-remote-control.nix

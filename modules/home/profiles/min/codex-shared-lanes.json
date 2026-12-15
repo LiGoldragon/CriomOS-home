@@ -1,4 +1,5 @@
 {
+  "current": "01773",
   "releases": [
     {
       "version": "0.177.3",
@@ -10,8 +11,7 @@
     }
   ],
   "sharedAuthLink": {
-    "capability": "AgentStack",
-    "targetSlug": "0171"
+    "capability": "AgentStack"
   },
   "managedSettings": {
     "declared": {

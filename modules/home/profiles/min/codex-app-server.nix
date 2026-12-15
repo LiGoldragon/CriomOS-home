@@ -7,8 +7,7 @@
 # threads live in its own home and are served by its own app-server; an
 # activation leaves a running app-server as it is (keep-old).
 #
-# Which version new sessions start on is codex-current.nix's pointer, and
-# which one Flow's Codex seats run on is its flowSeat.
+# Which version the convenience client reaches is codex-current.nix's pointer.
 #
 # A version is named by its slug: unit codex-app-server-<slug>, home
 # ~/.codex-<slug>, Herdr client codex-<slug>-flow-client. It has its own
@@ -16,17 +15,9 @@
 # login (`codex-<slug>-flow-client login`) has written <home>/auth.json,
 # and its home then passes the readiness check.
 #
-# A version declared before this naming (legacyIdentity) keeps the names it
-# runs under, after the identity it was given, per system: unit
-# codex-remote-control-next-<identity>, home ~/.codex-next-<identity>, Herdr
-# client codex-next-flow-client. On a system the map does not name, the
-# identity is the first twelve characters of its package's derivation, as
-# it was. Such a version takes the shared authReadiness (codex-current.nix):
-# copy, a missing auth.json copied in from ~/.codex-next, or require.
 {
   version,
   slug,
-  legacyIdentity ? null,
   managedSettings ? { },
   sharedAuthLink ? null,
   install ? { WantedBy = [ "default.target" ]; },
@@ -47,18 +38,10 @@ let
   package = pkgs.callPackage ../../../../owned-agents/codex {
     codexRelease = ../../../../owned-agents/codex/releases + "/${version}.json";
   };
-  legacy = legacyIdentity != null;
-  # A unit name and a home need the derivation identity, but a systemd
-  # filename cannot retain the derivation's store-path context.
-  identity =
-    legacyIdentity.${pkgs.stdenv.hostPlatform.system}
-      or (builtins.unsafeDiscardStringContext (builtins.substring 0 12 (builtins.baseNameOf package.drvPath)));
-  unit = if legacy then "codex-remote-control-next-${identity}" else "codex-app-server-${slug}";
-  home = if legacy then ".codex-next-${identity}" else ".codex-${slug}";
-  description = if legacy then "Codex Remote Control next candidate ${identity}" else "Codex app-server ${version}";
-  flowClientName = if legacy then "codex-next-flow-client" else "codex-${slug}-flow-client";
-  ownLogin = !legacy;
-  codexHome = "${config.home.homeDirectory}/${home}";
+  unit = "codex-app-server-${slug}";
+  description = "Codex app-server ${version}";
+  flowClientName = "codex-${slug}-flow-client";
+  codexHome = "${config.home.homeDirectory}/.codex-${slug}";
   codexStatusLine = builtins.fromJSON (builtins.readFile ./codex-status-line.json);
   declared = lib.recursiveUpdate (
     (import ./codex-permission-defaults.nix) // { inherit (codexStatusLine) tui; }
@@ -77,12 +60,11 @@ let
     name = flowClientName;
     text = ''export CODEX_HOME=${lib.escapeShellArg codexHome}; exec ${package}/bin/codex "$@"'';
   };
-  # A link grant belongs to this declaration and cohort, never to the
-  # mutable current or Flow seat pointer. The exact companion's home is
-  # derived from its own declaration, including its per-platform identity.
+  # The approved auth target outlives the retired server and is independent
+  # of the user-facing current client.
   sharedAuthTarget =
     if sharedAuthLink != null && lib.elem sharedAuthLink.capability (user.capabilities or [ ]) then
-      "${config.criomosHome."codex${sharedAuthLink.targetSlug}".homeDirectory}/auth.json"
+      (import ./codex-legacy-endpoint.nix { inherit pkgs; inherit (config.home) homeDirectory; }).authFile
     else
       null;
   # These checks only inspect path metadata. They do not open, copy or
@@ -124,19 +106,15 @@ let
       [ "$(stat -c '%u %a %h' -- "$target")" = "$uid 600 1" ] || fail 'auth target owner, mode or link count differs'
     '';
   };
-  authPreparation = {
-    copy = "${pkgs.bash}/bin/bash -c 'set -eu; mkdir -p ${codexHome}; for f in auth.json; do if [ ! -e ${codexHome}/$f ] && [ -f ${config.home.homeDirectory}/.codex-next/$f ]; then install -m600 ${config.home.homeDirectory}/.codex-next/$f ${codexHome}/$f; fi; done'";
-    require = "${authReadinessCheck}/bin/codex-next-auth-readiness ${codexHome}";
-    requireSharedLink = lib.escapeShellArgs [
-      "${sharedAuthReadinessCheck}/bin/codex-shared-auth-readiness"
-      codexHome
-      sharedAuthTarget
-    ];
-  };
-  authReadiness =
-    if sharedAuthTarget != null then "requireSharedLink"
-    else if ownLogin then "require"
-    else servers.authReadiness;
+  authPreparation =
+    if sharedAuthTarget != null then
+      lib.escapeShellArgs [
+        "${sharedAuthReadinessCheck}/bin/codex-shared-auth-readiness"
+        codexHome
+        sharedAuthTarget
+      ]
+    else
+      "${authReadinessCheck}/bin/codex-next-auth-readiness ${codexHome}";
 in
 {
   options.criomosHome.${optionName} = {
@@ -177,8 +155,7 @@ in
     };
   };
   config = lib.mkIf (enabled && cfg.enable) {
-    # A version with its own login carries the client that logs in.
-    home.packages = [ remoteClient ] ++ lib.optional ownLogin flowClient;
+    home.packages = [ remoteClient flowClient ];
     # Every app-server home gets the same permission defaults as ~/.codex
     # and ~/.codex-next; without them its threads ran on-request and asked
     # the living (24 prompts on 2026-09-30, flow 28d847 inventory).
@@ -195,8 +172,6 @@ in
       Unit = {
         Description = description;
         "X-SwitchMethod" = "keep-old";
-      }
-      // lib.optionalAttrs ownLogin {
         # Skipped, not failed, until the living's login writes it.
         ConditionPathExists = "${codexHome}/auth.json";
       };
@@ -206,7 +181,7 @@ in
           "CODEX_HOME=${codexHome}"
         ]
         ++ lib.optional (servers.path != null) "PATH=${lib.concatStringsSep ":" servers.path}";
-        ExecStartPre = authPreparation.${authReadiness};
+        ExecStartPre = authPreparation;
         ExecStart = "${package}/bin/codex app-server --remote-control --listen unix://${socket}";
         UMask = "0077";
         LimitNOFILE = 524288;

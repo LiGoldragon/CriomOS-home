@@ -15,25 +15,6 @@ let
   mediumEnabled = sizeAtLeast "Medium";
   edgeEnabled = ((horizon.node.behavesAs or { }).edge or false);
   desktopEnabled = edgeEnabled && mediumEnabled;
-  # The user's key here carrying StableCodex keeps the stable core Codex and its own account data.
-  stableCodex = builtins.elem "StableCodex" user.capabilities;
-  codexCliPackage = config.criomos.corePackages.codex;
-  remoteClient =
-    if stableCodex then
-      "${codexCliPackage}/bin/codex"
-    else
-      "${config.criomosHome.codexNext.rawClientPackage}/bin/codex";
-  codexStable = pkgs.writeShellApplication {
-    name = "codex";
-    text = ''
-      export CODEX_HOME=${lib.escapeShellArg "${config.home.homeDirectory}/.codex-next"}
-      exec ${remoteClient} --remote ${lib.escapeShellArg "unix://${config.home.homeDirectory}/.codex-next/app-server-control/app-server-control.sock"} "$@"
-    '';
-  };
-  codexRemote = pkgs.callPackage ../../../../owned-agents/codex/remote.nix {
-    inherit codexCliPackage;
-    endpoint = "unix://${config.home.homeDirectory}/.codex-next/app-server-control/app-server-control.sock";
-  };
   claudeCodePackage = config.criomos.corePackages.claude;
   claudePermissionRequestHook =
     pkgs.callPackage ../../../../owned-agents/claude-code/permission-request-hook.nix
@@ -130,9 +111,6 @@ in
         };
       };
     }
-    (lib.mkIf (sizeAtLeast "Min") {
-      home.packages = [ codexRemote ];
-    })
     (lib.mkIf desktopEnabled {
       home.packages = [
         claudeDesktopPackage

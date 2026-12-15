@@ -472,7 +472,6 @@ in
       "/run/wrappers/bin"
       "/run/current-system/sw/bin"
     ];
-    criomosHome.codexAppServers.authReadiness = lib.mkIf flow.enable "require";
 
     # The bare flow and flow-meta, wherever they are made from flowCurrent
     # (flow-current.nix: ~/.local/bin and the shared Codex app-server's

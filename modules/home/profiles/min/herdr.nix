@@ -16,14 +16,7 @@ let
       exec ${stableCodexPackage}/bin/codex "$@"
     '';
   };
-  # Keep independent Herdr/module evaluations total; the complete Home
-  # profile supplies the Flow seat's client (codex-current.nix).
-  nextCodexClientExecutable =
-    config.criomosHome.codexAppServers.flowSeatServer.clientExecutable
-      or "${config.criomos.corePackages.codex}/bin/codex-next-flow-client";
-  # Keep the hook byte-for-byte with the pinned Herdr integration that owns
-  # its protocol. The Flow next client sets CODEX_HOME=.codex-next, so the
-  # ordinary .codex installation is deliberately not reused for this seat.
+  # The stable client still uses its own CODEX_HOME and pinned hook.
   codexNextHook = builtins.readFile "${inputs.herdr}/src/integration/assets/codex/herdr-agent-state.sh";
   herdrConfig = pkgs.writeText "herdr-config.toml" (
     lib.optionalString (cfg.onboarding != null) "onboarding = ${lib.boolToString cfg.onboarding}\n"
@@ -31,7 +24,6 @@ let
     [agents]
     codex_executables = [
       "${stableCodexClientPackage}/bin/codex-stable-flow-client",
-      "${nextCodexClientExecutable}",
       ${lib.optionalString (config.criomosHome.codexPlain.enable or false) ''"${config.criomosHome.codexPlain.clientPackage}/bin/codex-plain-flow-client",''}
       ${lib.concatMapStringsSep "\n  " (executable: ''"${executable}",'') cfg.extraCodexExecutables}
     ]
@@ -71,7 +63,7 @@ in
     extraCodexExecutables = lib.mkOption {
       type = lib.types.listOf (lib.types.strMatching "/.+");
       default = [ ];
-      description = "Further exact Codex executables the shared configuration (herdr/config.toml) accepts, after the stable, next and plain Flow clients: those of a session that runs at the user's own configuration root.";
+      description = "Further exact Codex executables the shared configuration (herdr/config.toml) accepts, after the stable and plain Flow clients: those of a session that runs at the user's own configuration root.";
     };
     onboarding = lib.mkOption {
       type = lib.types.nullOr lib.types.bool;

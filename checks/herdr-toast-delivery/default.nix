@@ -35,7 +35,6 @@ let
       # client; this standalone fixture imports the same modules so herdr.nix
       # can resolve both Codex executables.
       ../../modules/home/core-packages.nix
-      ../../modules/home/profiles/min/codex-next.nix
       ../../modules/home/profiles/min/default.nix
       {
         home = {

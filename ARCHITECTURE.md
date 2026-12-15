@@ -181,8 +181,8 @@ additional client-local messaging family into Pi, Codex, Claude Code, or
 OpenCode.
 
 Normal `codex` and `claude` are the direct, pinned upstream CLIs.
-`codex-remote` explicitly attaches a terminal session to the persistent local
-Codex app-server. `claude-raw` and `direct-claude` are recovery/debug-only.
+For users with a declared shared lane, `~/.local/bin/codex-next` attaches
+a terminal session to the selected shared Codex app-server. `claude-raw` and `direct-claude` are recovery/debug-only.
 
 ### desktop-app support
 

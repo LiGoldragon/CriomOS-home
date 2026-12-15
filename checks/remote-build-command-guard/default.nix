@@ -26,13 +26,11 @@ let
       modules = [
         ../../modules/home/core-packages.nix
         guardModule
-        ../../modules/home/profiles/min/codex-next.nix
         ../../modules/home/profiles/min/codex-remote-control.nix
         {
           criomosHome.remoteBuildCommandGuard.enable = guardEnabled;
           criomos.corePackages = {
             codex = fakeCodex;
-            codexNextServer = fakeCodex;
             claude = fakeClaude;
           };
           home = {
