@@ -1,5 +1,6 @@
 local jobs = {}
 local connected = false
+local active = { Recording = true, Transcribing = true, Waiting = true }
 local phases = {
   Recording = true,
   Transcribing = true,
@@ -25,7 +26,7 @@ local function read_snapshot(list)
     if not row then return end
     local id, phase = read_job(row)
     if not id then return end
-    snapshot[id] = phase
+    snapshot[id] = active[phase] and phase or nil
     remaining = rest
   end
   return snapshot
@@ -76,7 +77,7 @@ local function consume(line)
       if row then
         local id, phase = read_job(row)
         if not id then return end
-        jobs[id] = phase
+        jobs[id] = active[phase] and phase or nil
       elseif forgotten then
         jobs[forgotten] = nil
       else
@@ -89,5 +90,38 @@ local function consume(line)
   update()
 end
 
-noctalia.runStream("@STATUS_STREAM@", consume)
+-- The client presents a Datom, which can span lines for a long snapshot
+-- or job state. Only these frames have structural delimiters in their payloads.
+local lines, close
+local function receive(line)
+  if line == "@DISCONNECTED@" then
+    lines, close = nil, nil
+    consume(line)
+    return
+  end
+
+  local frame, payload = line:match("^Subscribed%.(%a+)%.(.*)$")
+  if frame then
+    lines, close = nil, nil
+    if (frame == "Opened" or frame == "Lagged") and payload:match("^%[") then
+      lines, close = {}, "]"
+    elseif frame == "Changed" and payload:match("^JobState%.%{") then
+      lines, close = {}, "}"
+    else
+      consume(line)
+      return
+    end
+  end
+
+  if lines then
+    table.insert(lines, line)
+    if line:match("(%S)%s*$") == close then
+      local complete = table.concat(lines, " ")
+      lines, close = nil, nil
+      consume(complete)
+    end
+  end
+end
+
+noctalia.runStream("@STATUS_STREAM@", receive)
 update()

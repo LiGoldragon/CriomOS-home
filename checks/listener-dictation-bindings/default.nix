@@ -102,7 +102,8 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   [[ "$created" == Configuration.* ]]
   [[ "$created" == *'OpenAiRealtimeTranscription.{ 24000 100 100 }'* ]]
   [[ "$created" == *'gpt-live-transcribe'*'openai/api-key'* ]]
-  [[ "$created" == *'[ realtime ] Pasted AsRecorded'* ]]
+  grep -Eq '^[[:space:]]+\[ realtime \]$' <<<"$created"
+  grep -Eq '^[[:space:]]+Pasted$' <<<"$created"
   [[ "$created" == *"$XDG_STATE_HOME/nexus/listener/audio"* ]]
   [[ "$created" == *"$XDG_STATE_HOME/nexus/listener/live"* ]]
   [[ "$created" == *'/bin/wl-copy'* ]]
@@ -111,7 +112,8 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
 
   start_pair
   reopened="$(timeout 5 ${meta} Configuration)"
-  [[ "$reopened" == "''${created/Pasted AsRecorded/Copied AsRecorded}" ]]
+  expected=$(sed -E 's/^([[:space:]]*)Pasted$/\1Copied/' <<<"$created")
+  [[ "$reopened" == "$expected" ]]
   stop_pair
   touch "$out"
 ''
