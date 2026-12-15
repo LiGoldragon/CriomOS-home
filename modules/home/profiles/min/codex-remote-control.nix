@@ -19,9 +19,20 @@ let
   claudePermissionRequestHook =
     pkgs.callPackage ../../../../owned-agents/claude-code/permission-request-hook.nix
       { };
+  waylandArgs = "--ozone-platform=wayland";
   claudeDesktopPackage = pkgs.callPackage ../../../../owned-agents/claude-desktop { };
   chatgpt = pkgs.callPackage ../../../../owned-agents/chatgpt {
-    commandLineArgs = "--ozone-platform=wayland";
+    commandLineArgs = waylandArgs;
+  };
+  obsidianPkgs = import inputs.nixpkgs {
+    inherit (pkgs.stdenv.hostPlatform) system;
+    config = {
+      allowUnfree = false;
+      allowUnfreePredicate = package: lib.getName package == "obsidian";
+    };
+  };
+  obsidian = obsidianPkgs.obsidian.override {
+    commandLineArgs = waylandArgs;
   };
 in
 {
@@ -115,6 +126,7 @@ in
       home.packages = [
         claudeDesktopPackage
         chatgpt
+        obsidian
       ];
 
       xdg.dataFile."applications/claude-desktop.desktop".source =
