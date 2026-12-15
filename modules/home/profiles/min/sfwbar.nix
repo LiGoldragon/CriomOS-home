@@ -11,11 +11,18 @@ let
   inherit (horizon.node) behavesAs;
   colors = config.lib.stylix.colors.withHashtag;
   noctaliaShell = pkgs.callPackage ../../../../packages/noctalia-audio-reconnect { inherit inputs; };
+  listener = inputs.listener.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  disconnected = "ListenerDisconnected";
+  listenerStatusStream = pkgs.writeShellScript "listener-status-stream" ''
+    while :; do
+      ${listener}/bin/listener Subscribe 2>/dev/null
+      printf '%s\n' ${lib.escapeShellArg disconnected}
+      ${pkgs.coreutils}/bin/sleep 1
+    done
+  '';
   listenerLevelWidget = pkgs.replaceVars ./noctalia-plugins/listener-level/level.luau {
-    SOCAT = "${pkgs.socat}/bin/socat";
-  };
-  listenerTranscriptPanel = pkgs.replaceVars ./noctalia-plugins/listener-level/transcript-panel.luau {
-    SOCAT = "${pkgs.socat}/bin/socat";
+    STATUS_STREAM = toString listenerStatusStream;
+    DISCONNECTED = disconnected;
   };
 in
 lib.mkIf behavesAs.edge {
@@ -58,7 +65,10 @@ lib.mkIf behavesAs.edge {
       widget.listener-level.type = "criomos/listener-level:level";
       widget.tray.drawer = true;
       widget.battery.display_mode = "graphic";
-      battery = { warning_threshold = 0; device = { }; };
+      battery = {
+        warning_threshold = 0;
+        device = { };
+      };
       notification = {
         enable_daemon = false;
         filter.mako-only = {
@@ -162,9 +172,6 @@ lib.mkIf behavesAs.edge {
     "noctalia/plugins/listener-level/plugin.toml".source =
       ./noctalia-plugins/listener-level/plugin.toml;
     "noctalia/plugins/listener-level/level.luau".source = listenerLevelWidget;
-    "noctalia/plugins/listener-level/TranscriptState.luau".source =
-      ./noctalia-plugins/listener-level/TranscriptState.luau;
-    "noctalia/plugins/listener-level/transcript-panel.luau".source = listenerTranscriptPanel;
   };
 
   services.mako = {

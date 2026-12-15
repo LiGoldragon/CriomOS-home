@@ -110,33 +110,24 @@ The daily STT path is Listener. The owning files are
 `modules/home/profiles/min/dictation.nix` and
 `modules/home/profiles/min/sfwbar.nix`.
 
-Important current shape:
-
-- `Mod+V` invokes Listener with the schema-defined `Toggle.{}` NOTA request for
-  clipboard-only dictation. The first request starts capture; the second
-  immediately and idempotently requests cancellation. This is the safe default
-  because it does not inject transcript letters through the compositor seat.
-- `Mod+Alt+V` runs `listener-recall`, a Fuzzel-backed selector over Listener's
-  transcript history. The selected full transcript is copied to the clipboard;
-  it does not inject text into the focused window.
-- `Mod+Ctrl+V` runs the Nix-managed `listener-cancel-capture` helper. It reads
-  `Status.{}` and, only for the active numeric session, submits `Cancel.<session>`
-  through `listener`; it never uses a positional helper verb. Cancel stops local
-  capture, retains the capture artifact, avoids transcription and delivery, and
-  does not write Listener history.
-- `Mod+Shift+V` is intentionally unbound. Direct dictation through compositor
-  keystroke insertion is outside the safe STT surface; use clipboard delivery or
-  recall instead.
-- Whisrs is retired from the active home profile. Do not reintroduce its service,
-  package, status widget, config, or shortcuts as the default dictation path.
-- `listener.service` starts `listener-daemon` with default-source capture and
-  clipboard delivery. Listener owns production OpenAI transcription internally
-  and reads its provider credential from gopass at runtime.
-  `~/.config/listener/environment` remains the local override surface for
-  capture and clipboard commands.
-- Noctalia shows Listener recording/transcribing/copied/error state through the
-  `listener-level` plugin, which consumes `$XDG_RUNTIME_DIR/listener/status.sock`
-  JSON lines and must not carry transcript text.
+- `Mod+C` sends `listener 'Toggle'`: start recording, or finish the
+  current recording. `Mod+Ctrl+C` sends `listener 'Cancel'` and does not
+  deliver text. The former separate finish and recall keys are not bound;
+  `listener 'Recall'` remains an explicit action, not a read-only probe.
+- `listener.service` starts the matched Listener Nexus/Translator pair.
+  `~/.config/nexus/listener.datom` selects its place, with runtime and
+  state in the XDG `nexus/listener` directories. Create seeds configuration
+  once; Open keeps it. Use `listener-meta 'Configuration'` to read it and
+  `listener-meta 'Configure.…'` to change it when authorized.
+- The seed uses OpenAI Realtime Transcription and `gopass` as the runtime
+  secret program. `Pasted` delivers through `listener-paste` and dotool
+  under Niri; a definite failure falls back to `wl-copy`. Focus may still
+  change after the final check. `Copied` is the way to opt out of
+  injection without opting out of clipboard delivery.
+- Noctalia consumes the ordinary `listener 'Subscribe'` stream. It shows
+  recording and pending jobs, not a microphone meter or transcript.
+- Do not reintroduce Whisrs or the v0 Listener socket, transcript panel,
+  environment overrides, or session-ID helpers.
 
 Do not put API keys in Nix, system-wide environment, shell profiles, or
 bar/widget scripts. If a change needs a paid STT call, ask first unless
@@ -190,14 +181,14 @@ part of the home change, not a separate optional cleanup.
 For local checks that do not call paid APIs:
 
 - `systemctl --user is-active listener.service`
-- `listener 'Status.{}'`
-- `listener-recall` only with stubbed selector/clipboard programs unless a live
-  manual recall is the explicit test
-- Noctalia Listener widget state through `$XDG_RUNTIME_DIR/listener/status.sock`
+- `listener 'Jobs'` or `listener 'Subscribe'` for read-only job status.
+- `listener-meta 'Configuration'` for the effective persisted settings.
+- Exercise delivery only in a fixture, unless a live action was explicitly
+  authorized. Never use a real session or secret for a source check.
 
 Build from pushed origin with `--refresh` before treating package changes
-as verified. Home activation should restart `listener.service`; do not
-signal niri.
+as verified. The activation plan must name any Listener restart or
+Noctalia job; do not restart them or signal Niri from Code.
 
 Do not submit, observe, bootstrap, or activate deployments from
 CriomOS-home. Those actions belong to CriomOS and require OS-side authority.

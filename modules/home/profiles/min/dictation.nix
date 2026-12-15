@@ -8,139 +8,103 @@
   ...
 }:
 let
-  inherit (lib) mkIf;
   inherit (horizon.node) behavesAs;
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
-
-  a = config.lib.niri.actions;
-
-  listener = inputs.listener.packages.${pkgs.stdenv.hostPlatform.system}.default;
-
-  listenerTranscriptionVocabularyTerms = [
-    "Mentci"
-    "Criome"
-    "SEMA"
-    "pi"
-    "P-I"
-    "CriomOS"
-    "NOTA"
-    "Niri"
-    "Noctalia"
-    "QuickShell"
-    "Whisrs"
-    "gopass"
-    "Colemak"
-    "PipeWire"
-    "WirePlumber"
-    "Kameo"
-    "Nexus"
-    "Spirit"
-    "Orchestrate"
-    "Lojix"
-    "rkyv"
+  actions = config.lib.niri.actions;
+  listenerPackages = inputs.listener.packages.${pkgs.stdenv.hostPlatform.system};
+  listener = listenerPackages.default;
+  placeName = "listener";
+  publicationCapacity = 256;
+  pairAdmission = [
+    "70000"
+    "8388608"
+    "25"
+    "1048576"
+    "64"
   ];
 
-  listenerTranscriptionVocabulary = pkgs.writeText "listener-transcription-vocabulary.txt" (
-    lib.concatStringsSep "\n" listenerTranscriptionVocabularyTerms + "\n"
+  pasteArguments = [
+    "--mode"
+    "paste"
+    "--injector"
+    "dotool"
+    "--chord"
+    "ctrl+v"
+    "--chord-for"
+    "foot=ctrl+shift+v"
+    "--chord-for"
+    "kitty=ctrl+shift+v"
+    "--chord-for"
+    "Alacritty=ctrl+shift+v"
+    "--chord-for"
+    "com.mitchellh.ghostty=ctrl+shift+v"
+    "--settle"
+    "200"
+  ];
+  pasteProgram = pkgs.writeShellScript "listener-paste-niri" ''
+    export DOTOOL_XKB_LAYOUT=${lib.escapeShellArg config.programs.niri.settings.input.keyboard.xkb.layout}
+    exec ${listenerPackages.listener-paste}/bin/listener-paste ${lib.escapeShellArgs pasteArguments}
+  '';
+  copyProgram = "${pkgs.wl-clipboard}/bin/wl-copy";
+  secretProgram = pkgs.writeShellScript "listener-read-secret" ''
+    exec ${pkgs.gopass}/bin/gopass show -o "$1"
+  '';
+
+  initialConfiguration = pkgs.writeText "listener-initial.datom" (
+    lib.replaceStrings
+      [ "@PASTE@" "@COPY@" "@SECRET@" "@WORDING@" ]
+      [
+        (toString pasteProgram)
+        copyProgram
+        (toString secretProgram)
+        (builtins.readFile "${inputs.listener}/crates/listener-memory/upgrade/wording-1.2.datom")
+      ]
+      (builtins.readFile ./listener-initial.datom)
   );
 
-  listenerTranscriptionCustomization = pkgs.runCommand "listener-transcription-customization" { } ''
+  nexus = pkgs.writeShellScript "listener-start-nexus" ''
     set -eu
-    mkdir -p "$out"
-    ${listener}/bin/listener-transcription-customization \
-      ${listenerTranscriptionVocabulary} \
-      "$out/transcription-customization.rkyv"
-    test -s "$out/transcription-customization.rkyv"
-    cp ${listenerTranscriptionVocabulary} "$out/terms.txt"
+    if [[ -e "$LISTENER_STATE_DIRECTORY/listener.matrix" || -e "$LISTENER_STATE_DIRECTORY/listener.memory" ]]; then
+      exec ${listener}/bin/listener-nexus 'Open.${toString publicationCapacity}'
+    fi
+    configuration=$(<${initialConfiguration})
+    configuration="''${configuration//%STATE%/"$LISTENER_STATE_DIRECTORY"}"
+    exec ${listener}/bin/listener-nexus "Create.{ ${toString publicationCapacity} $configuration }"
+  '';
+
+  pair = pkgs.writeShellScript "listener-start-pair" ''
+    set -eu
+    export LISTENER_STATE_DIRECTORY="''${XDG_STATE_HOME:-$HOME/.local/state}/nexus/${placeName}"
+    exec ${listener}/bin/listener-pair \
+      "{ ${placeName} «$XDG_RUNTIME_DIR/nexus/${placeName}» «$LISTENER_STATE_DIRECTORY» }" \
+      ${nexus} ${listener}/bin/listener-translator ${lib.escapeShellArgs pairAdmission}
   '';
 
   startDictationServices = pkgs.writeShellScript "criomos-start-dictation-services" ''
     set -eu
-
-    # Refresh service-facing session variables before restarting Listener.
     ${pkgs.systemd}/bin/systemctl --user import-environment \
       DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_RUNTIME_DIR \
-      HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET SWAYSOCK XKB_DEFAULT_LAYOUT XKB_DEFAULT_VARIANT
+      HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET SWAYSOCK XKB_DEFAULT_LAYOUT XKB_DEFAULT_VARIANT \
+      DBUS_SESSION_BUS_ADDRESS
     ${pkgs.dbus}/bin/dbus-update-activation-environment --systemd \
       DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_RUNTIME_DIR \
-      HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET SWAYSOCK XKB_DEFAULT_LAYOUT XKB_DEFAULT_VARIANT
-
+      HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET SWAYSOCK XKB_DEFAULT_LAYOUT XKB_DEFAULT_VARIANT \
+      DBUS_SESSION_BUS_ADDRESS
     exec ${pkgs.systemd}/bin/systemctl --user restart listener.service
   '';
-
-  listenerServe = pkgs.writeShellScript "listener-daemon" ''
-    set -eu
-
-    export XDG_STATE_HOME="''${XDG_STATE_HOME:-$HOME/.local/state}"
-    export LISTENER_CAPTURE_PROGRAM="''${LISTENER_CAPTURE_PROGRAM:-${pkgs.pulseaudio}/bin/parecord}"
-    export LISTENER_CLIPBOARD_PROGRAM="''${LISTENER_CLIPBOARD_PROGRAM:-${pkgs.wl-clipboard}/bin/wl-copy}"
-    export LISTENER_TRANSCRIPTION_CUSTOMIZATION_ARCHIVE="${listenerTranscriptionCustomization}/transcription-customization.rkyv"
-    exec ${listener}/bin/listener-daemon
-  '';
-
-  listenerStop = pkgs.writeShellScriptBin "listener-stop-capture" ''
-    set -eu
-
-    status="$(${listener}/bin/listener "Status.{}" 2>/dev/null || true)"
-    case "$status" in
-      "StatusReported.Capturing.{"*)
-        session_and_artifact="''${status#StatusReported.Capturing.\{}"
-        session="''${session_and_artifact%% *}"
-        case "$session" in
-          "" | *[!0-9]*)
-            echo "listener-stop-capture: could not read active session" >&2
-            exit 1
-            ;;
-        esac
-        exec ${listener}/bin/listener "Stop.$session"
-        ;;
-      *)
-        exit 0
-        ;;
-    esac
-  '';
-
-  listenerCancel = pkgs.writeShellScriptBin "listener-cancel-capture" ''
-    set -eu
-
-    status="$(${listener}/bin/listener "Status.{}" 2>/dev/null || true)"
-    case "$status" in
-      "StatusReported.Capturing.{"*)
-        session_and_artifact="''${status#StatusReported.Capturing.\{}"
-        session="''${session_and_artifact%% *}"
-        case "$session" in
-          "" | *[!0-9]*)
-            echo "listener-cancel-capture: could not read active session" >&2
-            exit 1
-            ;;
-        esac
-        exec ${listener}/bin/listener "Cancel.$session"
-        ;;
-      *)
-        exit 0
-        ;;
-    esac
-  '';
 in
-mkIf (sizeAtLeast "Min" && behavesAs.edge) {
+lib.mkIf (sizeAtLeast "Min" && behavesAs.edge) {
   home.packages = [
     listener
-    listenerStop
-    listenerCancel
     pkgs.fuzzel
     pkgs.wl-clipboard
   ];
 
-  xdg.configFile."listener/environment.example".text = ''
-    # Optional local overrides for Listener. Production transcription is owned
-    # by listener-daemon and reads its OpenAI credential from gopass at runtime.
-    # LISTENER_CAPTURE_PROGRAM=${pkgs.pulseaudio}/bin/parecord
-    # LISTENER_CLIPBOARD_PROGRAM=${pkgs.wl-clipboard}/bin/wl-copy
-  '';
+  xdg.configFile."nexus/listener.datom".text = "{ ${placeName} }\n";
 
   systemd.user.services.listener = {
     Unit = {
-      Description = "Listener speech-to-text daemon";
+      Description = "Listener Nexus and Translator";
       After = [
         "graphical-session.target"
         "pipewire.service"
@@ -152,17 +116,19 @@ mkIf (sizeAtLeast "Min" && behavesAs.edge) {
     Install.WantedBy = [ "graphical-session.target" ];
 
     Service = {
-      ExecStart = "${listenerServe}";
+      ExecStart = "${pair}";
       Restart = "on-failure";
       RestartSec = 2;
       UMask = "0077";
-      EnvironmentFile = "-%h/.config/listener/environment";
+      StandardError = "journal";
       PassEnvironment = [
         "DISPLAY"
         "WAYLAND_DISPLAY"
         "XDG_CURRENT_DESKTOP"
         "XDG_SESSION_TYPE"
         "XDG_RUNTIME_DIR"
+        "NIRI_SOCKET"
+        "DBUS_SESSION_BUS_ADDRESS"
       ];
     };
   };
@@ -173,25 +139,13 @@ mkIf (sizeAtLeast "Min" && behavesAs.edge) {
     ];
 
     binds."Mod+C" = {
-      action = a.spawn "${listener}/bin/listener" "Start.{}";
+      action = actions.spawn "${listener}/bin/listener" "Toggle";
       repeat = false;
-      hotkey-overlay.title = "Listener Start";
-    };
-
-    binds."Mod+V" = {
-      action = a.spawn "${listenerStop}/bin/listener-stop-capture";
-      repeat = false;
-      hotkey-overlay.title = "Listener Complete";
-    };
-
-    binds."Mod+Alt+V" = {
-      action = a.spawn "${listener}/bin/listener-recall";
-      repeat = false;
-      hotkey-overlay.title = "Listener Recall";
+      hotkey-overlay.title = "Listener Toggle";
     };
 
     binds."Mod+Ctrl+C" = {
-      action = a.spawn "${listenerCancel}/bin/listener-cancel-capture";
+      action = actions.spawn "${listener}/bin/listener" "Cancel";
       repeat = false;
       hotkey-overlay.title = "Listener Cancel";
     };
