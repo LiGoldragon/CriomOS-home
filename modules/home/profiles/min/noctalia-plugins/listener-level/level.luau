@@ -1,23 +1,30 @@
 local jobs = {}
 local connected = false
-local recording = false
 local levels_connected = false
 local history = {}
+local flash, displayed_state, update_interval
 local bar_count, floor_db = @barCount@, @floorDb@
 local min_height, max_height = @minHeight@, @maxHeight@
-local active = { Recording = true, Transcribing = true, Waiting = true }
-local phases = {
-  Recording = true,
-  Transcribing = true,
-  Waiting = true,
-  Delivered = true,
-  Failed = true,
-  Cancelled = true,
+local active_priority = {}
+local priority = 0
+for phase in ("@activePriority@"):gmatch("%a+") do
+  priority = priority + 1
+  active_priority[phase] = priority
+end
+local terminal_fills = {
+  Delivered = "@deliveredFill@",
+  Failed = "@failedFill@",
+  Cancelled = "@cancelledFill@",
+}
+local active_fills = {
+  Recording = "@recordingFill@",
+  Transcribing = "@transcribingFill@",
+  Waiting = "@waitingFill@",
 }
 
 local function read_job(row)
   local id, phase = row:match("^%{%s*([%x]+)%s+(%a+)%s*%}$")
-  if id and phases[phase] then
+  if id and (active_priority[phase] or terminal_fills[phase]) then
     return id, phase
   end
 end
@@ -31,7 +38,7 @@ local function read_snapshot(list)
     if not row then return end
     local id, phase = read_job(row)
     if not id then return end
-    snapshot[id] = active[phase] and phase or nil
+    table.insert(snapshot, { id = id, phase = phase })
     remaining = rest
   end
   return snapshot
@@ -44,72 +51,116 @@ local function bar_height(level)
   return min_height + (max_height - min_height) * fraction
 end
 
-function update()
-  recording = false
-  local pending = 0
-  for _, phase in pairs(jobs) do
-    if phase == "Recording" then
-      recording = true
-    elseif phase == "Transcribing" or phase == "Waiting" then
-      pending = pending + 1
-    end
-  end
-
-  local label = "Listener offline"
-  if connected then
-    if recording then
-      label = "Recording"
-    elseif pending > 0 then
-      label = "Transcribing (" .. pending .. ")"
-    else
-      label = "Listener"
-    end
-  end
-
-  if not recording then history = {} end
+local function paint(fill, height_at)
   local bars = {}
   for index = 1, bar_count do
-    local level = history[index - (bar_count - #history)] or 0
     bars[index] = {
       type = "box",
       key = "sample-" .. index,
-      props = { width = @barWidth@, height = bar_height(level), fill = "@fill@" },
+      props = { width = @barWidth@, height = height_at(index), fill = fill },
     }
   end
   barWidget.render({
     type = "row",
-    key = "listener",
-    props = { align = "center", gap = @labelGap@ },
-    children = {
-      { type = "label", key = "listener-status", props = { text = label } },
-      {
-        type = "row",
-        key = "listener-levels",
-        props = { align = "end", gap = @barGap@, height = max_height },
-        children = bars,
-      },
-    },
+    key = "listener-levels",
+    props = { align = "end", gap = @barGap@, height = max_height },
+    children = bars,
   })
+end
+
+local function paint_recording()
+  paint(active_fills.Recording, function(index)
+    local level = history[index - (bar_count - #history)] or 0
+    return bar_height(level)
+  end)
+end
+
+local function visible_state()
+  if not connected then return "Offline" end
+  local best
+  for _, phase in pairs(jobs) do
+    if not best or active_priority[phase] < active_priority[best] then
+      best = phase
+    end
+  end
+  return best or (flash and flash.phase) or "Idle"
+end
+
+function update()
+  local now = noctalia.nowMs()
+  if flash and now >= flash.deadline then flash = nil end
+
+  local state = visible_state()
+  if state ~= "Recording" then history = {} end
+  local interval = @idleIntervalMs@
+  if state == "Recording" then
+    if displayed_state ~= state then paint_recording() end
+  elseif active_fills[state] then
+    interval = @motionIntervalMs@
+    paint(active_fills[state], function(index)
+      local wave = math.sin(now / @motionTimeDivisorMs@ + index) + 1
+      return @motionBaseHeight@ + @motionAmplitude@ * wave
+    end)
+  elseif terminal_fills[state] then
+    interval = flash.deadline - now
+    if displayed_state ~= state then
+      paint(terminal_fills[state], function() return max_height end)
+    end
+  elseif displayed_state ~= state then
+    local fill = state == "Idle" and "@idleFill@" or "@offlineFill@"
+    paint(fill, function() return @restHeight@ end)
+  end
+  displayed_state = state
+
+  if update_interval ~= interval then
+    noctalia.setUpdateInterval(interval)
+    update_interval = interval
+  end
+end
+
+local function remember_terminal(phase)
+  flash = { phase = phase, deadline = noctalia.nowMs() + @flashHoldMs@ }
+end
+
+local function adopt_snapshot(frame, snapshot)
+  if frame == "Opened" then
+    flash = nil
+    history = {}
+  end
+  local current = {}
+  for _, job in ipairs(snapshot) do
+    if active_priority[job.phase] then
+      current[job.id] = job.phase
+    elseif frame == "Lagged" and jobs[job.id] then
+      -- Flash only a transition from a previously observed active job.
+      remember_terminal(job.phase)
+    end
+  end
+  jobs = current
+  connected = true
+  -- An Opened snapshot starts a fresh history even if it is still Recording.
+  if frame == "Opened" then displayed_state = nil end
 end
 
 local function consume(line)
   if line == "@DISCONNECTED@" then
     jobs = {}
+    flash = nil
     connected = false
   else
     local frame, payload = line:match("^Subscribed%.(%a+)%.(.*)$")
     if frame == "Opened" or frame == "Lagged" then
       local snapshot = read_snapshot(payload)
       if not snapshot then return end
-      jobs = snapshot
-      connected = true
+      adopt_snapshot(frame, snapshot)
     elseif frame == "Changed" and connected then
       local row = payload:match("^JobState%.(.*)$")
       local forgotten = payload:match("^Forgotten%.([%x]+)$")
       if row then
         local id, phase = read_job(row)
         if not id then return end
-        jobs[id] = active[phase] and phase or nil
+        jobs[id] = active_priority[phase] and phase or nil
+        if terminal_fills[phase] then remember_terminal(phase) end
       elseif forgotten then
         jobs[forgotten] = nil
       else
@@ -159,7 +210,7 @@ local function receive_level(line)
   if line == "@DISCONNECTED@" then
     levels_connected = false
     history = {}
-    update()
+    if displayed_state == "Recording" then paint_recording() end
     return
   end
 
@@ -173,10 +224,10 @@ local function receive_level(line)
     return
   end
 
-  if recording then
+  if displayed_state == "Recording" then
     if #history == bar_count then table.remove(history, 1) end
     table.insert(history, level)
-    update()
+    paint_recording()
   end
 end
 

@@ -13,10 +13,24 @@
     "barCount": 12,
     "barWidth": 2,
     "barGap": 2,
-    "labelGap": 6,
     "minHeight": 2,
     "maxHeight": 12,
     "floorDb": -60,
-    "fill": "primary"
+    "restHeight": 4,
+    "activePriority": ["Recording", "Transcribing", "Waiting"],
+    "recordingFill": "#ef4444",
+    "transcribingFill": "#facc15",
+    "waitingFill": "#f59e0b",
+    "deliveredFill": "#22c55e",
+    "cancelledFill": "#38bdf8",
+    "failedFill": "#ef4444",
+    "idleFill": "#6b7280",
+    "offlineFill": "#374151",
+    "flashHoldMs": 700,
+    "idleIntervalMs": 1000,
+    "motionIntervalMs": 110,
+    "motionTimeDivisorMs": 122,
+    "motionBaseHeight": 7,
+    "motionAmplitude": 2.5
   }
 }

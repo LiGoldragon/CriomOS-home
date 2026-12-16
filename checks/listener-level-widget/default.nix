@@ -22,6 +22,7 @@ pkgs.runCommand "listener-level-widget" { } ''
 
   manifest = tomllib.loads(pathlib.Path(sys.argv[1]).read_text())
   assert manifest["id"] == "criomos/listener-level"
+  assert manifest["version"] == "1.4.0"
   assert manifest["plugin_api"] == 23
   assert manifest["widget"] == [{"id": "level", "entry": "level.luau"}]
   assert "panel" not in manifest
