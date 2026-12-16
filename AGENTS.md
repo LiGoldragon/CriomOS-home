@@ -27,7 +27,7 @@ First thing: run `bd list --status open`. Read `docs/ROADMAP.md`.
 
 ## Package customization
 
-Keep package overrides in the central `overlays/` registry, which `flake.nix` extends once before Home configurations are constructed. Refresh the independently pinned yt-dlp source with `nix flake update yt-dlp` only.
+Keep package overrides in the central `overlays/` registry, which `flake.nix` extends once before Home configurations are constructed. yt-dlp comes from the configured nixpkgs; it has no independent source input or override.
 
 ## Protos estate status
 

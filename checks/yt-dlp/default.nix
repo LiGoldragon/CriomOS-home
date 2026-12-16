@@ -2,19 +2,14 @@
   inputs,
   pkgs,
   homePkgs ? inputs.pkgs.pkgs.extend (
-    pkgs.lib.composeManyExtensions (import ../../overlays { inherit inputs; })
+    pkgs.lib.composeManyExtensions (import ../../overlays)
   ),
   ...
 }:
 let
   lib = homePkgs.lib;
   ytDlp = homePkgs.yt-dlp;
-  previousVersion = "2026.07.04";
-  sourceVersion = builtins.head (
-    builtins.match ".*__version__ = '([^']+)'.*" (
-      builtins.readFile "${inputs.yt-dlp}/yt_dlp/version.py"
-    )
-  );
+  nixpkgsYtDlp = inputs.nixpkgs.legacyPackages.${homePkgs.stdenv.hostPlatform.system}.yt-dlp;
   profileAggregate = import ../../modules/home/default.nix {
     flake = null;
     inputs = null;
@@ -70,19 +65,19 @@ let
   mediumPackages = (moduleContent mediumModule).home.packages;
   importsProfile = profile: builtins.any (module: toString module == toString profile) profileImports;
 in
-assert ytDlp.src == inputs.yt-dlp;
-assert ytDlp.version == sourceVersion;
-assert lib.versionAtLeast sourceVersion previousVersion;
+assert !(inputs ? yt-dlp);
+assert ytDlp.src == nixpkgsYtDlp.src;
+assert ytDlp.version == nixpkgsYtDlp.version;
 assert importsProfile minProfile;
 assert importsProfile mediumProfile;
 assert builtins.elem homePkgs.mpv minPackages;
 assert builtins.elem ytDlp mediumPackages;
-homePkgs.runCommand "yt-dlp-current-source"
+homePkgs.runCommand "yt-dlp-from-nixpkgs"
   {
     inherit ytDlp;
   }
   ''
     test -x "$ytDlp/bin/yt-dlp"
-    test "$("$ytDlp/bin/yt-dlp" --version)" = "${sourceVersion}"
+    test "$("$ytDlp/bin/yt-dlp" --version)" = "${nixpkgsYtDlp.version}"
     touch "$out"
   ''

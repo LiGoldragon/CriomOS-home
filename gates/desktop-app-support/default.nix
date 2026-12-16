@@ -2,7 +2,7 @@
 let
   lib = pkgs.lib;
   system = pkgs.stdenv.hostPlatform.system;
-  homePkgs = pkgs.extend (lib.composeManyExtensions (import ../../overlays { inherit inputs; }));
+  homePkgs = pkgs.extend (lib.composeManyExtensions (import ../../overlays));
   ownedAgentPackages = import ../../lib/owned-agent-packages.nix {
     pkgs = homePkgs;
     inherit inputs;

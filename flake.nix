@@ -81,13 +81,6 @@
     pkgs.inputs.nixpkgs.follows = "nixpkgs";
     pkgs.inputs.system.follows = "system";
 
-    # Upstream source for the centrally overridden yt-dlp package. Keep this
-    # non-flake input independently current with `nix flake update yt-dlp`.
-    yt-dlp = {
-      url = "github:yt-dlp/yt-dlp";
-      flake = false;
-    };
-
     horizon.url = "path:./stubs/no-horizon";
 
     # Capability-authorized artifact broker contract consumed by the Tailnet
@@ -453,7 +446,7 @@
       packageOverlays = [
         inputs.pkgs.inputs.nix-vscode-extensions.overlays.default
       ]
-      ++ (import ./overlays { inherit inputs; });
+      ++ (import ./overlays);
       pkgs = inputs.pkgs.pkgs.extend (lib.composeManyExtensions packageOverlays);
       # Blueprint's default package set deliberately has no unfree policy.
       # Keep the producer's proprietary package allowance explicit and narrow:
