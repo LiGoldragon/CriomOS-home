@@ -255,7 +255,7 @@
 
     # Agent — retained schema-derived local provider service and CLI. It is
     # independent of the Spirit-owned judge/provider composition.
-    agent.url = "github:LiGoldragon/agent";
+    agent.url = "github:LiGoldragon/agent/3a3534931be790e63d3db01bbd238ad044b2d35f";
     agent.inputs.nixpkgs.follows = "nixpkgs";
     agent.inputs.crane.follows = "crane";
 

@@ -12,16 +12,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1796177967,
-        "narHash": "sha256-zAVaAwuMCOUB3VObcNhLKglBRuKubgCOXUF/nketyN4=",
+        "lastModified": 1786045227,
+        "narHash": "sha256-+Mk6xYzTGZAM0hpbDb2bAzzXMFPo2FT+0TIwjuxr0+c=",
         "owner": "LiGoldragon",
         "repo": "agent",
-        "rev": "ac0c674921b3ee53bcfaf6c55b08d0f449a0fd8d",
+        "rev": "3a3534931be790e63d3db01bbd238ad044b2d35f",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "agent",
+        "rev": "3a3534931be790e63d3db01bbd238ad044b2d35f",
         "type": "github"
       }
     },
