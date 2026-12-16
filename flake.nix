@@ -133,11 +133,11 @@
     # Flow 0.60.7, built per crate on the build base. It follows no Home
     # input: its nixpkgs is the base's, which gives its crates the store paths
     # every repository on the base shares.
-    flow-0607.url = "github:LiGoldragon/flow";
+    flow-0607.url = "github:LiGoldragon/flow/0a39b7924871dee0a3e70188dbe682f85cdda6f6";
 
     # Flow 0.67.0 at its own place, v0670, beside every running version
     # (modules/home/profiles/min/flow-0670.nix). It follows no Home input.
-    flow-0670.url = "github:LiGoldragon/flow";
+    flow-0670.url = "github:LiGoldragon/flow/b7202d5e5a00b9e14abf6255e06821eb27749b0d";
     # Keep the prior graph for inputs that follow it. Main's daemon and
     # matched clients use the independent, already serving release.
     flow-0810.url = "github:LiGoldragon/flow/566af0e3cb3f3d7f7acf196fe3958f7b29cb5719";
