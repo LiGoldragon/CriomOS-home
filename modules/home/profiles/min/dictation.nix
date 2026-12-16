@@ -51,14 +51,44 @@ let
     exec ${pkgs.gopass}/bin/gopass show -o "$1"
   '';
 
+  upgradeData = "${inputs.listener}/crates/listener-memory/upgrade";
+  # The frozen wording fixture separates its four blocks at two-space indentation.
+  wordingBoundary = "\n  }\n  {\n";
+  wordingBlocks =
+    let
+      names = [
+        "titleAndNotices"
+        "failures"
+        "translator"
+        "recording"
+      ];
+      blocks = lib.splitString wordingBoundary (builtins.readFile "${upgradeData}/wording-1.2.datom");
+    in
+    assert builtins.length blocks == builtins.length names;
+    lib.listToAttrs (lib.zipListsWith lib.nameValuePair names blocks);
+  upgradeValue = name: lib.removeSuffix "\n" (builtins.readFile "${upgradeData}/${name}");
+  initialWording = lib.concatStringsSep wordingBoundary [
+    wordingBlocks.titleAndNotices
+    (wordingBlocks.failures + "\n    " + upgradeValue "nothing-heard-1.5.datom")
+    wordingBlocks.translator
+    wordingBlocks.recording
+  ];
+
   initialConfiguration = pkgs.writeText "listener-initial.datom" (
     lib.replaceStrings
-      [ "@PASTE@" "@COPY@" "@SECRET@" "@WORDING@" ]
+      [
+        "@PASTE@"
+        "@COPY@"
+        "@SECRET@"
+        "@RETRANSCRIPTION_DELIVERY@"
+        "@WORDING@"
+      ]
       [
         (toString pasteProgram)
         copyProgram
         (toString secretProgram)
-        (builtins.readFile "${inputs.listener}/crates/listener-memory/upgrade/wording-1.2.datom")
+        (upgradeValue "retranscription-1.5.datom")
+        initialWording
       ]
       (builtins.readFile ./listener-initial.datom)
   );

@@ -52,7 +52,7 @@ assert assertion (
   ]
 ) "Listener must preserve session environment and journal Translator stderr";
 assert assertion (
-  !(unit ? EnvironmentFile) && listenerVersion == "1.4.0"
+  !(unit ? EnvironmentFile) && listenerVersion == "1.5.0"
 ) "Listener must serve the exact v1 pair without the legacy environment file";
 pkgs.runCommand "listener-dictation-bindings" { } ''
   set -eEu -o pipefail
@@ -96,23 +96,28 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   [[ "$created" == *'gpt-live-transcribe'*'openai/api-key'* ]]
   grep -Eq '^[[:space:]]+\[ realtime \]$' <<<"$created"
   grep -Eq '^[[:space:]]+Pasted$' <<<"$created"
+  grep -Eq '^[[:space:]]+Copied$' <<<"$created"
+  [[ "$created" == *'Said.«No speech was heard in the audio.»'* ]]
   [[ "$created" == *"$XDG_STATE_HOME/nexus/listener/audio"* ]]
   [[ "$created" == *"$XDG_STATE_HOME/nexus/listener/live"* ]]
   [[ "$created" == *'/bin/wl-copy'* ]]
   flat=$(tr '\n' ' ' <<<"$created" | tr -s ' ')
+  [[ "$flat" == *'Pasted Copied AsRecorded'* ]]
   [[ "$flat" == *'SyncEachPage Interrupt 50 }'* ]]
   [[ "$(timeout 5 ${ordinary} End)" == 'Ended.Unchanged' ]]
   level_exit=0
   timeout 2 ${ordinary} Levels > level.log || level_exit=$?
   [[ "$level_exit" == 124 ]]
   [[ "$(cat level.log)" == 'Level.Opened.0' ]]
-  [[ "$(timeout 5 ${meta} Configure.Delivery.Copied)" == 'Configured.Delivery.Copied' ]]
+  [[ "$(timeout 5 ${meta} Configure.RetranscriptionDelivery.Pasted)" == 'Configured.RetranscriptionDelivery.Pasted' ]]
   stop_pair
 
   start_pair
   reopened="$(timeout 5 ${meta} Configuration)"
-  expected=$(sed -E 's/^([[:space:]]*)Pasted$/\1Copied/' <<<"$created")
+  expected=$(sed -E 's/^([[:space:]]*)Copied$/\1Pasted/' <<<"$created")
   [[ "$reopened" == "$expected" ]]
+  [[ "$(timeout 5 ${meta} Configure.RetranscriptionDelivery.Copied)" == 'Configured.RetranscriptionDelivery.Copied' ]]
+  [[ "$(timeout 5 ${meta} Configuration)" == "$created" ]]
   stop_pair
   touch "$out"
 ''
