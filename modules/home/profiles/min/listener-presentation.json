@@ -2,19 +2,19 @@
   "keys": {
     "Mod+Alt+V": "Recall",
     "Mod+C": "Begin",
-    "Mod+Ctrl+C": "Cancel",
-    "Mod+V": "End"
+    "Mod+V": "End",
+    "Mod+Z": "Cancel"
   },
   "stream": {
     "disconnected": "ListenerDisconnected",
     "retrySeconds": 1
   },
   "bars": {
-    "barCount": 12,
-    "barWidth": 2,
+    "weights": [0.48, 0.76, 1.0, 0.76, 0.48],
+    "barWidth": 3,
+    "barRadius": 1.5,
     "barGap": 2,
-    "minHeight": 2,
-    "maxHeight": 12,
+    "rowHeight": 22,
     "floorDb": -60,
     "restHeight": 4,
     "activePriority": ["Recording", "Transcribing", "Waiting"],
@@ -27,10 +27,18 @@
     "idleFill": "#6b7280",
     "offlineFill": "#374151",
     "flashHoldMs": 700,
+    "flashHeight": 12,
     "idleIntervalMs": 1000,
     "motionIntervalMs": 110,
-    "motionTimeDivisorMs": 122,
+    "motionPhaseStep": 0.9,
     "motionBaseHeight": 7,
-    "motionAmplitude": 2.5
+    "motionAmplitude": 4,
+    "recordingGrowth": 16,
+    "peakIntervalMs": 70,
+    "peakStaleMs": 450,
+    "peakSampleDecay": 0.55,
+    "peakFreshDecay": 0.88,
+    "peakStaleDecay": 0.72,
+    "peakCutoff": 0.01
   }
 }

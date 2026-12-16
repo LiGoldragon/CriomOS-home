@@ -34,10 +34,10 @@ assert assertion (
   && !(profile false "Max").condition
 ) "Listener must keep the edge / minimum Home gate";
 assert assertion (
-  builtins.attrNames binds == [ "Mod+Alt+V" "Mod+C" "Mod+Ctrl+C" "Mod+V" ]
+  builtins.attrNames binds == [ "Mod+Alt+V" "Mod+C" "Mod+V" "Mod+Z" ]
   && binds."Mod+C".action.command == [ ordinary "Begin" ]
   && binds."Mod+V".action.command == [ ordinary "End" ]
-  && binds."Mod+Ctrl+C".action.command == [ ordinary "Cancel" ]
+  && binds."Mod+Z".action.command == [ ordinary "Cancel" ]
   && binds."Mod+Alt+V".action.command == [ ordinary "Recall" ]
   && lib.all (binding: binding.repeat == false) (builtins.attrValues binds)
 ) "Listener must bind exactly the four proposal keys without repeat";

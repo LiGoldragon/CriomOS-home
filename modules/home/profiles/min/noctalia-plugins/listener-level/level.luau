@@ -1,10 +1,14 @@
 local jobs = {}
 local connected = false
 local levels_connected = false
-local history = {}
+local peak = { amplified = 0, visible = 0 }
+local motion_tick = 0
 local flash, displayed_state, update_interval
-local bar_count, floor_db = @barCount@, @floorDb@
-local min_height, max_height = @minHeight@, @maxHeight@
+local floor_db = @floorDb@
+local weights = {}
+for weight in ("@weights@"):gmatch("%S+") do
+  table.insert(weights, tonumber(weight))
+end
 local active_priority = {}
 local priority = 0
 for phase in ("@activePriority@"):gmatch("%a+") do
@@ -44,35 +48,46 @@ local function read_snapshot(list)
   return snapshot
 end
 
-local function bar_height(level)
-  if level == 0 then return min_height end
+local function amplify(level)
+  if level == 0 then return 0 end
   local decibels = 20 * math.log(level / 1000) / math.log(10)
-  local fraction = math.max(0, (decibels - floor_db) / -floor_db)
-  return min_height + (max_height - min_height) * fraction
+  return math.max(0, (decibels - floor_db) / -floor_db)
 end
 
 local function paint(fill, height_at)
   local bars = {}
-  for index = 1, bar_count do
+  for index, weight in ipairs(weights) do
     bars[index] = {
-      type = "box",
-      key = "sample-" .. index,
-      props = { width = @barWidth@, height = height_at(index), fill = fill },
+      type = "box", key = "bar-" .. index,
+      props = {
+        width = @barWidth@,
+        radius = @barRadius@,
+        height = height_at(index, weight),
+        fill = fill,
+      },
     }
   end
   barWidget.render({
     type = "row",
     key = "listener-levels",
-    props = { align = "end", gap = @barGap@, height = max_height },
+    props = { align = "center", gap = @barGap@, height = @rowHeight@ },
     children = bars,
   })
 end
 
 local function paint_recording()
-  paint(active_fills.Recording, function(index)
-    local level = history[index - (bar_count - #history)] or 0
-    return bar_height(level)
+  paint(active_fills.Recording, function(_, weight)
+    return math.floor(@restHeight@ + peak.visible * @recordingGrowth@ * weight + 0.5)
   end)
+end
+
+local function clear_peak()
+  peak.amplified, peak.visible, peak.at = 0, 0, nil
+end
+
+local function accept_peak(amplified, decay)
+  local visible = math.max(amplified, peak.visible * decay)
+  peak.visible = visible >= @peakCutoff@ and visible or 0
 end
 
 local function visible_state()
@@ -86,25 +101,26 @@ local function visible_state()
   return best or (flash and flash.phase) or "Idle"
 end
 
-function update()
+local function refresh()
   local now = noctalia.nowMs()
   if flash and now >= flash.deadline then flash = nil end
 
   local state = visible_state()
-  if state ~= "Recording" then history = {} end
   local interval = @idleIntervalMs@
+  if displayed_state == "Recording" and state ~= "Recording" then clear_peak() end
   if state == "Recording" then
+    interval = @peakIntervalMs@
     if displayed_state ~= state then paint_recording() end
   elseif active_fills[state] then
     interval = @motionIntervalMs@
-    paint(active_fills[state], function(index)
-      local wave = math.sin(now / @motionTimeDivisorMs@ + index) + 1
-      return @motionBaseHeight@ + @motionAmplitude@ * wave
+    paint(active_fills[state], function(index, weight)
+      local wave = math.sin(motion_tick * @motionPhaseStep@ + index) + 1
+      return @motionBaseHeight@ + wave * @motionAmplitude@ * weight
     end)
   elseif terminal_fills[state] then
     interval = flash.deadline - now
     if displayed_state ~= state then
-      paint(terminal_fills[state], function() return max_height end)
+      paint(terminal_fills[state], function() return @flashHeight@ end)
     end
   elseif displayed_state ~= state then
     local fill = state == "Idle" and "@idleFill@" or "@offlineFill@"
@@ -118,6 +134,20 @@ function update()
   end
 end
 
+function update()
+  if displayed_state == "Recording" then
+    if peak.at then
+      local stale = noctalia.nowMs() - peak.at > @peakStaleMs@
+      local previous = peak.visible
+      accept_peak(stale and 0 or peak.amplified, stale and @peakStaleDecay@ or @peakFreshDecay@)
+      if peak.visible ~= previous then paint_recording() end
+    end
+  elseif active_fills[displayed_state] then
+    motion_tick = motion_tick + 1
+  end
+  refresh()
+end
+
 local function remember_terminal(phase)
   flash = { phase = phase, deadline = noctalia.nowMs() + @flashHoldMs@ }
 end
@@ -125,7 +155,7 @@ end
 local function adopt_snapshot(frame, snapshot)
   if frame == "Opened" then
     flash = nil
-    history = {}
+    clear_peak()
   end
   local current = {}
   for _, job in ipairs(snapshot) do
@@ -138,7 +168,7 @@ local function adopt_snapshot(frame, snapshot)
   end
   jobs = current
   connected = true
-  -- An Opened snapshot starts a fresh history even if it is still Recording.
+  -- An Opened snapshot clears a previous recording's peak.
   if frame == "Opened" then displayed_state = nil end
 end
 
@@ -147,6 +177,7 @@ local function consume(line)
     jobs = {}
     flash = nil
     connected = false
+    clear_peak()
   else
     local frame, payload = line:match("^Subscribed%.(%a+)%.(.*)$")
     if frame == "Opened" or frame == "Lagged" then
@@ -170,7 +201,7 @@ local function consume(line)
       return
     end
   end
-  update()
+  refresh()
 end
 
 -- The client presents a Datom, which can span lines for a long snapshot
@@ -209,7 +240,7 @@ end
 local function receive_level(line)
   if line == "@DISCONNECTED@" then
     levels_connected = false
-    history = {}
+    clear_peak()
     if displayed_state == "Recording" then paint_recording() end
     return
   end
@@ -219,18 +250,18 @@ local function receive_level(line)
   if not level or level > 1000 then return end
   if frame == "Opened" then
     levels_connected = true
-    history = {}
+    clear_peak()
   elseif not levels_connected or (frame ~= "Changed" and frame ~= "Lagged") then
     return
   end
 
   if displayed_state == "Recording" then
-    if #history == bar_count then table.remove(history, 1) end
-    table.insert(history, level)
+    peak.amplified, peak.at = amplify(level), noctalia.nowMs()
+    accept_peak(peak.amplified, @peakSampleDecay@)
     paint_recording()
   end
 end
 
 noctalia.runStream("@STATUS_STREAM@", receive)
 noctalia.runStream("@LEVEL_STREAM@", receive_level)
-update()
+refresh()

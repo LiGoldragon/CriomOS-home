@@ -1,6 +1,6 @@
 id = "criomos/listener-level"
 name = "Listener Status"
-version = "1.4.0"
+version = "1.5.0"
 plugin_api = 23
 author = "CriomOS"
 description = "Colors the microphone spectrum by Listener state."
