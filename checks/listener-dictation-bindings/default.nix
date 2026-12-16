@@ -34,21 +34,13 @@ assert assertion (
   && !(profile false "Max").condition
 ) "Listener must keep the edge / minimum Home gate";
 assert assertion (
-  builtins.attrNames binds == [
-    "Mod+C"
-    "Mod+Ctrl+C"
-  ]
-  &&
-    binds."Mod+C".action.command == [
-      ordinary
-      "Toggle"
-    ]
-  &&
-    binds."Mod+Ctrl+C".action.command == [
-      ordinary
-      "Cancel"
-    ]
-) "Listener must bind only the old start and cancel keys to the v1 calls";
+  builtins.attrNames binds == [ "Mod+Alt+V" "Mod+C" "Mod+Ctrl+C" "Mod+V" ]
+  && binds."Mod+C".action.command == [ ordinary "Begin" ]
+  && binds."Mod+V".action.command == [ ordinary "End" ]
+  && binds."Mod+Ctrl+C".action.command == [ ordinary "Cancel" ]
+  && binds."Mod+Alt+V".action.command == [ ordinary "Recall" ]
+  && lib.all (binding: binding.repeat == false) (builtins.attrValues binds)
+) "Listener must bind exactly the four proposal keys without repeat";
 assert assertion (
   unit.UMask == "0077"
   && unit.StandardError == "journal"
@@ -60,7 +52,7 @@ assert assertion (
   ]
 ) "Listener must preserve session environment and journal Translator stderr";
 assert assertion (
-  !(unit ? EnvironmentFile) && listenerVersion == "1.3.7"
+  !(unit ? EnvironmentFile) && listenerVersion == "1.4.0"
 ) "Listener must serve the exact v1 pair without the legacy environment file";
 pkgs.runCommand "listener-dictation-bindings" { } ''
   set -eEu -o pipefail
@@ -107,6 +99,13 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   [[ "$created" == *"$XDG_STATE_HOME/nexus/listener/audio"* ]]
   [[ "$created" == *"$XDG_STATE_HOME/nexus/listener/live"* ]]
   [[ "$created" == *'/bin/wl-copy'* ]]
+  flat=$(tr '\n' ' ' <<<"$created" | tr -s ' ')
+  [[ "$flat" == *'SyncEachPage Interrupt 50 }'* ]]
+  [[ "$(timeout 5 ${ordinary} End)" == 'Ended.Unchanged' ]]
+  level_exit=0
+  timeout 2 ${ordinary} Levels > level.log || level_exit=$?
+  [[ "$level_exit" == 124 ]]
+  [[ "$(cat level.log)" == 'Level.Opened.0' ]]
   [[ "$(timeout 5 ${meta} Configure.Delivery.Copied)" == 'Configured.Delivery.Copied' ]]
   stop_pair
 

@@ -11,6 +11,7 @@ let
   inherit (horizon.node) behavesAs;
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   actions = config.lib.niri.actions;
+  presentation = builtins.fromJSON (builtins.readFile ./listener-presentation.json);
   listenerPackages = inputs.listener.packages.${pkgs.stdenv.hostPlatform.system};
   listener = listenerPackages.default;
   placeName = "listener";
@@ -138,16 +139,10 @@ lib.mkIf (sizeAtLeast "Min" && behavesAs.edge) {
       { command = [ "${startDictationServices}" ]; }
     ];
 
-    binds."Mod+C" = {
-      action = actions.spawn "${listener}/bin/listener" "Toggle";
+    binds = lib.mapAttrs (_: request: {
+      action = actions.spawn "${listener}/bin/listener" request;
       repeat = false;
-      hotkey-overlay.title = "Listener Toggle";
-    };
-
-    binds."Mod+Ctrl+C" = {
-      action = actions.spawn "${listener}/bin/listener" "Cancel";
-      repeat = false;
-      hotkey-overlay.title = "Listener Cancel";
-    };
+      hotkey-overlay.title = "Listener ${request}";
+    }) presentation.keys;
   };
 }

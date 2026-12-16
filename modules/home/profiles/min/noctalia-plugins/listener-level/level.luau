@@ -1,5 +1,10 @@
 local jobs = {}
 local connected = false
+local recording = false
+local levels_connected = false
+local history = {}
+local bar_count, floor_db = @barCount@, @floorDb@
+local min_height, max_height = @minHeight@, @maxHeight@
 local active = { Recording = true, Transcribing = true, Waiting = true }
 local phases = {
   Recording = true,
@@ -32,8 +37,16 @@ local function read_snapshot(list)
   return snapshot
 end
 
+local function bar_height(level)
+  if level == 0 then return min_height end
+  local decibels = 20 * math.log(level / 1000) / math.log(10)
+  local fraction = math.max(0, (decibels - floor_db) / -floor_db)
+  return min_height + (max_height - min_height) * fraction
+end
+
 function update()
-  local recording, pending = false, 0
+  recording = false
+  local pending = 0
   for _, phase in pairs(jobs) do
     if phase == "Recording" then
       recording = true
@@ -53,10 +66,29 @@ function update()
     end
   end
 
+  if not recording then history = {} end
+  local bars = {}
+  for index = 1, bar_count do
+    local level = history[index - (bar_count - #history)] or 0
+    bars[index] = {
+      type = "box",
+      key = "sample-" .. index,
+      props = { width = @barWidth@, height = bar_height(level), fill = "@fill@" },
+    }
+  end
   barWidget.render({
-    type = "label",
-    key = "listener-status",
-    props = { text = label },
+    type = "row",
+    key = "listener",
+    props = { align = "center", gap = @labelGap@ },
+    children = {
+      { type = "label", key = "listener-status", props = { text = label } },
+      {
+        type = "row",
+        key = "listener-levels",
+        props = { align = "end", gap = @barGap@, height = max_height },
+        children = bars,
+      },
+    },
   })
 end
 
@@ -123,5 +155,31 @@ local function receive(line)
   end
 end
 
+local function receive_level(line)
+  if line == "@DISCONNECTED@" then
+    levels_connected = false
+    history = {}
+    update()
+    return
+  end
+
+  local frame, literal = line:match("^Level%.(%a+)%.(%d+)$")
+  local level = tonumber(literal)
+  if not level or level > 1000 then return end
+  if frame == "Opened" then
+    levels_connected = true
+    history = {}
+  elseif not levels_connected or (frame ~= "Changed" and frame ~= "Lagged") then
+    return
+  end
+
+  if recording then
+    if #history == bar_count then table.remove(history, 1) end
+    table.insert(history, level)
+    update()
+  end
+end
+
 noctalia.runStream("@STATUS_STREAM@", receive)
+noctalia.runStream("@LEVEL_STREAM@", receive_level)
 update()

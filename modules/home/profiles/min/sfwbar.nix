@@ -12,18 +12,21 @@ let
   colors = config.lib.stylix.colors.withHashtag;
   noctaliaShell = pkgs.callPackage ../../../../packages/noctalia-audio-reconnect { inherit inputs; };
   listener = inputs.listener.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  disconnected = "ListenerDisconnected";
-  listenerStatusStream = pkgs.writeShellScript "listener-status-stream" ''
+  presentation = builtins.fromJSON (builtins.readFile ./listener-presentation.json);
+  listenerStream = request: pkgs.writeShellScript "listener-${lib.toLower request}-stream" ''
     while :; do
-      ${listener}/bin/listener Subscribe 2>/dev/null
-      printf '%s\n' ${lib.escapeShellArg disconnected}
-      ${pkgs.coreutils}/bin/sleep 1
+      ${listener}/bin/listener ${lib.escapeShellArg request} 2>/dev/null
+      printf '%s\n' ${lib.escapeShellArg presentation.stream.disconnected}
+      ${pkgs.coreutils}/bin/sleep ${toString presentation.stream.retrySeconds}
     done
   '';
-  listenerLevelWidget = pkgs.replaceVars ./noctalia-plugins/listener-level/level.luau {
-    STATUS_STREAM = toString listenerStatusStream;
-    DISCONNECTED = disconnected;
-  };
+  listenerLevelWidget = pkgs.replaceVars ./noctalia-plugins/listener-level/level.luau (
+    lib.mapAttrs (_: toString) presentation.bars // {
+      STATUS_STREAM = toString (listenerStream "Subscribe");
+      LEVEL_STREAM = toString (listenerStream "Levels");
+      DISCONNECTED = presentation.stream.disconnected;
+    }
+  );
 in
 lib.mkIf behavesAs.edge {
   home.packages = [ pkgs.libnotify ];

@@ -12,6 +12,6 @@
   { 65536 32 }
   { Default Listener 48000 Mono
     3840 15360 8 TwentyMilliseconds Voice Variable 5 Voice Automatic
-    Disabled Disabled 0 2 SyncEachPage Interrupt }
+    Disabled Disabled 0 2 SyncEachPage Interrupt 50 }
   @WORDING@
 }

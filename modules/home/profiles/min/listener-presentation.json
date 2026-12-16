@@ -1,0 +1,22 @@
+{
+  "keys": {
+    "Mod+Alt+V": "Recall",
+    "Mod+C": "Begin",
+    "Mod+Ctrl+C": "Cancel",
+    "Mod+V": "End"
+  },
+  "stream": {
+    "disconnected": "ListenerDisconnected",
+    "retrySeconds": 1
+  },
+  "bars": {
+    "barCount": 12,
+    "barWidth": 2,
+    "barGap": 2,
+    "labelGap": 6,
+    "minHeight": 2,
+    "maxHeight": 12,
+    "floorDb": -60,
+    "fill": "primary"
+  }
+}

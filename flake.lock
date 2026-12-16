@@ -3344,11 +3344,11 @@
         "base": "base_13"
       },
       "locked": {
-        "lastModified": 1797373905,
-        "narHash": "sha256-eMpunb0ZjoM7ruhdwJ0dUaPov26qEvEgNtvBQy5l9Uc=",
+        "lastModified": 1797393013,
+        "narHash": "sha256-aeSXvO20pEZ4AEHUlmPIxq+J2fb6GEr0QhPfO0w1WR4=",
         "owner": "LiGoldragon",
         "repo": "listener",
-        "rev": "d90588fae3e03bad68c1592e4d89d6406bb99f2f",
+        "rev": "2a5dbb7327e1331d452be82c28d32f6728a35180",
         "type": "github"
       },
       "original": {

@@ -3,10 +3,14 @@ let
   widget = ../../modules/home/profiles/min/noctalia-plugins/listener-level/level.luau;
   manifest = ../../modules/home/profiles/min/noctalia-plugins/listener-level/plugin.toml;
   sfwbar = ../../modules/home/profiles/min/sfwbar.nix;
-  rendered = pkgs.replaceVars widget {
+  presentation = builtins.fromJSON (
+    builtins.readFile ../../modules/home/profiles/min/listener-presentation.json
+  );
+  rendered = pkgs.replaceVars widget (pkgs.lib.mapAttrs (_: toString) presentation.bars // {
     STATUS_STREAM = "fixture-status-stream";
-    DISCONNECTED = "ListenerDisconnected";
-  };
+    LEVEL_STREAM = "fixture-level-stream";
+    DISCONNECTED = presentation.stream.disconnected;
+  });
 in
 pkgs.runCommand "listener-level-widget" { } ''
     set -eu
@@ -23,7 +27,8 @@ pkgs.runCommand "listener-level-widget" { } ''
   assert "panel" not in manifest
   sfwbar = pathlib.Path(sys.argv[2]).read_text()
   assert 'widget.listener-level.type = "criomos/listener-level:level";' in sfwbar
-  assert "/bin/listener Subscribe" in sfwbar
+  assert '(listenerStream "Subscribe")' in sfwbar
+  assert '(listenerStream "Levels")' in sfwbar
   assert "transcript-panel" not in sfwbar and "SOCAT" not in sfwbar
   PY
     touch "$out"

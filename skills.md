@@ -110,10 +110,9 @@ The daily STT path is Listener. The owning files are
 `modules/home/profiles/min/dictation.nix` and
 `modules/home/profiles/min/sfwbar.nix`.
 
-- `Mod+C` sends `listener 'Toggle'`: start recording, or finish the
-  current recording. `Mod+Ctrl+C` sends `listener 'Cancel'` and does not
-  deliver text. The former separate finish and recall keys are not bound;
-  `listener 'Recall'` remains an explicit action, not a read-only probe.
+- `Mod+C` begins recording and `Mod+V` ends it. `Mod+Ctrl+C` cancels
+  without delivering text. `Mod+Alt+V` hands over the last recorded text
+  again; it is an action, not a read-only probe.
 - `listener.service` starts the matched Listener Nexus/Translator pair.
   `~/.config/nexus/listener.datom` selects its place, with runtime and
   state in the XDG `nexus/listener` directories. Create seeds configuration
@@ -124,8 +123,9 @@ The daily STT path is Listener. The owning files are
   under Niri; a definite failure falls back to `wl-copy`. Focus may still
   change after the final check. `Copied` is the way to opt out of
   injection without opting out of clipboard delivery.
-- Noctalia consumes the ordinary `listener 'Subscribe'` stream. It shows
-  recording and pending jobs, not a microphone meter or transcript.
+- Noctalia uses the ordinary `Subscribe` stream for recording and pending
+  job status, and `Levels` for scrolling microphone bars. The bars are
+  flat outside recording. No transcript is shown.
 - Do not reintroduce Whisrs or the v0 Listener socket, transcript panel,
   environment overrides, or session-ID helpers.
 
