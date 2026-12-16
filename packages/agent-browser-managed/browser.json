@@ -2,6 +2,7 @@
   "codexEnvironment": ["XDG_RUNTIME_DIR"],
   "runtimeName": "criomos-agent-browser",
   "mcpArguments": ["mcp", "--tools", "core"],
+  "inheritedProxyEnvironmentSuffix": "_proxy",
   "homeSkillTargets": [".codex/skills/agent-browser/SKILL.md", ".claude/skills/agent-browser/SKILL.md"],
   "xdgSkillTarget": "opencode/skills/agent-browser/SKILL.md",
   "commands": [

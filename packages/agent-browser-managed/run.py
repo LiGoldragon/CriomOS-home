@@ -80,7 +80,12 @@ def owned_environment(root, policy, launcher, cli):
     home = private_directory(root / "home")
     profiles = private_directory(root / "profile")
     sockets = private_directory(root / "run")
-    environment = {key: value for key, value in os.environ.items() if not key.startswith("AGENT_BROWSER_")}
+    proxy_suffix = policy["inheritedProxyEnvironmentSuffix"]
+    environment = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith("AGENT_BROWSER_") and not key.casefold().endswith(proxy_suffix)
+    }
     if cli and os.environ.get("AGENT_BROWSER_SESSION"):
         environment["AGENT_BROWSER_SESSION"] = os.environ["AGENT_BROWSER_SESSION"]
     if os.environ.get("DISPLAY") and "XAUTHORITY" not in os.environ:
