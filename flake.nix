@@ -145,9 +145,10 @@
     # Flow 0.67.0 at its own place, v0670, beside every running version
     # (modules/home/profiles/min/flow-0670.nix). It follows no Home input.
     flow-0670.url = "github:LiGoldragon/flow";
-    # The AgentStack daemon and its matched clients, pinned as one Flow main
-    # release. The v0670 input above now supplies compatibility clients only.
+    # Keep the prior graph for inputs that follow it. Main's daemon and
+    # matched clients use the independent, already serving release.
     flow-0810.url = "github:LiGoldragon/flow/566af0e3cb3f3d7f7acf196fe3958f7b29cb5719";
+    flow-01042.url = "git+https://github.com/LiGoldragon/flow?ref=refs/heads/w4wf-harness-reset&rev=24c0c6ac75f2323fb2cd11a21b7c2b1b1f00e3ac";
     # flow-mcp for v0670's Claude threads, locked at 5ac537c (0.2.3), the
     # revision whose flow-mcp-signal Flow 0.67.0 serves and whose server Book
     # proved MCP-only send, receive and answer with (eulw). Only Book names
@@ -199,7 +200,7 @@
     # The Communication Nexus at its place
     # (modules/home/profiles/min/communication-nexus.nix). It builds with its
     # own pins: Home overrides none of its inputs.
-    communication-nexus.url = "github:LiGoldragon/communication-nexus/b0f042a550cd79d02aef60b28f82e3c41994acd7";
+    communication-nexus.url = "github:LiGoldragon/communication-nexus/3b3eb3b437969cdeea0ca44df0e82b77bcad075d";
 
     # The retired messenger prototype, kept only for the Field monitors that
     # still name its hm-* commands (off unless enabled). Flows send through

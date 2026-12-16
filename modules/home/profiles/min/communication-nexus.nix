@@ -104,6 +104,8 @@ in
     systemd.user.services.${cfg.unit} = {
       Unit = {
         Description = "Communication Nexus at ${cfg.place}";
+        # Leave the serving pair and its Held intake alone during Home switches.
+        X-SwitchMethod = "keep-old";
         After = [ places.unit ];
       };
       Service = {

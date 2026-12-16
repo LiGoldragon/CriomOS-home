@@ -3,7 +3,8 @@
   "releases": [
     {
       "version": "0.177.3",
-      "slug": "01773"
+      "slug": "01773",
+      "loginTarget": "default.target"
     },
     {
       "version": "0.177.4",

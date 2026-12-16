@@ -56,6 +56,25 @@ let
   q = lib.escapeShellArg;
   core = "${pkgs.coreutils}/bin";
   prerequisites = [ "${curriculum.unit}.service" ];
+  inherit (data) herdrLogin;
+  paneZsh = config.criomosHome.herdr.paneZsh;
+  herdrServer = pkgs.writeText herdrLogin.unit ''
+    [Unit]
+    Description=${herdrLogin.description}
+    After=${lib.concatStringsSep " " herdrLogin.after}
+
+    [Service]
+    Type=exec
+    ${lib.optionalString paneZsh.enable "Environment=ZDOTDIR=${paneZsh.directory}"}
+    ExecStart=${config.criomosHome.herdr.package}/bin/herdr server
+  '';
+  # A packaged unit lives in XDG data, outside sd-switch's generation scan.
+  # It has the transient unit's name: the running server keeps its panes,
+  # and a fresh graphical session with no transient uses the declared one.
+  herdrLoginUnits = pkgs.linkFarm "herdr-default-login-units" [
+    { name = "share/systemd/user/${herdrLogin.unit}"; path = herdrServer; }
+    { name = "share/systemd/user/${herdrLogin.target}.wants/${herdrLogin.unit}"; path = herdrServer; }
+  ];
   stableClients = pkgs.symlinkJoin {
     name = "flow-agent-stack-clients-${place}";
     paths = map (
@@ -77,6 +96,7 @@ in
       paneZsh.enable = data.herdrPaneZsh;
       onboarding = data.herdrOnboarding;
     };
+    systemd.user.packages = [ herdrLoginUnits ];
     criomosHome.nexusPlaces.places = [
       place
       data.candidatePlace
@@ -126,6 +146,8 @@ in
     systemd.user.services.${unit} = {
       Unit = {
         Description = "Flow Nexus at ${place}";
+        # Home adopts the executable already serving through the runtime drop-in.
+        X-SwitchMethod = "keep-old";
         Wants = prerequisites;
         After = prerequisites ++ [ config.criomosHome.nexusPlaces.unit ];
       };

@@ -37,7 +37,10 @@ let
               type = lib.types.listOf lib.types.str;
               default = [ ];
             };
-            herdr.paneZsh.enable = lib.mkEnableOption "fixture pane shell";
+            herdr.paneZsh = {
+              enable = lib.mkEnableOption "fixture pane shell";
+              directory = lib.mkOption { type = lib.types.str; default = "/home/fixture/.local/state/herdr-pane-zsh"; };
+            };
             herdr.onboarding = lib.mkOption {
               type = lib.types.nullOr lib.types.bool;
               default = null;
@@ -110,6 +113,9 @@ let
       };
 in
 assert !(basic.systemd.user.services ? ${unit});
+assert basic.systemd.user.packages == [ ];
+assert !(stack.systemd.user.services ? ${lib.removeSuffix ".service" data.herdrLogin.unit});
+assert builtins.length stack.systemd.user.packages == 1;
 assert basic.criomosHome.herdr.extraCodexExecutables == [ ];
 assert !basic.criomosHome.herdr.paneZsh.enable;
 assert basic.criomosHome.herdr.onboarding == null;
@@ -148,7 +154,7 @@ assert matching expectedBackups stack.criomosHome.ownedDirectories.absolute;
 assert !(matching "${state}/${data.place}/${data.storeBackup.directory}" stack.criomosHome.ownedDirectories.absolute);
 assert stack.xdg.configFile.${backupTmpfiles}.text == "d ${expectedBackups} 0700 - - -\n";
 assert lib.hasInfix (lib.escapeShellArg expectedBackups) stack.home.activation.flowAgentStackBindings.data;
-assert (svc.Unit.X-SwitchMethod or null) == null;
+assert (svc.Unit.X-SwitchMethod or null) == "keep-old";
 assert svc.Install.WantedBy == [ "default.target" ];
 assert stack.xdg.configFile."nexus/${data.clientSelector}".text == "{ ${data.place} }\n";
 assert
@@ -193,6 +199,10 @@ assert
   stack.criomosHome.flowHeartbeat.nexus.clientDirectory
   == "${state}/${data.place}/current/bin";
 pkgs.runCommand "flow-agent-stack" { } ''
+  units=${builtins.head stack.systemd.user.packages}/share/systemd/user
+  test "$units/${data.herdrLogin.unit}" -ef "$units/${data.herdrLogin.target}.wants/${data.herdrLogin.unit}"
+  grep -Fx 'ExecStart=${homeHerdr}/bin/herdr server' "$units/${data.herdrLogin.unit}"
+  grep -Fx 'Environment=ZDOTDIR=/home/fixture/.local/state/herdr-pane-zsh' "$units/${data.herdrLogin.unit}"
   test -x "${client}/bin/curriculum"
   test "$(readlink "${client}/bin/curriculum")" = "${curriculum.package}/bin/curriculum"
   grep -F -- 'exec ${state}/${data.place}/current/bin/flow "$@"' "${stack.criomosHome.flowCurrent.directory}/flow"

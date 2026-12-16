@@ -74,6 +74,9 @@ assert pkgs.stdenv.hostPlatform.system != "x86_64-linux" || (
   && pkgs.lib.hasSuffix "/bin/codex-shared-auth-readiness ${versions.codex01774.homeDirectory} ${approvedTarget}" (execPre sharedServices.${nextSharedUnit})
 );
 assert (linkedSideLane.Install.WantedBy or [ ]) == [ ];
+assert sharedConfiguration.xdg.configFile."systemd/user/default.target.d/${sharedUnit}.conf".text
+  == "[Unit]\nWants=${sharedUnit}.service\n";
+assert !(sharedConfiguration.xdg.configFile ? "systemd/user/default.target.d/${nextSharedUnit}.conf");
 assert (sharedServices.${nextSharedUnit}.Install.WantedBy or [ ]) == [ ];
 assert linkedSideLane == (ordinarySideLane // {
   Service = ordinarySideLane.Service // { inherit (linkedSideLane.Service) ExecStartPre; };

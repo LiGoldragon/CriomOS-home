@@ -21,6 +21,7 @@
   managedSettings ? { },
   sharedAuthLink ? null,
   install ? { WantedBy = [ "default.target" ]; },
+  loginTarget ? null,
 }:
 {
   config,
@@ -165,6 +166,14 @@ in
       file = "${codexHome}/config.toml";
       inherit declared;
       modes = declaredModes;
+    };
+    # Put the login dependency on the target. A wants symlink in the
+    # generation's unit directory would make sd-switch start an inactive lane.
+    xdg.configFile = lib.optionalAttrs (loginTarget != null) {
+      "systemd/user/${loginTarget}.d/${unit}.conf".text = ''
+        [Unit]
+        Wants=${unit}.service
+      '';
     };
     # keep-old: an activation leaves the app-server, and every Codex seat's
     # turn it runs, as it is; a changed unit takes effect at its next start (dp6u).

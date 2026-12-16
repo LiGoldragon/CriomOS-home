@@ -3,7 +3,7 @@
 let
   # Flow 0.67.0 at its own place, v0670, the same way.
   flow0670 = if inputs ? "flow-0670" then [ ./profiles/min/flow-0670.nix ] else [ ];
-  flowAgentStack = if inputs ? "flow-0810" then [ ./profiles/min/flow-agent-stack.nix ] else [ ];
+  flowAgentStack = if inputs ? "flow-01042" then [ ./profiles/min/flow-agent-stack.nix ] else [ ];
 in
 
 # homeModules.default — top aggregate for the CriomOS home profile.
