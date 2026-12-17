@@ -94,7 +94,7 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   [[ "$created" == Configuration.* ]]
   [[ "$created" == *'OpenAiRealtimeTranscription.{ 24000 100 100 }'* ]]
   [[ "$created" == *'gpt-live-transcribe'*'openai/api-key'* ]]
-  grep -Eq '^[[:space:]]+\[ realtime \]$' <<<"$created"
+  grep -Eq '^[[:space:]]+\[ openai-file \]$' <<<"$created"
   grep -Eq '^[[:space:]]+Pasted$' <<<"$created"
   grep -Eq '^[[:space:]]+Copied$' <<<"$created"
   [[ "$created" == *'Said.«No speech was heard in the audio.»'* ]]
@@ -102,6 +102,7 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   [[ "$created" == *"$XDG_STATE_HOME/nexus/listener/live"* ]]
   [[ "$created" == *'/bin/wl-copy'* ]]
   flat=$(tr '\n' ' ' <<<"$created" | tr -s ' ')
+  [[ "$flat" == *'openai-file OpenAiTranscription https://api.openai.com gpt-4o-transcribe openai/api-key en'* ]]
   [[ "$flat" == *'Pasted Copied AsRecorded'* ]]
   [[ "$flat" == *'SyncEachPage Interrupt 50 }'* ]]
   [[ "$(timeout 5 ${ordinary} End)" == 'Ended.Unchanged' ]]
