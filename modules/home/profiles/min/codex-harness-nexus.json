@@ -1,0 +1,18 @@
+{
+  "unit": "codex-harness-pair-070",
+  "version": "0.7.0",
+  "component": "codex-harness",
+  "launcher": "codex-harness-pair",
+  "metaClient": "codex-harness-meta",
+  "place": "main",
+  "configurationSocketSuffixes": [
+    "-meta",
+    "-translator",
+    "-meta-translator"
+  ],
+  "sessionsDirectory": "sessions",
+  "threadDatabase": "state_5.sqlite",
+  "subscriberCapacity": 256,
+  "restartDelay": "2s",
+  "startupTimeout": "30s"
+}
