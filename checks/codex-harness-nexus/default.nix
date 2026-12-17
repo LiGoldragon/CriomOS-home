@@ -69,7 +69,9 @@ let
   system = pkgs.stdenv.hostPlatform.system;
   inherit (inputs.codex-harness-nexus.packages.${system}) pair cli;
   service = enabled.systemd.user.services.${unit};
-  configure = lib.head (lib.splitString " " service.Service.ExecStartPost);
+  starts = lib.toList service.Service.ExecStart;
+  postStarts = lib.toList service.Service.ExecStartPost;
+  configure = lib.head (lib.splitString " " (lib.head postStarts));
   cliPath = "${cli}/bin";
 in
 assert !(disabled.systemd.user.services ? ${unit});
@@ -85,7 +87,9 @@ assert service.Install.WantedBy == [ "default.target" ];
 assert service.Service.Type == "exec";
 assert service.Service.UMask == "0077";
 assert service.Service.Restart == "on-failure";
-assert lib.hasPrefix "${pair}/bin/codex-harness-pair " service.Service.ExecStart;
+assert lib.length starts == 1;
+assert lib.length postStarts == 1;
+assert lib.hasPrefix "${pair}/bin/codex-harness-pair " (lib.head starts);
 assert custom.systemd.user.services.${unit}.Service.RestartSec == "4s";
 assert custom.systemd.user.services.${unit}.Service.TimeoutStartSec == "15s";
 assert custom.xdg.configFile."nexus/codex-harness.datom".text == "{ trial }\n";
