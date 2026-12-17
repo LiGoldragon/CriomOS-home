@@ -17,7 +17,8 @@ let
     };
   module = (profile true "Min").content;
   binds = module.programs.niri.settings.binds;
-  unit = module.systemd.user.services.listener.Service;
+  listenerUnit = module.systemd.user.services.listener;
+  unit = listenerUnit.Service;
   selector =
     pkgs.writeText "listener-fixture-selector"
       module.xdg.configFile."nexus/listener.datom".text;
@@ -54,6 +55,9 @@ assert assertion (
 assert assertion (
   !(unit ? EnvironmentFile) && listenerVersion == "1.5.0"
 ) "Listener must serve the exact v1 pair without the legacy environment file";
+assert assertion (
+  listenerUnit.Unit.X-SwitchMethod == "keep-old"
+) "The Home planner must keep the running Listener on declaration changes";
 pkgs.runCommand "listener-dictation-bindings" { } ''
   set -eEu -o pipefail
   umask 077
@@ -94,7 +98,7 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   [[ "$created" == Configuration.* ]]
   [[ "$created" == *'OpenAiRealtimeTranscription.{ 24000 100 100 }'* ]]
   [[ "$created" == *'gpt-live-transcribe'*'openai/api-key'* ]]
-  grep -Eq '^[[:space:]]+\[ openai-file \]$' <<<"$created"
+  grep -Eq '^[[:space:]]+\[ realtime-gpt-transcribe \]$' <<<"$created"
   grep -Eq '^[[:space:]]+Pasted$' <<<"$created"
   grep -Eq '^[[:space:]]+Copied$' <<<"$created"
   [[ "$created" == *'Said.«No speech was heard in the audio.»'* ]]
@@ -103,6 +107,10 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   [[ "$created" == *'/bin/wl-copy'* ]]
   flat=$(tr '\n' ' ' <<<"$created" | tr -s ' ')
   [[ "$flat" == *'openai-file OpenAiTranscription https://api.openai.com gpt-transcribe openai/api-key «» «Transcribe spoken English as dictated text.'* ]]
+  [[ "$flat" == *'realtime OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-live-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 30 }'* ]]
+  [[ "$flat" == *'realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 30 }'* ]]
+  [[ "$flat" == *'[ Mentci Criome CriomOS Lojix Psyche psychic Soma ]'* ]]
+  [[ "$flat" == *'{ -50 600 30 « » } 5 0 2 5'*'Default Listener 48000 Mono'* ]]
   [[ "$flat" == *'Pasted Copied AsRecorded'* ]]
   [[ "$flat" == *'SyncEachPage Interrupt 50 }'* ]]
   [[ "$(timeout 5 ${ordinary} End)" == 'Ended.Unchanged' ]]
@@ -119,6 +127,40 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   [[ "$reopened" == "$expected" ]]
   [[ "$(timeout 5 ${meta} Configure.RetranscriptionDelivery.Copied)" == 'Configured.RetranscriptionDelivery.Copied' ]]
   [[ "$(timeout 5 ${meta} Configuration)" == "$created" ]]
+
+  # Each order is a selection, not an implicit fallback.
+  select_backend() {
+    local name="$1"
+    [[ "$(timeout 5 ${meta} "Configure.Order.[ $name ]")" == "Configured.Order.[ $name ]" ]]
+    grep -Fx "  [ $name ]" <<<"$(timeout 5 ${meta} Configuration)"
+  }
+  select_backend realtime
+  select_backend realtime-gpt-transcribe
+  select_backend openai-file
+
+  # Recreate the incumbent's format-4 configuration, then apply the 30t1 owner
+  # changes to the existing Matrix. A Create-only seed cannot make them persist.
+  [[ "$(timeout 5 ${meta} Configure.RemoveBackend.realtime-gpt-transcribe)" == 'Configured.RemoveBackend.realtime-gpt-transcribe' ]]
+  [[ "$(timeout 5 ${meta} Configure.Reopenings.3)" == 'Configured.Reopenings.3' ]]
+  incumbent="$(timeout 5 ${meta} Configuration)"
+  [[ "$incumbent" != *'realtime-gpt-transcribe'* ]]
+  [[ "$(timeout 5 ${meta} 'Remember.{ 1797508800 «30t1 private history witness» }')" == Remembered.* ]]
+  remembered="$(timeout 5 ${ordinary} History)"
+  [[ "$remembered" == HistoryListed.*'30t1 private history witness'* ]]
+  stop_pair
+
+  start_pair
+  [[ "$(timeout 5 ${meta} Configuration)" == "$incumbent" ]]
+  [[ "$(timeout 5 ${ordinary} History)" == "$remembered" ]]
+  [[ "$(timeout 5 ${meta} 'Configure.Backend.{ realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe «openai/api-key» en «Write what I say, including every hesitation and restart.» 30 }')" == Configured.Backend.* ]]
+  [[ "$(timeout 5 ${meta} Configure.Reopenings.0)" == 'Configured.Reopenings.0' ]]
+  select_backend realtime-gpt-transcribe
+  [[ "$(timeout 5 ${meta} Configuration)" == "$created" ]]
+  stop_pair
+
+  start_pair
+  [[ "$(timeout 5 ${meta} Configuration)" == "$created" ]]
+  [[ "$(timeout 5 ${ordinary} History)" == "$remembered" ]]
   stop_pair
   touch "$out"
 ''

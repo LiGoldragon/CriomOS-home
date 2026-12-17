@@ -136,6 +136,7 @@ lib.mkIf (sizeAtLeast "Min" && behavesAs.edge) {
   systemd.user.services.listener = {
     Unit = {
       Description = "Listener Nexus and Translator";
+      X-SwitchMethod = "keep-old";
       After = [
         "graphical-session.target"
         "pipewire.service"
