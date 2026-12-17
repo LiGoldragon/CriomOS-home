@@ -113,7 +113,7 @@
     field-clj.inputs.nixpkgs.follows = "nixpkgs";
 
     # Listener — CriomOS speech-to-text runtime for the daily dictation path.
-    listener.url = "github:LiGoldragon/listener/b1fecde90552d10fd86a588f042c0b00705c60c2";
+    listener.url = "github:LiGoldragon/listener/752e60e8814c81f8164df1448370c35be1e1d8aa";
 
     # Harness owns parent-only flow identity claims and the user's
     # harness-daemon (the one-call usage snapshot). Home installs the pinned

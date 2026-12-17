@@ -53,7 +53,7 @@ assert assertion (
   ]
 ) "Listener must preserve session environment and journal Translator stderr";
 assert assertion (
-  !(unit ? EnvironmentFile) && listenerVersion == "1.5.0"
+  !(unit ? EnvironmentFile) && listenerVersion == "1.6.0"
 ) "Listener must serve the exact v1 pair without the legacy environment file";
 assert assertion (
   listenerUnit.Unit.X-SwitchMethod == "keep-old"
