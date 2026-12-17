@@ -4,6 +4,7 @@
   config,
   data,
   inputs,
+  lib,
   pkgs,
   ...
 }:
@@ -16,8 +17,8 @@ let
   };
   package = workspace.binaries cfg.packageName cfg.features;
   inherit (cfg) pair;
-  instance = config.criomosHome.curriculumInstances.${data.place};
-  pairRuntime = "%t/${builtins.dirOf instance.socket}";
+  configured = config.criomosHome.curriculumInstances.${data.place};
+  pairRuntime = "%t/${builtins.dirOf configured.socket}";
   pairState = "${config.xdg.stateHome}/nexus/${data.place}/${pair.stateSubdirectory}";
   state = "${config.xdg.stateHome}/${cfg.previousStateSubdirectory}";
   home = "${state}/${cfg.executionHome}";
@@ -25,35 +26,70 @@ let
   refresh = pkgs.writeScript "curriculum-pinned-refresh" (
     "#!${pkgs.python3.interpreter} -I\n" + builtins.readFile ./flow-agent-stack-curriculum-refresh.py
   );
+  authoredFrontMatter = source.outPath + "/${pair.authoredFrontMatter}";
+  settings = pkgs.writeText "curriculum-main-settings.datom" ''
+    [
+      PsycheRepository.«${instance.psychesRepository}»
+      MindContext.«${instance.mindContext}»
+      FieldContext.«${instance.fieldContext}»
+      RefreshProgram.«${instance.refreshProgram}»
+      RecordsDirectory.«${instance.recordsDirectory}»
+      RolesFile.Some.«${instance.rolesFile}»
+      ${builtins.readFile authoredFrontMatter}
+    ]
+  '';
+  deployment = pkgs.runCommand pair.deploymentFile { } ''
+    ${lib.getExe' package pair.deploymentCompiler} < ${settings} > "$out"
+  '';
+  core = "${pkgs.coreutils}/bin";
+  q = lib.escapeShellArg;
+  # The pair takes deployment only on first use. An existing Matrix and
+  # its deployment belong to the instance, not to Home's link generation.
+  seedDeployment = pkgs.writeShellScript "seed-curriculum-main-deployment" ''
+    set -eu
+    matrix=${q "${pairState}/${pair.matrixFile}"}
+    target=${q "${pairState}/${pair.deploymentFile}"}
+    if [ -e "$matrix" ] || [ -L "$matrix" ]; then
+      exit 0
+    fi
+    if [ -L "$target" ] && [ "$(${core}/readlink -- "$target")" = ${q (toString deployment)} ]; then
+      exit 0
+    fi
+    ${core}/mkdir -m 0700 -p -- ${q pairState}
+    exec ${core}/ln -sT -- ${q (toString deployment)} "$target"
+  '';
+  instance = {
+    inherit package;
+    command = [
+      "${package}/bin/curriculum-pair"
+      (builtins.toJSON "{ ${data.place} ${pairRuntime} ${pairState} }")
+      "${package}/bin/curriculum-nexus"
+      "${package}/bin/curriculum-translator"
+      (toString pair.frameDeadlineMilliseconds)
+      (toString pair.frameCapacityBytes)
+      (toString pair.retryDelayMilliseconds)
+      (toString pair.textNodeLimit)
+      (toString pair.textDepthLimit)
+    ];
+    contextEnvironment.CURRICULUM_CONTEXT_LAYOUT = toString pair.contextLayout;
+    runtimeHome = "nexus/${data.place}/${cfg.runtimeSubdirectory}";
+    psychesRepository = context "psyche";
+    mindContext = context "mind";
+    fieldContext = context "field";
+    refreshProgram = "${refresh}";
+    rolesFile = "${inputs.${cfg.rolesInput}}/${cfg.rolesFile}";
+    recordsDirectory = "${config.home.homeDirectory}/${cfg.recordsDirectory}";
+    workingDirectory = home;
+    environment = {
+      HOME = home;
+      XDG_CONFIG_HOME = state;
+      XDG_STATE_HOME = state;
+      CURRICULUM_B_REFRESH_DATA = "${state}/${cfg.selector}";
+      CURRICULUM_B_REFRESH_SHA = cfg.selectorSha256;
+      CURRICULUM_B_TRACK_MAIN = builtins.toJSON cfg.trackMain;
+    };
+  };
 in
 {
-  inherit package;
-  command = [
-    "${package}/bin/curriculum-pair"
-    (builtins.toJSON "{ ${data.place} ${pairRuntime} ${pairState} }")
-    "${package}/bin/curriculum-nexus"
-    "${package}/bin/curriculum-translator"
-    (toString pair.frameDeadlineMilliseconds)
-    (toString pair.frameCapacityBytes)
-    (toString pair.retryDelayMilliseconds)
-    (toString pair.textNodeLimit)
-    (toString pair.textDepthLimit)
-  ];
-  contextEnvironment.CURRICULUM_CONTEXT_LAYOUT = toString pair.contextLayout;
-  runtimeHome = "nexus/${data.place}/${cfg.runtimeSubdirectory}";
-  psychesRepository = context "psyche";
-  mindContext = context "mind";
-  fieldContext = context "field";
-  refreshProgram = "${refresh}";
-  rolesFile = "${inputs.${cfg.rolesInput}}/${cfg.rolesFile}";
-  recordsDirectory = "${config.home.homeDirectory}/${cfg.recordsDirectory}";
-  workingDirectory = home;
-  environment = {
-    HOME = home;
-    XDG_CONFIG_HOME = state;
-    XDG_STATE_HOME = state;
-    CURRICULUM_B_REFRESH_DATA = "${state}/${cfg.selector}";
-    CURRICULUM_B_REFRESH_SHA = cfg.selectorSha256;
-    CURRICULUM_B_TRACK_MAIN = builtins.toJSON cfg.trackMain;
-  };
+  inherit instance authoredFrontMatter seedDeployment;
 }

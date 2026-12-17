@@ -48,6 +48,11 @@
     ],
     "pair": {
       "stateSubdirectory": "curriculum-0.4.5",
+      "matrixFile": "curriculum.matrix",
+      "deploymentFile": "curriculum.deployment",
+      "deploymentCompiler": "curriculum-compile-deployment",
+      "authoredFrontMatter": "reference/front-matter.datom",
+      "frontMatterFile": "curriculum-front-matter.datom",
       "contextLayout": 2,
       "frameDeadlineMilliseconds": 10000,
       "frameCapacityBytes": 8388608,

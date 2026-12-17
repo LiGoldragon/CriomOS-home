@@ -59,7 +59,7 @@
     curriculum-source.url = "github:LiGoldragon/Curriculum";
 
     # Stable Flow's private Curriculum; pinned independently of the shared service.
-    curriculum-main.url = "github:LiGoldragon/Curriculum/92f4fdcdf40d237d9ae4df352b6f6f935d98537c";
+    curriculum-main.url = "github:LiGoldragon/Curriculum/36e00c97e6bc12175847024040527dff1b8bbcc0";
 
     # Field monitoring script sources (modules/home/profiles/min/field-monitoring.nix).
     # core-checkup is pinned to the revision the hand-made unit ran; the Field

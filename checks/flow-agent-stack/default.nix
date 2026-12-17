@@ -85,6 +85,11 @@ let
   previous = "${state}/${data.previousPlace}";
   pre = strings svc.Service.ExecStartPre;
   curriculum = stack.criomosHome.curriculumInstances.${data.place};
+  curriculumService = stack.systemd.user.services.${curriculum.unit};
+  curriculumPre = lib.toList curriculumService.Service.ExecStartPre;
+  frontMatterFile = "nexus/${data.place}/${data.curriculum.pair.frontMatterFile}";
+  frontMatter = stack.xdg.configFile.${frontMatterFile}.source;
+  curriculumSource = inputs.${data.curriculum.packageInput};
   resolver = pkgs.callPackage ../../packages/curriculum-resolver-deployment { inherit inputs; };
   client = stack.criomosHome.curriculum.client;
   hasResolver = packages: lib.any (package: package.outPath == resolver.outPath) packages;
@@ -173,6 +178,8 @@ assert curriculum.contextEnvironment == {
   CURRICULUM_CONTEXT_LAYOUT = toString data.curriculum.pair.contextLayout;
 };
 assert !(stack.systemd.user.services.${curriculum.unit}.Service ? RuntimeDirectory);
+assert lib.length curriculumPre == 1;
+assert !(basic.xdg.configFile ? ${frontMatterFile});
 assert hasResolver basic.home.packages;
 assert !(hasResolver stack.home.packages);
 assert lib.elem client stack.home.packages;
@@ -203,6 +210,11 @@ pkgs.runCommand "flow-agent-stack" { } ''
   test "$units/${data.herdrLogin.unit}" -ef "$units/${data.herdrLogin.target}.wants/${data.herdrLogin.unit}"
   grep -Fx 'ExecStart=${homeHerdr}/bin/herdr server' "$units/${data.herdrLogin.unit}"
   grep -Fx 'Environment=ZDOTDIR=/home/fixture/.local/state/herdr-pane-zsh' "$units/${data.herdrLogin.unit}"
+  for binary in curriculum-pair curriculum-nexus curriculum-translator curriculum-meta ${data.curriculum.pair.deploymentCompiler}; do
+    test -x "${curriculum.package}/bin/$binary"
+  done
+  test -x "${lib.head curriculumPre}"
+  cmp ${frontMatter} ${curriculumSource.outPath}/${data.curriculum.pair.authoredFrontMatter}
   test -x "${client}/bin/curriculum"
   test "$(readlink "${client}/bin/curriculum")" = "${curriculum.package}/bin/curriculum"
   grep -F -- 'exec ${state}/${data.place}/current/bin/flow "$@"' "${stack.criomosHome.flowCurrent.directory}/flow"

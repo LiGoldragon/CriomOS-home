@@ -101,7 +101,11 @@ in
       place
       data.candidatePlace
     ];
-    criomosHome.curriculumInstances.${place} = privateCurriculum;
+    criomosHome.curriculumInstances.${place} = privateCurriculum.instance;
+    systemd.user.services.${curriculum.unit}.Service.ExecStartPre =
+      toString privateCurriculum.seedDeployment;
+    xdg.configFile."nexus/${place}/${data.curriculum.pair.frontMatterFile}".source =
+      privateCurriculum.authoredFrontMatter;
     criomosHome.curriculum.client = pkgs.runCommand "curriculum-${place}-client" { } ''
       mkdir -p "$out/bin"
       ln -s ${curriculum.package}/bin/${ordinaryClient.executable} "$out/bin/${ordinaryClient.executable}"
