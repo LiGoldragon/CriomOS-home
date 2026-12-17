@@ -92,7 +92,6 @@ mkMerge [
       enable = true;
       package = pkgs.obs-studio;
       plugins = with pkgs.obs-studio-plugins; [
-        droidcam-obs
         wlrobs
         obs-pipewire-audio-capture
         # advanced-scene-switcher # TODO broken.build
