@@ -102,7 +102,7 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   [[ "$created" == *"$XDG_STATE_HOME/nexus/listener/live"* ]]
   [[ "$created" == *'/bin/wl-copy'* ]]
   flat=$(tr '\n' ' ' <<<"$created" | tr -s ' ')
-  [[ "$flat" == *'openai-file OpenAiTranscription https://api.openai.com gpt-4o-transcribe openai/api-key en'* ]]
+  [[ "$flat" == *'openai-file OpenAiTranscription https://api.openai.com gpt-transcribe openai/api-key «» «Transcribe spoken English as dictated text.'* ]]
   [[ "$flat" == *'Pasted Copied AsRecorded'* ]]
   [[ "$flat" == *'SyncEachPage Interrupt 50 }'* ]]
   [[ "$(timeout 5 ${ordinary} End)" == 'Ended.Unchanged' ]]

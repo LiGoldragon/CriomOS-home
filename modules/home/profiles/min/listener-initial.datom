@@ -3,8 +3,8 @@
       «wss://api.openai.com/v1/realtime?intent=transcription» gpt-live-transcribe
       «openai/api-key» en «Write what I say, including every hesitation and restart.» 30 }
     { openai-file OpenAiTranscription
-      https://api.openai.com gpt-4o-transcribe
-      «openai/api-key» en «Transcribe spoken English as dictated text. Preserve technical names, product names, and acronyms exactly when spoken. Do not translate.» 600 } ]
+      https://api.openai.com gpt-transcribe
+      «openai/api-key» «» «Transcribe spoken English as dictated text. Preserve technical names, product names, and acronyms exactly when spoken. Do not translate.» 600 } ]
   [ openai-file ]
   Pasted @RETRANSCRIPTION_DELIVERY@ AsRecorded Forever Forever
   [ Mentci Criome CriomOS Lojix Psyche psychic Soma ]
