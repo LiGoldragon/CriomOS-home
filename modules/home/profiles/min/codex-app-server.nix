@@ -1,6 +1,6 @@
 # A Codex app-server of one version, as flow-nexus-place.nix is a Flow
-# Nexus of one: `version` is the dotted release (0.174.0), `slug` the same
-# without its dots (0174). Each declared version is its own unit, its own
+# Nexus of one: `version` is the dotted release (0.177.3), `slug` the same
+# without its dots (01773). Each declared version is its own unit, its own
 # CODEX_HOME and its own control socket, built from its own release manifest
 # (owned-agents/codex/releases/<version>.json), so a newer release adds a
 # version beside the running ones and changes none of them. A version's

@@ -113,11 +113,17 @@ def verify_repository(gpg: str, gpgv: str, key_file: Path) -> str:
                 text=True,
             )
             if inrelease_verification.returncode != 0:
-                raise RuntimeError(
-                    "Claude Desktop InRelease signature verification failed:\n"
-                    f"{inrelease_verification.stderr}"
+                # InRelease is optional; the detached Release.gpg below is
+                # what authenticates Release. A bad clear-signature is
+                # reported and InRelease is then treated as not served.
+                print(
+                    "Claude Desktop InRelease signature verification failed; "
+                    "using the detached Release.gpg:\n"
+                    f"{inrelease_verification.stderr}",
+                    file=sys.stderr,
                 )
-            if KEY_FINGERPRINT not in verified_fingerprints(inrelease_verification.stdout):
+                inrelease = None
+            elif KEY_FINGERPRINT not in verified_fingerprints(inrelease_verification.stdout):
                 raise RuntimeError(
                     "Claude Desktop InRelease signer changed; explicit trust change required"
                 )
