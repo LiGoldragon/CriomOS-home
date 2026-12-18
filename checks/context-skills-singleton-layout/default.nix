@@ -35,12 +35,15 @@ MODULE
   printf '%s\n' --- 'visibility: skill' --- 'flat full body' > "$valid/knowledge/method_1.2.3.md"
   printf '%s\n' --- 'visibility: skill' --- 'flat span body' > "$valid/knowledge/method_0-1.md"
   printf '%s\n' --- 'visibility: skill' --- 'flat all body' > "$valid/knowledge/method_all.md"
+  printf '%s\n' --- 'visibility: legacy-harness' --- 'legacy harness body' > "$valid/knowledge/compat_1.0.0.md"
+  printf '%s\n' --- 'visibility: legacy-harness' --- 'ineligible legacy harness body' > "$valid/intent/compat_1.0.0.md"
   printf '%s\n' --- 'visibility: start' --- 'hidden flat body' > "$valid/knowledge/start_1.2.3.md"
   printf '%s\n' --- 'visibility: skill' --- 'legacy role body' > "$valid/role/book-reader.md"
   printf '%s\n' --- 'visibility: skill' --- 'versioned role body' > "$valid/role/book-reader_1.md"
 
   bb "$generator" "$TMPDIR/out" "$valid=revision-one"
   cat > "$TMPDIR/expected-modules" <<'EXPECTED'
+knowledge:compat:1.0.0 revision-one knowledge/compat_1.0.0.md
 knowledge:method:0-1 revision-one knowledge/method_0-1.md
 knowledge:method:1.2.3 revision-one knowledge/method_1.2.3.md
 knowledge:method:all revision-one knowledge/method_all.md
@@ -64,6 +67,8 @@ EXPECTED
   grep -F 'procedure body' "$TMPDIR/out/.pi/skills/role:book-reader-procedure:0/SKILL.md"
   for harness in .agents .claude .opencode .pi; do
     grep -Fx 'flat full body' "$TMPDIR/out/$harness/skills/knowledge:method:1.2.3/SKILL.md"
+    grep -Fx 'legacy harness body' "$TMPDIR/out/$harness/skills/knowledge:compat:1.0.0/SKILL.md"
+    test ! -e "$TMPDIR/out/$harness/skills/intent:compat:1.0.0"
   done
   grep -Fx 'legacy role body' "$TMPDIR/out/.agents/skills/role:book-reader/SKILL.md"
   grep -Fx 'versioned role body' "$TMPDIR/out/.agents/skills/role:book-reader:1/SKILL.md"
@@ -153,6 +158,16 @@ EXPECTED
   mkdir -p "$bad_visibility/knowledge/invalid"
   printf '%s\n' --- 'visibility: skill' 'visibility: start' --- body > "$bad_visibility/knowledge/invalid/0.md"
   expect_failure bad-visibility "$bad_visibility" 'invalid visibility in knowledge:invalid:0:'
+
+  mixed_visibility="$TMPDIR/mixed-visibility"
+  mkdir -p "$mixed_visibility/knowledge"
+  printf '%s\n' --- 'visibility: skill' 'visibility: legacy-harness' --- body > "$mixed_visibility/knowledge/invalid_0.md"
+  expect_failure mixed-visibility "$mixed_visibility" 'invalid visibility in knowledge:invalid:0:'
+
+  duplicate_visibility="$TMPDIR/duplicate-visibility"
+  mkdir -p "$duplicate_visibility/knowledge"
+  printf '%s\n' --- 'visibility: legacy-harness' 'visibility: legacy-harness' --- body > "$duplicate_visibility/knowledge/invalid_0.md"
+  expect_failure duplicate-visibility "$duplicate_visibility" 'invalid visibility in knowledge:invalid:0:'
 
   duplicate="$TMPDIR/duplicate"
   mkdir -p "$duplicate/vision/nexus"

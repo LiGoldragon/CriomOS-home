@@ -1,8 +1,10 @@
 # Context skill reconciliation
 
-The source writer projects explicit `visibility: skill` on knowledge, vision,
-role and state modules. The four targets are `.agents/skills` (Codex),
-`.claude/skills`, `.opencode/skills` and `.pi/skills`. The retired
+The source writer projects knowledge, vision, role and state modules with a
+single `visibility: skill` or `visibility: legacy-harness` declaration.
+`visibility: start` does not project a skill. The four targets are
+`.agents/skills` (Codex), `.claude/skills`, `.opencode/skills` and
+`.pi/skills`. The retired
 `.codex/skills` root may be read for cleanup; it is never written.
 `.codex/agents` is out of scope.
 

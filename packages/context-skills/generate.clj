@@ -27,10 +27,12 @@
 (defn visible-skill? [{:keys [name body]}]
   (let [values (->> (some-> (header body) str/split-lines)
                     (keep #(some-> (re-matches #"visibility:(.*)" %) second str/trim)))
+        value (first values)
+        skill? (#{"skill" "legacy-harness"} value)
         kind (first (str/split name #":" 2))]
-    (when-not (or (empty? values) (= ["start"] values) (= ["skill"] values))
+    (when-not (or (empty? values) (and (nil? (next values)) (or (= "start" value) skill?)))
       (fail "invalid visibility in " name ": " (pr-str values)))
-    (and (= ["skill"] values) (#{"knowledge" "vision" "role" "state"} kind))))
+    (and skill? (#{"knowledge" "vision" "role" "state"} kind))))
 
 (defn user-only? [body]
   (boolean (some #(= "user-only: true" (str/trim %))
