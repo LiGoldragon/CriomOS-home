@@ -634,7 +634,6 @@
           noctalia-settings-composition = checkPkgs.callPackage ./checks/noctalia-settings-composition {
             inherit inputs;
           };
-          nix-profile-compatibility = checkPkgs.callPackage ./checks/nix-profile-compatibility { };
           home-profile-absence = checkPkgs.callPackage ./checks/home-profile-absence {
             inherit inputs;
           };

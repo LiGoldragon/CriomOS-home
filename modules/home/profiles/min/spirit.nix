@@ -42,7 +42,7 @@ let
   # The agent daemon resolves its own provider credential at runtime. No secret
   # value is embedded in this Nix configuration.
   agentServicePath = lib.concatStringsSep ":" [
-    "${config.home.homeDirectory}/.nix-profile/bin"
+    "${config.home.profileDirectory}/bin"
     "/run/current-system/sw/bin"
     "/run/wrappers/bin"
   ];

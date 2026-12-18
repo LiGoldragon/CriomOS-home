@@ -67,7 +67,7 @@ let
     };
     commands = {
       flow = flowClient;
-      claude = "${home}/.nix-profile/bin/claude";
+      claude = "${config.home.profileDirectory}/bin/claude";
       journalctl = [
         "/run/current-system/sw/bin/journalctl"
         "--user"
@@ -149,7 +149,7 @@ let
       pathPrepend = [
         "${helperBin}/bin"
         "${home}/.local/bin"
-        "${home}/.nix-profile/bin"
+        "${config.home.profileDirectory}/bin"
         "/run/current-system/sw/bin"
       ];
     };
