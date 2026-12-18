@@ -1,0 +1,9 @@
+{
+  "deploymentMarkers": ["lojix", "LOJIX"],
+  "flowAddresses": {
+    "file": "modules/home/profiles/min/default.nix",
+    "openList": "addresses = [",
+    "closeList": "];",
+    "literalPattern": "\"\\{ (Psyche|Mind|Field) [A-Za-z0-9]+ (Astra|Luna|Sol|Terra) \\}\""
+  }
+}
