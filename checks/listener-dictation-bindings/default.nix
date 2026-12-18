@@ -110,7 +110,7 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   [[ "$flat" == *'realtime OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-live-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 30 }'* ]]
   [[ "$flat" == *'realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 180 }'* ]]
   [[ "$flat" == *'[ Mentci Criome CriomOS Lojix Psyche psychic Soma ]'* ]]
-  [[ "$flat" == *'{ -50 86400000 86400 « » } 5 0 2 5'*'Default Listener 48000 Mono'* ]]
+  [[ "$flat" == *'{ -50 86399999 86400 « » } 5 0 2 5'*'Default Listener 48000 Mono'* ]]
   [[ "$flat" == *'Pasted Copied AsRecorded'* ]]
   [[ "$flat" == *'SyncEachPage Interrupt 50 }'* ]]
   [[ "$(timeout 5 ${ordinary} End)" == 'Ended.Unchanged' ]]
@@ -157,7 +157,7 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   [[ "$(timeout 5 ${meta} 'Configure.Backend.{ realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe «openai/api-key» en «Write what I say, including every hesitation and restart.» 180 }')" == Configured.Backend.* ]]
   [[ "$(timeout 5 ${meta} Configure.Reopenings.0)" == 'Configured.Reopenings.0' ]]
   select_backend realtime-gpt-transcribe
-  [[ "$(timeout 5 ${meta} 'Configure.Segmenting.{ -50 86400000 86400 « » }')" == 'Configured.Segmenting.{ -50 86400000 86400 « » }' ]]
+  [[ "$(timeout 5 ${meta} 'Configure.Segmenting.{ -50 86399999 86400 « » }')" == 'Configured.Segmenting.{ -50 86399999 86400 « » }' ]]
   [[ "$(timeout 5 ${meta} Configuration)" == "$created" ]]
   stop_pair
 

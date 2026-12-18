@@ -13,7 +13,7 @@
   [ Mentci Criome CriomOS Lojix Psyche psychic Soma ]
   32 Default 50
   @PASTE@ @COPY@ @SECRET@
-  «%STATE%/audio» «%STATE%/live» { -50 86400000 86400 « » } 5 0 2 5
+  «%STATE%/audio» «%STATE%/live» { -50 86399999 86400 « » } 5 0 2 5
   { 65536 32 }
   { Default Listener 48000 Mono
     3840 15360 8 TwentyMilliseconds Voice Variable 5 Voice Automatic
