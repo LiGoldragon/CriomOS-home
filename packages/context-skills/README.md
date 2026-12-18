@@ -6,11 +6,11 @@ role and state modules. The four targets are `.agents/skills` (Codex),
 `.codex/skills` root may be read for cleanup; it is never written.
 `.codex/agents` is out of scope.
 
-The source adapter reads legacy `kind/topic/N.md` (including spans and
-`all`), legacy `role/topic.md`, nested `kind/topic/N.M.R.md`, and root
-`kind:topic:N.M.R.md`. It preserves the published skill spelling and actual
-source path. For duplicate detection, `N` and `N.0.0` are one identity,
-as are nested and root files for the same full version.
+The source adapter reads `kind/topic/version.md`, `kind/topic_version.md`,
+root `kind:topic:N.M.R.md`, and legacy `role/topic.md`. The first two forms
+accept full versions, single integers, spans, and `all`. The adapter
+preserves the published skill spelling and actual source path. Duplicate
+detection spans all layouts and treats `N` and `N.0.0` as one identity.
 
 A new workspace can use the package defaults. An existing override must keep
 its source routes, custody checks, lock, and ownership record. Deploying only

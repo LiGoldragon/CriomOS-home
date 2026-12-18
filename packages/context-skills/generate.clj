@@ -123,6 +123,12 @@
       (fail "invalid flat module name: " file))
     (identify-module kind topic version file (.getName file) revision)))
 
+(defn kind-flat-module [kind file revision]
+  (let [stem (module-stem file)
+        [_ topic version] (re-matches #"([^_]+)_([^_]+)" stem)]
+    (when-not version (fail "invalid kind-flat module name: " file))
+    (identify-module kind topic version file (str kind "/" (.getName file)) revision)))
+
 (defn singleton-modules [kind topic-dir revision]
   (let [topic (.getName topic-dir)]
     (when-not (and (.isDirectory topic-dir) (not (symbolic-link? topic-dir)))
@@ -144,9 +150,14 @@
               (fail "not a module kind directory: " kind-dir))
             (mapcat
               (fn [entry]
-                (if (and (= kind "role") (.isFile entry))
+                (cond
+                  (and (not (.isDirectory entry)) (str/includes? (.getName entry) "_"))
+                  [(kind-flat-module kind entry revision)]
+
+                  (and (= kind "role") (.isFile entry))
                   [(legacy-role-module entry revision)]
-                  (singleton-modules kind entry revision)))
+
+                  :else (singleton-modules kind entry revision)))
               (sort-by #(.getName %) (.listFiles kind-dir)))))))
     module-types))
 
