@@ -108,9 +108,9 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   flat=$(tr '\n' ' ' <<<"$created" | tr -s ' ')
   [[ "$flat" == *'openai-file OpenAiTranscription https://api.openai.com gpt-transcribe openai/api-key «» «Transcribe spoken English as dictated text.'* ]]
   [[ "$flat" == *'realtime OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-live-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 30 }'* ]]
-  [[ "$flat" == *'realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 30 }'* ]]
+  [[ "$flat" == *'realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 180 }'* ]]
   [[ "$flat" == *'[ Mentci Criome CriomOS Lojix Psyche psychic Soma ]'* ]]
-  [[ "$flat" == *'{ -50 600 30 « » } 5 0 2 5'*'Default Listener 48000 Mono'* ]]
+  [[ "$flat" == *'{ -50 86400000 86400 « » } 5 0 2 5'*'Default Listener 48000 Mono'* ]]
   [[ "$flat" == *'Pasted Copied AsRecorded'* ]]
   [[ "$flat" == *'SyncEachPage Interrupt 50 }'* ]]
   [[ "$(timeout 5 ${ordinary} End)" == 'Ended.Unchanged' ]]
@@ -139,9 +139,11 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   select_backend openai-file
 
   # Recreate the incumbent's format-4 configuration, then apply the 30t1 owner
-  # changes to the existing Matrix. A Create-only seed cannot make them persist.
+  # selection and whole-turn owner changes to the existing Matrix. A Create-only
+  # seed cannot make them persist.
   [[ "$(timeout 5 ${meta} Configure.RemoveBackend.realtime-gpt-transcribe)" == 'Configured.RemoveBackend.realtime-gpt-transcribe' ]]
   [[ "$(timeout 5 ${meta} Configure.Reopenings.3)" == 'Configured.Reopenings.3' ]]
+  [[ "$(timeout 5 ${meta} 'Configure.Segmenting.{ -50 600 30 « » }')" == 'Configured.Segmenting.{ -50 600 30 « » }' ]]
   incumbent="$(timeout 5 ${meta} Configuration)"
   [[ "$incumbent" != *'realtime-gpt-transcribe'* ]]
   [[ "$(timeout 5 ${meta} 'Remember.{ 1797508800 «30t1 private history witness» }')" == Remembered.* ]]
@@ -152,9 +154,10 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   start_pair
   [[ "$(timeout 5 ${meta} Configuration)" == "$incumbent" ]]
   [[ "$(timeout 5 ${ordinary} History)" == "$remembered" ]]
-  [[ "$(timeout 5 ${meta} 'Configure.Backend.{ realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe «openai/api-key» en «Write what I say, including every hesitation and restart.» 30 }')" == Configured.Backend.* ]]
+  [[ "$(timeout 5 ${meta} 'Configure.Backend.{ realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe «openai/api-key» en «Write what I say, including every hesitation and restart.» 180 }')" == Configured.Backend.* ]]
   [[ "$(timeout 5 ${meta} Configure.Reopenings.0)" == 'Configured.Reopenings.0' ]]
   select_backend realtime-gpt-transcribe
+  [[ "$(timeout 5 ${meta} 'Configure.Segmenting.{ -50 86400000 86400 « » }')" == 'Configured.Segmenting.{ -50 86400000 86400 « » }' ]]
   [[ "$(timeout 5 ${meta} Configuration)" == "$created" ]]
   stop_pair
 
