@@ -49,7 +49,10 @@ assert replica.systemd.user.services == { };
 assert other.systemd.user.services == { };
 assert builtins.elem master.criomos.unison.package master.home.packages;
 assert !(builtins.elem master.criomos.unison.package replica.home.packages);
-assert !(builtins.any (name: pkgs.lib.hasInfix "/.unison/" name || pkgs.lib.hasPrefix ".unison/" name) (builtins.attrNames replica.home.file));
+assert
+  !(builtins.any (name: pkgs.lib.hasInfix "/.unison/" name || pkgs.lib.hasPrefix ".unison/" name) (
+    builtins.attrNames replica.home.file
+  ));
 assert builtins.all (
   configuration: !(builtins.tryEval configuration.home.homeDirectory).success
 ) invalidHomes;
@@ -77,8 +80,13 @@ pkgs.runCommand "unison-user-module-contract"
     grep -F -- '-oBatchMode=yes' ${profile}
     grep -F -- '-oIdentityAgent=SSH_AUTH_SOCK' ${profile}
     grep -F -- '-oStrictHostKeyChecking=yes' ${profile}
-    grep -Fx 'ignore = Name target' ${profile}
-    grep -Fx 'ignore = Name target-*' ${profile}
+    grep -Fx 'ignore = Regex (.*/)?target(-[^/]*)?/.*' ${profile}
+    grep -Fx 'nodeletionpartial = Name {target,target-*} -> /home/example/code' ${profile}
+    grep -Fx 'nodeletionpartial = Name {target,target-*} -> ssh://example@replica.cluster.example//home/example/code' ${profile}
+    if grep -Fx -e 'ignore = Name target' -e 'ignore = Name target-*' ${profile}; then
+      echo 'Unison must not exclude source files by target basename' >&2
+      exit 1
+    fi
     grep -Fx 'ignore = Name result' ${profile}
     grep -Fx 'ignore = Name result-*' ${profile}
     grep -Fx 'ignore = Name .direnv' ${profile}

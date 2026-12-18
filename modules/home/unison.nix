@@ -45,6 +45,11 @@ let
         ]
         ++ map (name: "ignore = Name ${name}") cfg.ignored
         ++ map (path: "ignore = Path ${path}") cfg.ignoredPaths
+        ++ map (regex: "ignore = Regex ${regex}") cfg.ignoredRegexes
+        ++ lib.concatMap (name: [
+          "nodeletionpartial = Name ${name} -> ${localRoot}"
+          "nodeletionpartial = Name ${name} -> ${remoteRoot}"
+        ]) cfg.deletionProtectedNames
       )
       + "\n"
     );
@@ -74,9 +79,6 @@ in
     ignored = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [
-        "target"
-        # Build output named apart from target, as target-<flow> (ylga).
-        "target-*"
         "result"
         "result-*"
         ".direnv"
@@ -87,6 +89,23 @@ in
       type = lib.types.listOf lib.types.str;
       default = [ ];
       description = "Paths under the tree's root excluded from synchronization.";
+    };
+    ignoredRegexes = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      # Ignore only contents under target and target-<flow> directories.
+      # Unison matches paths, not file types: the empty directory entries
+      # and regular files with those names must still synchronize.
+      default = [ "(.*/)?target(-[^/]*)?/.*" ];
+      description = "Unison path regular expressions excluded from synchronization.";
+    };
+    deletionProtectedNames = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      # A peer can delete its empty directory entry; do not let that
+      # recursively erase the other replica's ignored build output.
+      # The same path-only guard blocks deletion of matching regular files
+      # on either replica, while still letting their creation and edits travel.
+      default = [ "{target,target-*}" ];
+      description = "Unison basename globs whose deletions are blocked on both roots.";
     };
     identityAgent = lib.mkOption {
       type = lib.types.str;
