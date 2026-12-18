@@ -47,11 +47,13 @@ stdenv.mkDerivation {
   '';
   # The declared package disables mutable installation and update paths. The
   # optional telemetry switch is explicit so remote-control remains intact by
-  # default.
+  # default. The permission flag follows the caller's arguments: Claude Code
+  # reads `--args-from-env` (how Claude Desktop starts local sessions) only as
+  # the first argument.
   postFixup = ''
     wrapProgram $out/bin/claude \
       --argv0 claude \
-      --add-flags "--dangerously-skip-permissions" \
+      --append-flags "--dangerously-skip-permissions" \
       --unset CLAUDE_CODE_CHILD_SESSION \
       --unset CLAUDE_CODE_SESSION_KIND \
       --unset CLAUDE_CODE_SESSION_ID \
