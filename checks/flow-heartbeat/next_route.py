@@ -1,48 +1,50 @@
-"""Exercise the installed watcher logic with the declared route and journal format."""
+"""The outside watcher probes Flow and never reads retired heartbeat state."""
+import json
 import runpy
 import sys
-from datetime import timedelta
 from unittest.mock import Mock, patch
 
 watcher_path, config_path = sys.argv[1:]
 watcher = runpy.run_path(watcher_path)
 config = watcher["load_config"](config_path)
-when = watcher["now"]() - timedelta(minutes=config["operatorBeat"]["graceMinutes"] + 1)
-date = when.isoformat(timespec="seconds")
-# A row after Next's row must not win; a refusal on Next is not an admission.
-journal = "\n".join(
-    [
-        f"{date} host field-operator-heartbeat-next[42]: SendAccepted.{{ n3xt 17 Queued }}",
-        f"{date} host field-operator-heartbeat-next[43]: Down.{{ Field operator Luna }}",
-        f"{date} host flow[44]: SendAccepted.{{ olda 18 Queued }}",
-    ]
-)
-env = {"XDG_CONFIG_HOME": "/home/li/.config/nexus-v0810"}
+run_watch = watcher["cmd_run"]
+probe = [config["commands"]["flow"], config["flow"]["probe"]]
+legacy_state = {"flow": None, "beats": {"old": {"prompted": False}}}
 
+healthy = Mock(return_value=(0, "Current.Awake.abc123", ""))
+outside = Mock()
+with patch.dict(run_watch.__globals__, {
+    "run": healthy,
+    "start_outside": outside,
+    "load_state": lambda cfg: legacy_state.copy(),
+    "append_run_log": Mock(),
+}):
+    assert run_watch(config, dry=True) == 0
+healthy.assert_called_once()
+assert healthy.call_args.args[0] == probe
+outside.assert_not_called()
 
-def expect(probe_or_answer, reply, check, *args):
-    run = Mock(return_value=(0, reply, ""))
-    with patch.dict(check.__globals__, {"run": run}):
-        result = check(config, env, *args)
-        run.assert_called_once_with(
-            [config["commands"]["flow"], probe_or_answer],
-            env,
-            config["flow"]["timeoutSeconds"],
-        )
-        return result
-
-
-last_beat = watcher["last_beat"]
-with patch.dict(last_beat.__globals__, {"run": lambda *unused: (0, journal, "")}):
-    beat, why = last_beat(config, env)
-assert not why and beat is not None and beat[0] == "n3xt", (beat, why)
-beat_id, sent = beat
-assert expect(
-    config["flow"]["probe"], "Current.Awake.abc123", watcher["check_flow"]
-)[0]
-for reply, expected in (
-    ("Answered.Result.«beat completed»", "answered"),
-    ("AnswerRejected.Open", "unanswered"),
-    ("AnswerRejected.UnknownRequest", "unknown:AnswerRejected.UnknownRequest"),
-):
-    assert expect("Answer." + beat_id, reply, watcher["beat_state"], beat_id, sent) == expected
+pane = {"pane_id": "direction", "display_agent": config["panes"]["directionTitle"]}
+unhealthy = Mock(side_effect=[
+    (124, "", "timeout"),
+    (0, json.dumps({"result": {"agents": [pane]}}), ""),
+    (0, "", ""),
+])
+outside = Mock(return_value={"exit": 0, "log": "fixture"})
+save_state = Mock()
+with patch.dict(run_watch.__globals__, {
+    "run": unhealthy,
+    "start_outside": outside,
+    "load_state": lambda cfg: legacy_state.copy(),
+    "save_state": save_state,
+    "append_run_log": Mock(),
+}):
+    assert run_watch(config, dry=False) == 0
+assert [call.args[0] for call in unhealthy.call_args_list] == [
+    probe,
+    [config["helper"]["path"], "agent", "list"],
+    [config["helper"]["path"], "agent", "prompt", "direction",
+     config["messages"]["directionPrompt"]],
+]
+outside.assert_called_once_with(config, False, "Flow did not answer the probe (timeout)", False)
+assert save_state.call_args.args[1]["flow"]["prompted"]

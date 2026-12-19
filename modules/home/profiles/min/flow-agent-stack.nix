@@ -200,11 +200,8 @@ in
       alias: "L %t/${alias.from} - - - - %t/${alias.to}\n"
     ) aliases;
 
-    # Heartbeat, watcher, daemon and stable clients share exactly one place.
-    criomosHome.flowHeartbeat.nexus = {
-      clientDirectory = "${state}/current/bin";
-      journalIdentifier = "field-operator-heartbeat-${place}";
-    };
+    # The outside watcher probes the same place as the daemon and clients.
+    criomosHome.flowHeartbeat.nexus.clientDirectory = "${state}/current/bin";
 
     home.activation.flowAgentStackBindings =
       lib.hm.dag.entryBetween

@@ -10,7 +10,7 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 DEFAULT_CONFIG = "/home/li/.config/flow-outside-watcher/config.json"
@@ -81,39 +81,6 @@ def check_flow(cfg, env):
     return ok, (out.strip() or err.strip() or f"exit {code}")[:200]
 
 
-def last_beat(cfg, env):
-    b = cfg["operatorBeat"]
-    argv = [fill(a, {"operatorUnit": b["unit"], "journalSince": b["journalSince"]})
-            for a in cfg["commands"]["journalctl"]]
-    code, out, err = run(argv, env, cfg["commands"]["commandTimeoutSeconds"])
-    if code != 0:
-        return None, f"journalctl failed: {err.strip()[:120]}"
-    pat = re.compile(b["linePattern"])
-    found = None
-    for line in out.splitlines():
-        m = pat.match(line)
-        if m:
-            found = (m.group(2), datetime.fromisoformat(m.group(1)))
-    if not found:
-        return None, "no beat in journal"
-    return found, ""
-
-
-def beat_state(cfg, env, beat_id, beat_time):
-    """Return 'answered' | 'open-in-grace' | 'unanswered' | 'unknown:<reply>'."""
-    f = cfg["flow"]
-    code, out, err = flow_cmd(cfg, env, f["answerPrefix"] + beat_id)
-    reply = out.strip()
-    if code == 0 and reply.startswith(f["answeredPrefix"]):
-        return "answered"
-    if code == 0 and reply.startswith(f["openReply"]):
-        age = now() - beat_time
-        if age > timedelta(minutes=cfg["operatorBeat"]["graceMinutes"]):
-            return "unanswered"
-        return "open-in-grace"
-    return f"unknown:{(reply or err.strip() or 'exit ' + str(code))[:80]}"
-
-
 def find_pane(cfg, env, title):
     code, out, err = run([cfg["helper"]["path"], "agent", "list"],
                          helper_env(cfg, env), cfg["commands"]["commandTimeoutSeconds"])
@@ -135,7 +102,7 @@ def load_state(cfg):
     try:
         return json.loads(Path(cfg["paths"]["state"]).read_text())
     except (OSError, ValueError):
-        return {"flow": None, "beats": {}}
+        return {"flow": None}
 
 
 def save_state(cfg, state):
@@ -157,21 +124,20 @@ def outside_argv(cfg, test):
              "--max-turns", str(turns), "--allowedTools"] + tools)
 
 
-def outside_prompt(cfg, test, failure, beat_id, beat_time):
+def outside_prompt(cfg, test, failure):
     o = cfg["outside"]
-    values = {"failure": failure, "beat_id": beat_id or "none", "beat_time": beat_time or "none",
+    values = {"failure": failure,
               "helper": Path(cfg["helper"]["path"]).name,
               "helper_path": cfg["helper"]["path"],
-              "operator_title": cfg["panes"]["operatorTitle"],
               "direction_title": cfg["panes"]["directionTitle"]}
     return fill(o["testPrompt"] if test else o["prompt"], values)
 
 
-def start_outside(cfg, test, failure, beat_id, beat_time, dry):
+def start_outside(cfg, test, failure, dry):
     env, removed = clean_env(cfg)
     env = path_env(cfg, helper_env(cfg, env))
     argv = outside_argv(cfg, test)
-    prompt = outside_prompt(cfg, test, failure, beat_id, beat_time)
+    prompt = outside_prompt(cfg, test, failure)
     cwd = cfg["paths"]["outsideCwd"]
     leftover = [k for k in env if k.startswith(("FLOW_", "HERDR_"))]
     if dry:
@@ -205,54 +171,18 @@ def cmd_run(cfg, dry):
     env, _ = clean_env(cfg)
     state = load_state(cfg)
     actions = []
-    new_failures = []
+    new_failure = None
     t = now()
 
     flow_ok, flow_detail = check_flow(cfg, env)
     print(f"flow: {'ok' if flow_ok else 'FAILED'} ({flow_detail})")
-    beat_id = beat_time = None
-    beat_status = "not-checked"
-
     if flow_ok:
         state["flow"] = None  # outage over
-        beat, why = last_beat(cfg, env)
-        if beat is None:
-            beat_status = f"unknown:{why}"
-        else:
-            beat_id, bt = beat
-            beat_time = bt.isoformat()
-            beat_status = beat_state(cfg, env, beat_id, bt)
-        print(f"beat: {beat_id} at {beat_time} -> {beat_status}")
-        if beat_status == "unanswered":
-            rec = state["beats"].get(beat_id)
-            if rec is None:
-                rec = state["beats"][beat_id] = {"start": t.isoformat(), "prompted": False}
-                new_failures.append(f"Operator beat {beat_id} sent at {beat_time} is unanswered")
-            if not rec["prompted"]:
-                pane, why = find_pane(cfg, env, cfg["panes"]["operatorTitle"])
-                text = fill(cfg["messages"]["operatorPrompt"], {"beat_id": beat_id, "beat_time": beat_time})
-                if pane is None:
-                    actions.append(f"operator-prompt-skipped({why})")
-                    print("  cannot prompt Operator:", why)
-                else:
-                    print(f"  {'WOULD prompt' if dry else 'prompting'} Operator pane {pane}: {text}")
-                    if not dry:
-                        code, _, err = run([cfg["helper"]["path"], "agent", "prompt", pane, text],
-                                           helper_env(cfg, env), cfg["commands"]["commandTimeoutSeconds"])
-                        rec["prompted"] = code == 0
-                        actions.append(f"operator-prompt:{pane}:exit{code}")
-                    else:
-                        actions.append(f"WOULD operator-prompt:{pane}")
-            else:
-                print("  already prompted for this beat")
-        elif beat_status in ("answered", "open-in-grace"):
-            if beat_status == "answered":
-                state["beats"] = {}  # check passes again: incidents end
     else:
         rec = state["flow"]
         if rec is None:
             rec = state["flow"] = {"start": t.isoformat(), "prompted": False}
-            new_failures.append(f"Flow did not answer the probe ({flow_detail})")
+            new_failure = f"Flow did not answer the probe ({flow_detail})"
         if not rec["prompted"]:
             pane, why = find_pane(cfg, env, cfg["panes"]["directionTitle"])
             text = cfg["messages"]["directionPrompt"]
@@ -271,9 +201,8 @@ def cmd_run(cfg, dry):
         else:
             print("  already prompted for this outage")
 
-    if new_failures:
-        failure = "; ".join(new_failures)
-        r = start_outside(cfg, False, failure, beat_id, beat_time, dry)
+    if new_failure:
+        r = start_outside(cfg, False, new_failure, dry)
         if dry:
             actions.append("WOULD outside-thread")
         else:
@@ -282,12 +211,12 @@ def cmd_run(cfg, dry):
     if not dry:
         save_state(cfg, state)
     append_run_log(cfg, {"time": t.isoformat(), "dryRun": dry, "flow": "ok" if flow_ok else "failed",
-                         "beat": beat_id, "beatState": beat_status, "actions": actions})
+                         "actions": actions})
     return 0
 
 
 def cmd_test_outside(cfg):
-    r = start_outside(cfg, True, "test only", None, None, False)
+    r = start_outside(cfg, True, "test only", False)
     print("exit code:", r["exit"])
     print("env vars removed:", len(r["removed"]), r["removed"])
     print("FLOW_/HERDR_ vars left in outside env:", r["leftover"] or "none")

@@ -1,19 +1,14 @@
 {
   config,
   horizon,
+  inputs,
   lib,
   pkgs,
   user,
   ...
 }:
-# Flow heartbeat — two timers that were made by hand and are declared here so
-# they survive a reboot and a Home generation: the heartbeat (a Question that
-# wakes the Field operator every thirty minutes, direction's rroj) and the
-# outside watcher (a
-# script, bound to no Flow Nexus, that wakes the Operator and Direction panes
-# when the beat or Flow's Current probe goes unanswered). Off unless enabled;
-# it enables itself by default for the user li on the node ouranos, the host
-# and user that ran them by hand.
+# The usage poll and the independent probe of the Flow Nexus each run from
+# the Home. The usage script owns its own schedule for publishing beats.
 let
   inherit (lib)
     concatStringsSep
@@ -44,12 +39,15 @@ let
 
   flowClient = "${cfg.nexus.clientDirectory}/flow";
   flowMetaClient = "${cfg.nexus.clientDirectory}/flow-meta";
-
-  beatRequest = "Send.{ { ${cfg.operatorBeat.address} } MiddleAbrupt.Question.«${cfg.operatorBeat.question}» }";
+  codexUsage = pkgs.writeShellScriptBin "codex-usage" ''
+    exec ${lib.getExe pkgs.babashka} ${inputs.makeshift-tools}/codex-usage "$@"
+  '';
 
   unitNames = [
     "field-operator-heartbeat.service"
     "field-operator-heartbeat.timer"
+    "usage-heartbeat.service"
+    "usage-heartbeat.timer"
     "flow-outside-watcher.service"
     "flow-outside-watcher.timer"
   ];
@@ -67,39 +65,17 @@ let
     commands = {
       flow = flowClient;
       claude = "${config.home.profileDirectory}/bin/claude";
-      journalctl = [
-        "/run/current-system/sw/bin/journalctl"
-        "--user"
-        "-u"
-        "{operatorUnit}"
-        "-o"
-        "short-iso"
-        "--no-pager"
-        "--since"
-        "{journalSince}"
-      ];
       commandTimeoutSeconds = 20;
     };
     flow = {
       probe = "Current.{ Psyche direction Opus }";
-      answerPrefix = "Answer.";
-      answeredPrefix = "Answered.";
-      openReply = "AnswerRejected.Open";
       okPrefix = "Current.";
       timeoutSeconds = 20;
     };
-    operatorBeat = {
-      unit = "field-operator-heartbeat.service";
-      journalSince = "-2h";
-      linePattern = "^(\\S+) \\S+ ${lib.escapeRegex cfg.nexus.journalIdentifier}\\[\\d+\\]: SendAccepted\\.\\{ (\\w+) \\d+ Queued \\}";
-      graceMinutes = 9;
-    };
     panes = {
-      operatorTitle = "{ Field operator Luna";
       directionTitle = "{ Psyche direction Opus";
     };
     messages = {
-      operatorPrompt = "This is the outside watcher of the Flow Nexus. Your Operator beat {beat_id}, sent at {beat_time}, is still unanswered. Please answer it, or say plainly what blocks you.";
       directionPrompt = "This is the outside watcher of the Flow Nexus. Flow has not answered its Current probe. Please look at it.";
     };
     outside = {
@@ -112,7 +88,6 @@ let
         "Bash(${helperName} agent prompt*)"
         "Bash(${flowClient} 'Current.*)"
         "Bash(${flowClient} 'Queues')"
-        "Bash(${flowClient} 'Answer.*)"
         "Bash(${flowMetaClient} 'Inspect.*)"
         "Bash(${flowMetaClient} 'DebugDelivery.*)"
         "Read"
@@ -121,12 +96,10 @@ let
         You are the outside watcher's helper. You are bound to no Flow Nexus; you are not a flow and have no flow identity.
 
         The failure that woke you: {failure}
-        Operator beat id (if any): {beat_id}; sent at {beat_time}.
-
         What to do:
         1. Read Flow's state: run ${flowClient} 'Current.{ Psyche direction Opus }' and ${flowClient} 'Queues'.
-        2. Read the panes: run {helper} agent list, then {helper} agent read <pane> for the pane whose title contains '{operator_title}' and for the pane whose title contains '{direction_title}'. Find panes by title, never by remembered id.
-        3. Decide which of the two panes needs to be brought back to work. For each such pane send at most one {helper} agent prompt <pane> "<text>", plainly saying that you are the outside watcher's helper, bound to no flow, and what is waiting (for example the unanswered Operator beat).
+        2. Find Direction's pane by the title containing '{direction_title}': run {helper} agent list, then {helper} agent read <pane>. Never use a remembered id.
+        3. If Direction needs to know the probe failed, send that pane at most one {helper} agent prompt <pane> "<text>", saying that you are the outside watcher's helper, bound to no flow.
         4. Never stop, close, kill or restart anything. Use no command but the allowed ones.
         5. End with a one-paragraph report of what you saw and did.'';
       testPrompt = "Read only. Run {helper} agent list and ${flowClient} 'Current.{ Psyche direction Opus }'. Prompt nobody. Report in exactly two lines: line one what agent list showed (pane count and statuses), line two what Current answered.";
@@ -174,7 +147,7 @@ let
 in
 {
   options.criomosHome.flowHeartbeat = {
-    enable = mkEnableOption "the Operator beat timer and the outside watcher timer of the Flow Nexus";
+    enable = mkEnableOption "the usage heartbeat and the outside watcher of the Flow Nexus";
 
     nexus = {
       clientDirectory = mkOption {
@@ -182,29 +155,18 @@ in
         default = "${home}/.local/state/nexus/v0810/current/bin";
         description = "Stable bin directory maintained by the Flow place this heartbeat monitors.";
       };
-      journalIdentifier = mkOption {
-        type = types.str;
-        default = "field-operator-heartbeat-next";
-        description = "Journal identity for this place's heartbeat admissions (not the previous Nexus's).";
-      };
     };
 
-    operatorBeat = {
-      onCalendar = mkOption {
+    usage = {
+      pollCalendar = mkOption {
         type = types.str;
-        default = "*-*-* *:09,39:00";
-        description = "When the heartbeat Question is sent.";
+        default = "*-*-* *:00/10:00";
+        description = "When to poll the usage script; the script decides whether a beat is due.";
       };
-      address = mkOption {
+      script = mkOption {
         type = types.str;
-        default = "Field operator Luna";
-        description = "Address of the flow the beat is sent to: Aspect, topic, Model.";
-      };
-      question = mkOption {
-        type = types.str;
-        default = "Run one heartbeat as your role module role:heartbeat:0 says: write its entry in ${home}/primary/flows/heartbeat/ledger.md, report to direction, and answer this Question in one line.";
-        defaultText = lib.literalExpression ''"Run one heartbeat as your role module role:heartbeat:0 says: write its entry in ''${config.home.homeDirectory}/primary/flows/heartbeat/ledger.md, ..."'';
-        description = "Text of the Question the beat sends.";
+        default = "${home}/primary/flows/heartbeat/usage-heartbeat.sh";
+        description = "Path of the usage heartbeat script and its adjacent configuration.";
       };
     };
 
@@ -228,23 +190,27 @@ in
       criomosHome.flowHeartbeat.enable = mkDefault (horizon.node.name == "ouranos" && user.name == "li");
     }
     (mkIf cfg.enable {
-      systemd.user.services.field-operator-heartbeat = {
-        Unit.Description = "Send the heartbeat Question to Field operator Luna";
+      home.packages = [ codexUsage ];
+      systemd.user.services.usage-heartbeat = {
+        Unit.Description = "Poll the subscription usage heartbeat";
         Service = {
           Type = "oneshot";
-          ExecStart = "${systemdWord flowClient} ${systemdWord beatRequest}";
-          # A cutover must not interpret an earlier Nexus's request id on Next.
-          SyslogIdentifier = cfg.nexus.journalIdentifier;
-          Restart = "no";
+          ExecStart = systemdWord cfg.usage.script;
+          Environment = "PATH=${
+            lib.makeBinPath [
+              pkgs.bash
+              codexUsage
+            ]
+          }:${config.home.profileDirectory}/bin:/run/current-system/sw/bin";
         };
       };
-      systemd.user.timers.field-operator-heartbeat = {
-        Unit.Description = "Wake the Field operator for one heartbeat every thirty minutes";
+      systemd.user.timers.usage-heartbeat = {
+        Unit.Description = "Poll for a usage heartbeat";
         Timer = {
-          OnCalendar = cfg.operatorBeat.onCalendar;
+          OnCalendar = cfg.usage.pollCalendar;
           AccuracySec = "1s";
           Persistent = false;
-          Unit = "field-operator-heartbeat.service";
+          Unit = "usage-heartbeat.service";
         };
         Install.WantedBy = [ "timers.target" ];
       };

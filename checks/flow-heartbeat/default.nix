@@ -1,7 +1,5 @@
 { inputs, pkgs, ... }:
-# The Flow heartbeat evaluates to no unit by default, enables itself for the
-# user li on ouranos alone, and renders the Operator beat and the outside
-# watcher as the hand-made units they replace.
+# Check the usage poll and the independent Flow probe without making a beat.
 let
   inherit (pkgs) lib;
   # Regex-based string predicates refuse store-path context; compare text only.
@@ -58,7 +56,7 @@ let
     };
 
   units = [
-    "field-operator-heartbeat"
+    "usage-heartbeat"
     "flow-outside-watcher"
   ];
   declared =
@@ -95,11 +93,20 @@ let
     plain onOuranos.xdg.configFile."flow-outside-watcher/config.json".text
   );
 
-  # The heartbeat Question, word for word (direction's rroj).
-  expectedQuestion = "Run one heartbeat as your role module role:heartbeat:0 says: write its entry in /home/li/primary/flows/heartbeat/ledger.md, report to direction, and answer this Question in one line.";
   nextClient = "/home/li/.local/state/nexus/v0810/current/bin/flow";
-  nextJournalIdentifier = "field-operator-heartbeat-next";
-  expectedBeatExecStart = "\"${nextClient}\" \"Send.{ { Field operator Luna } MiddleAbrupt.Question.«${expectedQuestion}» }\"";
+  codexUsage = lib.findFirst (
+    package: lib.getName package == "codex-usage"
+  ) null onOuranos.home.packages;
+  codexFixture = pkgs.writeShellScript "codex-fixture" ''
+    set -eu
+    test "$1" = app-server
+    IFS= read -r initialize
+    IFS= read -r initialized
+    IFS= read -r usage
+    ${pkgs.jq}/bin/jq -nec --argjson initialize "$initialize" --argjson initialized "$initialized" --argjson usage "$usage" '
+      select($initialize.method == "initialize" and $initialized.method == "initialized" and $usage.method == "account/rateLimits/read") |
+      {jsonrpc:"2.0", id:2, result:{rateLimits:{fixture:true}}}'
+  '';
 
   checks = [
     {
@@ -116,20 +123,24 @@ let
     }
     {
       ok =
-        (text timers.field-operator-heartbeat.Timer.OnCalendar) == "*-*-* *:09,39:00"
+        (text timers.usage-heartbeat.Timer.OnCalendar) == "*-*-* *:00/10:00"
         && (text timers.flow-outside-watcher.Timer.OnCalendar) == "*-*-* *:19,39,59:00"
-        && (text timers.field-operator-heartbeat.Timer.Persistent) == ""
-        && (text timers.field-operator-heartbeat.Timer.AccuracySec) == "1s"
-        && (text timers.field-operator-heartbeat.Install.WantedBy) == "timers.target"
+        && (text timers.usage-heartbeat.Timer.Persistent) == ""
+        && (text timers.usage-heartbeat.Timer.Unit) == "usage-heartbeat.service"
+        && (text timers.usage-heartbeat.Install.WantedBy) == "timers.target"
         && (text timers.flow-outside-watcher.Install.WantedBy) == "timers.target";
-      msg = "a heartbeat timer differs from the hand-made one";
+      msg = "the usage timer must poll every ten minutes and preserve the outside probe";
     }
     {
       ok =
-        (plain (text services.field-operator-heartbeat.Service.ExecStart)) == expectedBeatExecStart
-        && text (services.field-operator-heartbeat.Service.Environment or [ ]) == ""
-        && (text services.field-operator-heartbeat.Service.SyslogIdentifier) == nextJournalIdentifier;
-      msg = "the Operator beat does not send the existing Question on Flow Next";
+        !(services ? field-operator-heartbeat)
+        && !(timers ? field-operator-heartbeat)
+        &&
+          plain (text services.usage-heartbeat.Service.ExecStart)
+          == ''"/home/li/primary/flows/heartbeat/usage-heartbeat.sh"''
+        && codexUsage != null
+        && hasInfix "${codexUsage}/bin" (text services.usage-heartbeat.Service.Environment);
+      msg = "the usage service must run the script with the packaged CLI and no Field operator timer";
     }
     {
       ok =
@@ -148,9 +159,10 @@ let
         && !(settings.helper.env ? WATCHER_HERDR_SESSION)
         && hasPrefix "/nix/store/" settings.helper.path
         && lib.elem (builtins.dirOf settings.helper.path) settings.outside.pathPrepend
-        && settings.operatorBeat.unit == "field-operator-heartbeat.service"
+        && !(settings ? operatorBeat)
+        && !(settings.commands ? journalctl)
+        && !(settings.panes ? operatorTitle)
         && settings.commands.flow == nextClient
-        && hasInfix nextJournalIdentifier settings.operatorBeat.linePattern
         && hasInfix nextClient settings.outside.prompt
         && hasInfix nextClient settings.outside.testPrompt;
       msg = "the outside watcher configuration differs from the hand-made one";
@@ -176,5 +188,6 @@ else
     ${pkgs.python3}/bin/python3 -B ${./next_route.py} \
       ${../../modules/home/profiles/min/flow-heartbeat/watcher.py} \
       ${pkgs.writeText "flow-heartbeat-config.json" (builtins.toJSON settings)}
+    ${codexUsage}/bin/codex-usage --json --codex ${codexFixture} | ${pkgs.jq}/bin/jq -e '.rateLimits.fixture'
     touch $out
   ''
