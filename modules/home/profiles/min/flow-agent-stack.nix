@@ -57,7 +57,6 @@ let
   core = "${pkgs.coreutils}/bin";
   prerequisites = [ "${curriculum.unit}.service" ];
   inherit (data) herdrLogin;
-  paneZsh = config.criomosHome.herdr.paneZsh;
   herdrServer = pkgs.writeText herdrLogin.unit ''
     [Unit]
     Description=${herdrLogin.description}
@@ -65,7 +64,6 @@ let
 
     [Service]
     Type=exec
-    ${lib.optionalString paneZsh.enable "Environment=ZDOTDIR=${paneZsh.directory}"}
     ExecStart=${config.criomosHome.herdr.package}/bin/herdr server
   '';
   # A packaged unit lives in XDG data, outside sd-switch's generation scan.
@@ -93,7 +91,6 @@ in
         config.criomosHome.flow0670.nexusConfiguration.codexEndpoints.next.clientPath
       ]
       ++ config.criomosHome.codexSharedLanes.clientExecutables;
-      paneZsh.enable = data.herdrPaneZsh;
       onboarding = data.herdrOnboarding;
     };
     systemd.user.packages = [ herdrLoginUnits ];
@@ -205,7 +202,6 @@ in
 
     # Heartbeat, watcher, daemon and stable clients share exactly one place.
     criomosHome.flowHeartbeat.nexus = {
-      configHome = xdg;
       clientDirectory = "${state}/current/bin";
       journalIdentifier = "field-operator-heartbeat-${place}";
     };

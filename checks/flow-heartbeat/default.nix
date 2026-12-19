@@ -98,7 +98,6 @@ let
   # The heartbeat Question, word for word (direction's rroj).
   expectedQuestion = "Run one heartbeat as your role module role:heartbeat:0 says: write its entry in /home/li/primary/flows/heartbeat/ledger.md, report to direction, and answer this Question in one line.";
   nextClient = "/home/li/.local/state/nexus/v0810/current/bin/flow";
-  nextEnvironment = "\"XDG_CONFIG_HOME=/home/li/.config/nexus-v0810\"";
   nextJournalIdentifier = "field-operator-heartbeat-next";
   expectedBeatExecStart = "\"${nextClient}\" \"Send.{ { Field operator Luna } MiddleAbrupt.Question.«${expectedQuestion}» }\"";
 
@@ -128,7 +127,7 @@ let
     {
       ok =
         (plain (text services.field-operator-heartbeat.Service.ExecStart)) == expectedBeatExecStart
-        && (text services.field-operator-heartbeat.Service.Environment) == nextEnvironment
+        && text (services.field-operator-heartbeat.Service.Environment or [ ]) == ""
         && (text services.field-operator-heartbeat.Service.SyslogIdentifier) == nextJournalIdentifier;
       msg = "the Operator beat does not send the existing Question on Flow Next";
     }
@@ -138,14 +137,14 @@ let
         && hasInfix "/watcher.py --config %h/.config/flow-outside-watcher/config.json run" (
           text services.flow-outside-watcher.Service.ExecStart
         )
-        && (text services.flow-outside-watcher.Service.Environment) == nextEnvironment;
+        && text (services.flow-outside-watcher.Service.Environment or [ ]) == "";
       msg = "the outside watcher does not run with the Flow Next environment";
     }
     {
       ok =
         settings.systemd.onCalendar == "*-*-* *:19,39,59:00"
         && settings.helper.env.WATCHER_HERDR_BIN == plain "${onOuranos.criomosHome.herdr.package}/bin/herdr"
-        && settings.helper.env.WATCHER_XDG_CONFIG_HOME == "/home/li/.config"
+        && !(settings.helper.env ? WATCHER_XDG_CONFIG_HOME)
         && !(settings.helper.env ? WATCHER_HERDR_SESSION)
         && hasPrefix "/nix/store/" settings.helper.path
         && lib.elem (builtins.dirOf settings.helper.path) settings.outside.pathPrepend

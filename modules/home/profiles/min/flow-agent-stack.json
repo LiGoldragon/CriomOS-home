@@ -6,7 +6,6 @@
   "source": "flow-01042",
   "legacyPlace": "v0670",
   "retiredFlowService": "flow-nexus-0609.service",
-  "herdrPaneZsh": true,
   "herdrOnboarding": false,
   "herdrLogin": {
     "unit": "herdr-default-server.service",

@@ -37,10 +37,6 @@ let
               type = lib.types.listOf lib.types.str;
               default = [ ];
             };
-            herdr.paneZsh = {
-              enable = lib.mkEnableOption "fixture pane shell";
-              directory = lib.mkOption { type = lib.types.str; default = "/home/fixture/.local/state/herdr-pane-zsh"; };
-            };
             herdr.onboarding = lib.mkOption {
               type = lib.types.nullOr lib.types.bool;
               default = null;
@@ -87,6 +83,8 @@ let
   curriculum = stack.criomosHome.curriculumInstances.${data.place};
   curriculumService = stack.systemd.user.services.${curriculum.unit};
   curriculumPre = lib.toList curriculumService.Service.ExecStartPre;
+  curriculumPairState = "${state}/${data.place}/${data.curriculum.pair.stateSubdirectory}";
+  matrixStoreRoots = import ../../lib/matrix-store-roots.nix { inherit lib pkgs; };
   frontMatterFile = "nexus/${data.place}/${data.curriculum.pair.frontMatterFile}";
   frontMatter = stack.xdg.configFile.${frontMatterFile}.source;
   curriculumSource = inputs.${data.curriculum.packageInput};
@@ -122,7 +120,6 @@ assert basic.systemd.user.packages == [ ];
 assert !(stack.systemd.user.services ? ${lib.removeSuffix ".service" data.herdrLogin.unit});
 assert builtins.length stack.systemd.user.packages == 1;
 assert basic.criomosHome.herdr.extraCodexExecutables == [ ];
-assert !basic.criomosHome.herdr.paneZsh.enable;
 assert basic.criomosHome.herdr.onboarding == null;
 assert stack.criomosHome.herdr.onboarding == false;
 assert stack.criomosHome.herdr.extraCodexExecutables == [
@@ -130,7 +127,6 @@ assert stack.criomosHome.herdr.extraCodexExecutables == [
   "/fixture/codex-01773-flow-client"
   "/fixture/codex-01774-flow-client"
 ];
-assert stack.criomosHome.herdr.paneZsh.enable == data.herdrPaneZsh;
 assert !(basic.xdg.configFile ? ${backupTmpfiles});
 assert !(basic.home.file ? ".local/bin/flow");
 assert !legacy.config.content.systemd.user.services.${oldUnit}.condition;
@@ -178,7 +174,13 @@ assert curriculum.contextEnvironment == {
   CURRICULUM_CONTEXT_LAYOUT = toString data.curriculum.pair.contextLayout;
 };
 assert !(stack.systemd.user.services.${curriculum.unit}.Service ? RuntimeDirectory);
-assert lib.length curriculumPre == 1;
+assert lib.length curriculumPre == 2;
+assert lib.last curriculumPre == lib.escapeShellArgs [
+  matrixStoreRoots
+  "${curriculumPairState}.store-roots"
+  "${curriculumPairState}/${data.curriculum.pair.matrixFile}"
+  "${curriculumPairState}/${data.curriculum.pair.deploymentFile}"
+];
 assert !(basic.xdg.configFile ? ${frontMatterFile});
 assert hasResolver basic.home.packages;
 assert !(hasResolver stack.home.packages);
@@ -209,7 +211,7 @@ pkgs.runCommand "flow-agent-stack" { } ''
   units=${builtins.head stack.systemd.user.packages}/share/systemd/user
   test "$units/${data.herdrLogin.unit}" -ef "$units/${data.herdrLogin.target}.wants/${data.herdrLogin.unit}"
   grep -Fx 'ExecStart=${homeHerdr}/bin/herdr server' "$units/${data.herdrLogin.unit}"
-  grep -Fx 'Environment=ZDOTDIR=/home/fixture/.local/state/herdr-pane-zsh' "$units/${data.herdrLogin.unit}"
+  ! grep -q '^Environment=' "$units/${data.herdrLogin.unit}"
   for binary in curriculum-pair curriculum-nexus curriculum-translator curriculum-meta ${data.curriculum.pair.deploymentCompiler}; do
     test -x "${curriculum.package}/bin/$binary"
   done

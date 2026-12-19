@@ -44,7 +44,6 @@ let
 
   flowClient = "${cfg.nexus.clientDirectory}/flow";
   flowMetaClient = "${cfg.nexus.clientDirectory}/flow-meta";
-  flowEnvironment = systemdWord "XDG_CONFIG_HOME=${cfg.nexus.configHome}";
 
   beatRequest = "Send.{ { ${cfg.operatorBeat.address} } MiddleAbrupt.Question.«${cfg.operatorBeat.question}» }";
 
@@ -156,7 +155,6 @@ let
     helper = {
       path = "${helperBin}/bin/${helperName}";
       env = {
-        WATCHER_XDG_CONFIG_HOME = config.xdg.configHome;
         WATCHER_HERDR_BIN = "${config.criomosHome.herdr.package}/bin/herdr";
       };
     };
@@ -183,11 +181,6 @@ in
         type = types.str;
         default = "${home}/.local/state/nexus/v0810/current/bin";
         description = "Stable bin directory maintained by the Flow place this heartbeat monitors.";
-      };
-      configHome = mkOption {
-        type = types.str;
-        default = "${config.xdg.configHome}/nexus-v0810";
-        description = "XDG configuration home of the monitored Flow place.";
       };
       journalIdentifier = mkOption {
         type = types.str;
@@ -239,7 +232,6 @@ in
         Unit.Description = "Send the heartbeat Question to Field operator Luna";
         Service = {
           Type = "oneshot";
-          Environment = [ flowEnvironment ];
           ExecStart = "${systemdWord flowClient} ${systemdWord beatRequest}";
           # A cutover must not interpret an earlier Nexus's request id on Next.
           SyslogIdentifier = cfg.nexus.journalIdentifier;
@@ -261,7 +253,6 @@ in
         Unit.Description = "Outside watcher of the Flow Nexus";
         Service = {
           Type = "oneshot";
-          Environment = [ flowEnvironment ];
           ExecStart = "${pkgs.python3}/bin/python3 -I ${watcherScript} --config %h/.config/${configFileName} run";
         };
       };
