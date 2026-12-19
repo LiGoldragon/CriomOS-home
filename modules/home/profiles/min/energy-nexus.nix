@@ -5,8 +5,8 @@
 #   $XDG_RUNTIME_DIR/nexus/<place>/, its memory energy.rkyv in
 #   $XDG_STATE_HOME/nexus/<place>/.
 # - energy-translator, the translator, its own process: energy-translator.sock,
-#   energy-meta-translator.sock and energy-emission.sock, its memory
-#   energy-translator.rkyv.
+#   energy-meta-translator.sock and energy-emission.sock. It keeps no Memory;
+#   the daemon supplies the provider settings on each emission.
 # Each process sends READY=1 once its sockets listen, so each unit is
 # Type=notify. Energy reads a provider on events, never on an interval; one
 # of them is a turn ending, from the Flow Nexus at the same place, which the
@@ -33,8 +33,9 @@
 # each taking the datom and nothing else (vision:nexus-v1): `energy-nexus
 # '<query>'`, `energy-pace [Claude|Codex]`. Their place is read from
 # ~/.config/nexus/energy-nexus.datom, `{ <place> }`, declared here; no place
-# is typed. Energy's configuration (thresholds, the Flow and Codex programs,
-# reminders, targets) is state in its memory, set through energy-nexus-meta.
+# is typed. Energy's configuration (thresholds, Codex executable, Claude
+# credentials, reminders and targets) is kept in the daemon's Memory and set
+# through energy-nexus-meta.
 {
   config,
   inputs,
