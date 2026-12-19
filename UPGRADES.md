@@ -22,8 +22,11 @@ stopped, have Weaving make every required configuration key present exactly
 once, before the declared unit's first poll. Add missing keys, including
 `ClaudeTimeoutSeconds=30` (the previous curl deadline), and remove
 `TickCalendar`, `TimerUnit`, `CodexUsageCommand`, `ToolPath` and
-`FlowCommand`. The poll checks all keys before reading or changing state
-and records a beat only once Flow accepts the Notice. The Home switch
+`FlowCommand`. The poll rejects malformed lines, empty values and
+non-integer beat or timeout settings before reading or changing state.
+If the Notice fails, later ticks retry the same saved report path, without
+resampling usage. Its read time stays fixed; the beat interval starts when
+Flow accepts the Notice. The Home switch
 removes the old managed `field-operator-heartbeat` timer, service and wants
 link, then reloads the user unit definitions. After the switch, verify the
 old timer is gone, the usage timer is declared and waiting, and the probe

@@ -8,7 +8,7 @@ let
   fixtureUser = {
     name = "codex-harness-fixture";
     size = "Min";
-    capabilities = [ "AgentStack" ];
+    hasEnabled.agentStack = true;
   };
   fixtureHome = "/home/${fixtureUser.name}";
   configFor =
@@ -43,7 +43,7 @@ let
       ];
     }).config;
   enabled = configFor fixtureUser { };
-  disabled = configFor (fixtureUser // { capabilities = [ ]; }) { };
+  disabled = configFor (fixtureUser // { hasEnabled.agentStack = false; }) { };
   custom = configFor fixtureUser {
     criomosHome.nexusPlaces.places = [ "trial" ];
     criomosHome.codexHarness = {

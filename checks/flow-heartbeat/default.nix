@@ -52,8 +52,9 @@ let
     codex
   ];
   flowFixture = pkgs.writeShellScript "flow-notice-fixture" ''
+    printf '%s\n' "$@" >> "$HEARTBEAT_NOTICE_ATTEMPTS"
     case "''${HEARTBEAT_NOTICE_OUTCOME:-accept}" in
-      fail) exit 1 ;;
+      fail) exit 7 ;;
       refuse) echo 'Down.{ Direction System }'; exit 0 ;;
     esac
     printf '%s\n' "$@" > "$HEARTBEAT_NOTICE"
@@ -65,6 +66,9 @@ let
     IFS= read -r initialize
     IFS= read -r initialized
     IFS= read -r usage
+    if [ -n "''${HEARTBEAT_CODEX_CALLS:-}" ]; then
+      printf '%s\n' read >> "$HEARTBEAT_CODEX_CALLS"
+    fi
     ${pkgs.jq}/bin/jq -nec --argjson initialize "$initialize" --argjson initialized "$initialized" --argjson usage "$usage" '
       select($initialize.method == "initialize" and $initialized.method == "initialized" and $usage.method == "account/rateLimits/read") |
       {jsonrpc:"2.0", id:2, result:{

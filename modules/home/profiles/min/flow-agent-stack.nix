@@ -92,7 +92,7 @@ in
     enable = lib.mkOption {
       type = lib.types.bool;
       readOnly = true;
-      default = user.hasEnabled.agentStack or false;
+      default = user.hasEnabled.agentStack;
       description = "Whether Horizon enables AgentStack for this Home.";
     };
     clientDirectory = lib.mkOption {
