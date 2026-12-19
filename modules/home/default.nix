@@ -45,6 +45,8 @@ in
     ./visual-theme.nix
     ./desktop-database.nix
     ./base.nix
+    # Activation keeps gcroots/current-home on the live Home.
+    ./current-home-link.nix
     ./profiles/min
     ./profiles/min/buzz.nix
     ./profiles/min/codex-plain.nix
