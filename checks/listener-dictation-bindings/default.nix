@@ -109,7 +109,7 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   [[ "$flat" == *'openai-file OpenAiTranscription https://api.openai.com gpt-transcribe openai/api-key «» «Transcribe spoken English as dictated text.'* ]]
   [[ "$flat" == *'realtime OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-live-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 30 }'* ]]
   [[ "$flat" == *'realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 180 }'* ]]
-  [[ "$flat" == *'[ Mentci Criome CriomOS Lojix Psyche psychic Soma ]'* ]]
+  [[ "$flat" == *'[ Mentci Criome CriomOS Lojix Psyche psychic Soma edition ]'* ]]
   [[ "$flat" == *'{ -50 86399999 86400 « » } 5 0 2 5'*'Default Listener 48000 Mono'* ]]
   [[ "$flat" == *'Pasted Copied AsRecorded'* ]]
   [[ "$flat" == *'SyncEachPage Interrupt 50 }'* ]]

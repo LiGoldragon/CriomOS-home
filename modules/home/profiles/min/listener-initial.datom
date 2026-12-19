@@ -10,7 +10,7 @@
       «openai/api-key» en «Write what I say, including every hesitation and restart.» 180 } ]
   [ realtime-gpt-transcribe ]
   Pasted @RETRANSCRIPTION_DELIVERY@ AsRecorded Forever Forever
-  [ Mentci Criome CriomOS Lojix Psyche psychic Soma ]
+  [ Mentci Criome CriomOS Lojix Psyche psychic Soma edition ]
   32 Default 50
   @PASTE@ @COPY@ @SECRET@
   «%STATE%/audio» «%STATE%/live» { -50 86399999 86400 « » } 5 0 2 5
