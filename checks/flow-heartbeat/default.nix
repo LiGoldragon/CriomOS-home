@@ -138,7 +138,7 @@ let
           text services.flow-outside-watcher.Service.ExecStart
         )
         && text (services.flow-outside-watcher.Service.Environment or [ ]) == "";
-      msg = "the outside watcher does not run with the Flow Next environment";
+      msg = "the outside watcher does not run watcher.py with its configuration, or sets an environment";
     }
     {
       ok =
