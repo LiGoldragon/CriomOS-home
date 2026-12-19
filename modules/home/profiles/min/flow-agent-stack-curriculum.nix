@@ -58,9 +58,8 @@ let
     ${core}/mkdir -m 0700 -p -- ${q pairState}
     exec ${core}/ln -sT -- ${q (toString deployment)} "$target"
   '';
-  # The Matrix outlives this Home generation, so the store paths it names
-  # (RefreshProgram, RolesFile) are rooted beside it, or the seed's before
-  # it exists.
+  # The Matrix outlives this Home generation, so the store paths it and its
+  # seed name (RefreshProgram, RolesFile) are rooted beside it.
   rootStorePaths = lib.escapeShellArgs [
     (import ../../../../lib/matrix-store-roots.nix { inherit lib pkgs; })
     "${pairState}.store-roots"

@@ -35,9 +35,19 @@ let
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   package = inputs.communication-nexus.packages.${pkgs.stdenv.hostPlatform.system}.default;
   # The place's name and its two directories, as the pair launcher takes them.
-  bootstrap = lib.escapeShellArg "{ «${cfg.place}» «${runtime}» «%S/nexus/${cfg.place}» }";
+  bootstrap = lib.escapeShellArg "{ «${cfg.place}» «${runtime}» «${state}» }";
   runtime = "%t/nexus/${cfg.place}";
-  routes = "${config.xdg.stateHome}/nexus/${cfg.place}/communication-ingress-routes.datom";
+  state = "%S/nexus/${cfg.place}";
+  routes = "${state}/communication-ingress-routes.datom";
+  # Its configuration is set at run time and outlives the Home generation
+  # it came from, so the store paths its Matrix and its routes name (the
+  # programs it runs) are rooted beside them.
+  rootStorePaths = lib.escapeShellArgs [
+    (import ../../../../lib/matrix-store-roots.nix { inherit lib pkgs; })
+    "${state}/communication.store-roots"
+    "${state}/communication.matrix"
+    routes
+  ];
   # A pair that was killed leaves its sockets behind, and its translator will
   # not start over them; they are cleared before each start and after each
   # stop. Every one of them is named for the Nexus.
@@ -115,7 +125,10 @@ in
           "COMMUNICATION_INGRESS_ROUTES_FILE=${routes}"
           "COMMUNICATION_INITIAL_INTAKE=Held"
         ];
-        ExecStartPre = "${clearSockets} ${runtime}";
+        ExecStartPre = [
+          "${clearSockets} ${runtime}"
+          rootStorePaths
+        ];
         ExecStart = "${package}/bin/communication-pair ${bootstrap}";
         ExecStopPost = "${clearSockets} ${runtime}";
         Restart = "on-failure";

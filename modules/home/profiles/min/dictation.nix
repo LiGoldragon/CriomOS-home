@@ -113,9 +113,9 @@ let
       ${nexus} ${listener}/bin/listener-translator ${lib.escapeShellArgs pairAdmission}
   '';
 
-  # The Matrix outlives this Home generation, so the store paths it names
-  # (the paste, copy and secret programs) are rooted beside it, or the
-  # initial configuration's before it exists.
+  # The Matrix outlives this Home generation, so the store paths it and its
+  # initial configuration name (the paste, copy and secret programs) are
+  # rooted beside it.
   rootStorePaths = lib.escapeShellArgs [
     (import ../../../../lib/matrix-store-roots.nix { inherit lib pkgs; })
     "%S/nexus/${placeName}.store-roots"
