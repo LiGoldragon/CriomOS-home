@@ -21,6 +21,7 @@ let
     ;
   cfg = config.criomosHome.flowHeartbeat;
   home = config.home.homeDirectory;
+  flowRoute = builtins.fromJSON (builtins.readFile ./flow-agent-stack.json);
 
   scriptDirectory = ./flow-heartbeat;
   watcherScript = "${scriptDirectory}/watcher.py";
@@ -37,11 +38,14 @@ let
   systemdWord =
     text: "\"" + lib.replaceStrings [ "\\" "\"" "%" "$" ] [ "\\\\" "\\\"" "%%" "$$" ] text + "\"";
 
-  flowClient = "${cfg.nexus.clientDirectory}/flow";
-  flowMetaClient = "${cfg.nexus.clientDirectory}/flow-meta";
+  flowClient = "${cfg.nexus.clientDirectory}/${flowRoute.clients.ordinary}";
+  flowMetaClient = "${cfg.nexus.clientDirectory}/${flowRoute.clients.meta}";
   codexUsage = pkgs.writeShellScriptBin "codex-usage" ''
     exec ${lib.getExe pkgs.babashka} ${inputs.makeshift-tools}/codex-usage "$@"
   '';
+  usageHeartbeat = pkgs.callPackage (scriptDirectory + "/usage-heartbeat.nix") {
+    inherit codexUsage;
+  };
 
   unitNames = [
     "field-operator-heartbeat.service"
@@ -152,8 +156,8 @@ in
     nexus = {
       clientDirectory = mkOption {
         type = types.str;
-        default = "${home}/.local/state/nexus/v0810/current/bin";
-        description = "Stable bin directory maintained by the Flow place this heartbeat monitors.";
+        default = "${config.xdg.stateHome}/nexus/${flowRoute.place}/current/bin";
+        description = "Stable client directory shared by the Flow probe and usage Notice.";
       };
     };
 
@@ -163,10 +167,10 @@ in
         default = "*-*-* *:00/10:00";
         description = "When to poll the usage script; the script decides whether a beat is due.";
       };
-      script = mkOption {
+      configurationFile = mkOption {
         type = types.str;
-        default = "${home}/primary/flows/heartbeat/usage-heartbeat.sh";
-        description = "Path of the usage heartbeat script and its adjacent configuration.";
+        default = "${home}/primary/flows/heartbeat/usage-heartbeat.conf";
+        description = "Live data read by the packaged usage heartbeat.";
       };
     };
 
@@ -195,13 +199,17 @@ in
         Unit.Description = "Poll the subscription usage heartbeat";
         Service = {
           Type = "oneshot";
-          ExecStart = systemdWord cfg.usage.script;
-          Environment = "PATH=${
-            lib.makeBinPath [
-              pkgs.bash
-              codexUsage
-            ]
-          }:${config.home.profileDirectory}/bin:/run/current-system/sw/bin";
+          # The executable and its tools are in the closure; a missing data
+          # file is a visible service failure, not a silently skipped poll.
+          ExecStart = lib.concatMapStringsSep " " systemdWord [
+            (lib.getExe usageHeartbeat)
+            "--config"
+            cfg.usage.configurationFile
+            "--flow"
+            flowClient
+          ];
+          # codex-usage locates the Codex CLI selected by this Home.
+          Environment = "PATH=${config.home.profileDirectory}/bin";
         };
       };
       systemd.user.timers.usage-heartbeat = {

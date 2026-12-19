@@ -100,7 +100,8 @@ def find_pane(cfg, env, title):
 
 def load_state(cfg):
     try:
-        return json.loads(Path(cfg["paths"]["state"]).read_text())
+        previous = json.loads(Path(cfg["paths"]["state"]).read_text())
+        return {"flow": previous.get("flow")}
     except (OSError, ValueError):
         return {"flow": None}
 

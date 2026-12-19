@@ -1,7 +1,9 @@
 """The outside watcher probes Flow and never reads retired heartbeat state."""
 import json
+from pathlib import Path
 import runpy
 import sys
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 watcher_path, config_path = sys.argv[1:]
@@ -10,6 +12,10 @@ config = watcher["load_config"](config_path)
 run_watch = watcher["cmd_run"]
 probe = [config["commands"]["flow"], config["flow"]["probe"]]
 legacy_state = {"flow": None, "beats": {"old": {"prompted": False}}}
+with TemporaryDirectory() as root:
+    state_path = Path(root) / "state.json"
+    state_path.write_text(json.dumps(legacy_state))
+    assert watcher["load_state"]({"paths": {"state": state_path}}) == {"flow": None}
 
 healthy = Mock(return_value=(0, "Current.Awake.abc123", ""))
 outside = Mock()

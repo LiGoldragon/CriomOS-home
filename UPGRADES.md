@@ -1,5 +1,29 @@
 # Upgrades
 
+## Packaged usage heartbeat and Flow watcher
+
+The Home replaces the old Field operator timer and service with a ten-minute
+`usage-heartbeat.timer`. The timer runs the Nix-built poller with its own
+tools; no unit runs code from Primary or looks up tools there. The old
+`criomosHome.flowHeartbeat.usage.script` option is replaced by
+`usage.configurationFile` under the same module. The live configuration
+stays in `flows/heartbeat/usage-heartbeat.conf` under Primary, including
+`BeatMinutes`. The outside watcher keeps the Flow probe, but not its old
+operator-journal check. Both the probe and the Notice use the Flow place
+declared for AgentStack (main). The packaged `codex-usage` still comes from
+the locked makeshift-tools input; rerun the heartbeat gate when moving it.
+
+On an authorized Home cutover, first stop the transient
+`usage-heartbeat.timer` and let any already-started poll finish. Confirm no
+transient usage unit remains before the declared one starts. With polling
+stopped, have Weaving add `ClaudeTimeoutSeconds=30` (the previous curl
+deadline) and remove `TickCalendar`, `TimerUnit`, `CodexUsageCommand`,
+`ToolPath` and `FlowCommand` from its configuration. The Home switch
+removes the old managed `field-operator-heartbeat` timer, service and wants
+link, then reloads the user unit definitions. After the switch, verify the
+old timer is gone, the usage timer is declared and waiting, and the probe
+and Notice point at the same Flow client.
+
 ## Communication Nexus 0.2.1 at main
 
 The `communication-nexus` input moves from 0.1.0 (581bf83) to 0.2.1

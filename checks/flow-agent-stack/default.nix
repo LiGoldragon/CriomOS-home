@@ -49,10 +49,6 @@ let
               type = lib.types.listOf lib.types.str;
               default = [ "/fixture/codex-01773-flow-client" "/fixture/codex-01774-flow-client" ];
             };
-            flowHeartbeat.nexus = lib.mkOption {
-              type = lib.types.attrs;
-              default = { };
-            };
             orchestrate.lockSnapshot = lib.mkOption {
               type = lib.types.package;
               default = pkgs.coreutils;
@@ -204,9 +200,6 @@ assert
     L %t/nexus/v0810/flow-meta.sock - - - - %t/nexus/main/flow-meta.sock
     L %t/nexus/main/curriculum-translator.sock - - - - %t/nexus/main/curriculum-runtime/curriculum/curriculum-translator.sock
   '';
-assert
-  stack.criomosHome.flowHeartbeat.nexus.clientDirectory
-  == "${state}/${data.place}/current/bin";
 pkgs.runCommand "flow-agent-stack" { } ''
   units=${builtins.head stack.systemd.user.packages}/share/systemd/user
   test "$units/${data.herdrLogin.unit}" -ef "$units/${data.herdrLogin.target}.wants/${data.herdrLogin.unit}"

@@ -200,9 +200,6 @@ in
       alias: "L %t/${alias.from} - - - - %t/${alias.to}\n"
     ) aliases;
 
-    # The outside watcher probes the same place as the daemon and clients.
-    criomosHome.flowHeartbeat.nexus.clientDirectory = "${state}/current/bin";
-
     home.activation.flowAgentStackBindings =
       lib.hm.dag.entryBetween
         [ "reloadSystemd" ]
