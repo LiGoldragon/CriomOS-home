@@ -15,6 +15,8 @@ let
   listenerPackages = inputs.listener.packages.${pkgs.stdenv.hostPlatform.system};
   listener = listenerPackages.default;
   placeName = "listener";
+  matrixFile = "listener.matrix";
+  memoryFile = "listener.memory";
   publicationCapacity = 256;
   pairAdmission = [
     "70000"
@@ -95,7 +97,7 @@ let
 
   nexus = pkgs.writeShellScript "listener-start-nexus" ''
     set -eu
-    if [[ -e "$LISTENER_STATE_DIRECTORY/listener.matrix" || -e "$LISTENER_STATE_DIRECTORY/listener.memory" ]]; then
+    if [[ -e "$LISTENER_STATE_DIRECTORY/${matrixFile}" || -e "$LISTENER_STATE_DIRECTORY/${memoryFile}" ]]; then
       exec ${listener}/bin/listener-nexus 'Open.${toString publicationCapacity}'
     fi
     configuration=$(<${initialConfiguration})
@@ -110,6 +112,17 @@ let
       "{ ${placeName} «$XDG_RUNTIME_DIR/nexus/${placeName}» «$LISTENER_STATE_DIRECTORY» }" \
       ${nexus} ${listener}/bin/listener-translator ${lib.escapeShellArgs pairAdmission}
   '';
+
+  # The Matrix outlives this Home generation, so the store paths it names
+  # (the paste, copy and secret programs) are rooted beside it, or the
+  # initial configuration's before it exists.
+  rootStorePaths = lib.escapeShellArgs [
+    (import ../../../../lib/matrix-store-roots.nix { inherit lib pkgs; })
+    "%S/nexus/${placeName}.store-roots"
+    "%S/nexus/${placeName}/${matrixFile}"
+    "%S/nexus/${placeName}/${memoryFile}"
+    initialConfiguration
+  ];
 
   startDictationServices = pkgs.writeShellScript "criomos-start-dictation-services" ''
     set -eu
@@ -148,6 +161,7 @@ lib.mkIf (sizeAtLeast "Min" && behavesAs.edge) {
     Install.WantedBy = [ "graphical-session.target" ];
 
     Service = {
+      ExecStartPre = rootStorePaths;
       ExecStart = "${pair}";
       Restart = "on-failure";
       RestartSec = 2;
