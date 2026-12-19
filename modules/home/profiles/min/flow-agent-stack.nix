@@ -10,6 +10,7 @@
 }:
 let
   data = builtins.fromJSON (builtins.readFile ./flow-agent-stack.json);
+  cfg = config.criomosHome.flowAgentStack;
   inherit (data)
     place
     previousPlace
@@ -85,7 +86,24 @@ let
   };
 in
 {
-  config = lib.mkIf (builtins.elem data.capability user.capabilities) {
+  imports = [ ./flow-heartbeat.nix ];
+
+  options.criomosHome.flowAgentStack = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      readOnly = true;
+      default = user.hasEnabled.agentStack or false;
+      description = "Whether Horizon enables AgentStack for this Home.";
+    };
+    clientDirectory = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = "${stableClients}/bin";
+      description = "Directory of the configured ordinary and meta Flow client wrappers.";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
     criomosHome.herdr = {
       extraCodexExecutables = [
         config.criomosHome.flow0670.nexusConfiguration.codexEndpoints.next.clientPath
@@ -184,7 +202,7 @@ in
     };
 
     criomosHome.flowCurrent = {
-      directory = "${stableClients}/bin";
+      directory = cfg.clientDirectory;
       flow = data.clients.ordinary;
       flowMeta = data.clients.meta;
     };

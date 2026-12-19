@@ -7,67 +7,10 @@ let
   oldUnit = "flow-nexus-${lib.removePrefix "v" data.legacyPlace}";
   system = pkgs.stdenv.hostPlatform.system;
   runtime = inputs.${data.source}.packages.${system}.default;
-  homeHerdr = pkgs.writeShellScriptBin "herdr" "exit 0";
-  mkHome =
-    capabilities:
-    (inputs.home-manager.lib.homeManagerConfiguration {
-      inherit pkgs;
-      extraSpecialArgs = {
-        inherit inputs;
-        user = {
-          inherit capabilities;
-          name = "fixture";
-          size = "Min";
-        };
-      };
-      modules = [
-        (profile + "/isolated-roots.nix")
-        (profile + "/nexus-places.nix")
-        (profile + "/curriculum-instances.nix")
-        (profile + "/curriculum.nix")
-        (profile + "/context-skills.nix")
-        (profile + "/flow-current.nix")
-        (profile + "/flow-agent-stack.nix")
-        ../../modules/home/core-packages.nix
-        {
-          options.criomosHome = {
-            flow0670.compatibilityHerdrPackage = lib.mkOption { type = lib.types.package; };
-            herdr.package = lib.mkOption { type = lib.types.package; };
-            herdr.extraCodexExecutables = lib.mkOption {
-              type = lib.types.listOf lib.types.str;
-              default = [ ];
-            };
-            herdr.onboarding = lib.mkOption {
-              type = lib.types.nullOr lib.types.bool;
-              default = null;
-            };
-            flow0670.nexusConfiguration.codexEndpoints.next.clientPath = lib.mkOption {
-              type = lib.types.str;
-              default = "/fixture/codex-v0670-shared";
-            };
-            codexSharedLanes.clientExecutables = lib.mkOption {
-              type = lib.types.listOf lib.types.str;
-              default = [ "/fixture/codex-01773-flow-client" "/fixture/codex-01774-flow-client" ];
-            };
-            orchestrate.lockSnapshot = lib.mkOption {
-              type = lib.types.package;
-              default = pkgs.coreutils;
-            };
-          };
-          config = {
-            home = {
-              username = "fixture";
-              homeDirectory = "/home/fixture";
-              stateVersion = "26.11";
-            };
-            criomosHome.flow0670.compatibilityHerdrPackage = pkgs.coreutils;
-            criomosHome.herdr.package = homeHerdr;
-          };
-        }
-      ];
-    }).config;
-  stack = mkHome [ data.capability ];
-  basic = mkHome [ ];
+  mkHome = import ./fixture.nix { inherit inputs pkgs; };
+  stack = mkHome { agentStack = true; };
+  basic = mkHome { agentStack = false; };
+  homeHerdr = stack.criomosHome.herdr.package;
   svc = stack.systemd.user.services.${unit};
   plain = builtins.unsafeDiscardStringContext;
   strings = value: map plain (if builtins.isList value then value else [ value ]);
@@ -125,6 +68,7 @@ assert stack.criomosHome.herdr.extraCodexExecutables == [
 ];
 assert !(basic.xdg.configFile ? ${backupTmpfiles});
 assert !(basic.home.file ? ".local/bin/flow");
+assert stack.criomosHome.flowCurrent.directory == stack.criomosHome.flowAgentStack.clientDirectory;
 assert !legacy.config.content.systemd.user.services.${oldUnit}.condition;
 assert stack.criomosHome.nexusPlaces.places == [ data.place data.candidatePlace ];
 assert !(stack.systemd.user.services ? "flow-nexus-${data.candidatePlace}");

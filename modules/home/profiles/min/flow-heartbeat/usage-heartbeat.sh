@@ -3,29 +3,46 @@
 # client and invokes this poll; BeatMinutes still controls whether it reports.
 configuration=
 flow=
+codex=
 force=0
 dry=0
 while (($#)); do
   case $1 in
     --config) configuration=${2:?missing configuration path}; shift ;;
     --flow) flow=${2:?missing Flow client}; shift ;;
+    --codex) codex=${2:?missing Codex executable}; shift ;;
     --now) force=1 ;;
     --dry-run) dry=1 ;;
     *) printf 'usage-heartbeat: unexpected argument: %s\n' "$1" >&2; exit 2 ;;
   esac
   shift
 done
-: "${configuration:?usage-heartbeat requires --config}" "${flow:?usage-heartbeat requires --flow}"
+: "${configuration:?usage-heartbeat requires --config}" "${flow:?usage-heartbeat requires --flow}" \
+  "${codex:?usage-heartbeat requires --codex}"
 
 declare -A settings=()
 while IFS='=' read -r key value || [[ -n $key ]]; do
   if [[ $key == [A-Za-z]* ]]; then
+    if [[ ${settings[$key]+present} ]]; then
+      printf 'usage-heartbeat: duplicate configuration key: %s\n' "$key" >&2
+      exit 2
+    fi
     settings["$key"]=$value
   fi
 done < "$configuration"
 
+for key in BeatMinutes StatePath ReportDirectory NoticeAddress ClaudeCredentialsPath \
+  ClaudeUsageUrl ClaudeBetaHeader ClaudeWindows ClaudeScopedLimits ClaudeTimeoutSeconds \
+  CodexTimeoutSeconds; do
+  if [[ ! ${settings[$key]+present} ]]; then
+    printf 'usage-heartbeat: missing configuration key: %s\n' "$key" >&2
+    exit 2
+  fi
+done
+
 state=${settings[StatePath]:?usage-heartbeat requires StatePath}
 beat_minutes=${settings[BeatMinutes]:?usage-heartbeat requires BeatMinutes}
+report_directory=${settings[ReportDirectory]:?usage-heartbeat requires ReportDirectory}
 now=$(date +%s)
 last=
 if [[ -e $state ]]; then
@@ -58,25 +75,24 @@ else
   claude="| Claude | reading failed: HTTP ${code:-none} | |"
 fi
 
-if timeout "${settings[CodexTimeoutSeconds]}" codex-usage --json > "$work/codex" \
-    && codex=$(jq -r '
+if timeout "${settings[CodexTimeoutSeconds]}" codex-usage --json --codex "$codex" > "$work/codex" \
+    && codex_rows=$(jq -r '
       .rateLimits.primary as $p
       | "| OpenAI week (Codex \(.rateLimits.planType)) | \($p.usedPercent)% | \($p.resetsAt | todate) |",
         "| OpenAI ordinary usage allowed | \(.ordinaryUsageAllowed) | |",
         "| OpenAI reset credits available | \(.rateLimitResetCredits.availableCount // 0) | soonest expiry \([.rateLimitResetCredits.credits[]? | select(.status=="available") | .expiresAt] | min | if . == null then "none" elif type=="number" then todate else . end) |"' "$work/codex"); then
   :
 else
-  codex="| OpenAI | reading failed | |"
+  codex_rows="| OpenAI | reading failed | |"
 fi
 
-report_directory=${settings[ReportDirectory]:?usage-heartbeat requires ReportDirectory}
 report="$report_directory/usage-$(date +%Y%m%d-%H%M).md"
 body="# Usage, $stamp
 
 | Window | Used | Resets |
 |---|---|---|
 $claude
-$codex"
+$codex_rows"
 
 if [[ $dry == 1 ]]; then
   printf '%s\n%s\n' "$report" "$body"
@@ -85,6 +101,11 @@ fi
 
 mkdir -p -- "$report_directory"
 printf '%s\n' "$body" > "$report"
+notice=$("$flow" "Send.{ ${settings[NoticeAddress]} Notice.$report }")
+case $notice in
+  SendAccepted.*) ;;
+  *) printf 'usage-heartbeat: Flow did not accept Notice: %s\n' "$notice" >&2; exit 1 ;;
+esac
 {
   if [[ -e $state ]]; then
     sed '/^LastBeat=/d' "$state"
@@ -92,4 +113,3 @@ printf '%s\n' "$body" > "$report"
   printf 'LastBeat=%s\n' "$now"
 } > "$state.new"
 mv -- "$state.new" "$state"
-"$flow" "Send.{ ${settings[NoticeAddress]} Notice.$report }" >/dev/null

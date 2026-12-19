@@ -1,10 +1,8 @@
 {
   config,
-  horizon,
   inputs,
   lib,
   pkgs,
-  user,
   ...
 }:
 # The usage poll and the independent probe of the Flow Nexus each run from
@@ -12,16 +10,13 @@
 let
   inherit (lib)
     concatStringsSep
-    mkDefault
-    mkEnableOption
     mkIf
-    mkMerge
     mkOption
     types
     ;
   cfg = config.criomosHome.flowHeartbeat;
+  stack = config.criomosHome.flowAgentStack;
   home = config.home.homeDirectory;
-  flowRoute = builtins.fromJSON (builtins.readFile ./flow-agent-stack.json);
 
   scriptDirectory = ./flow-heartbeat;
   watcherScript = "${scriptDirectory}/watcher.py";
@@ -38,8 +33,9 @@ let
   systemdWord =
     text: "\"" + lib.replaceStrings [ "\\" "\"" "%" "$" ] [ "\\\\" "\\\"" "%%" "$$" ] text + "\"";
 
-  flowClient = "${cfg.nexus.clientDirectory}/${flowRoute.clients.ordinary}";
-  flowMetaClient = "${cfg.nexus.clientDirectory}/${flowRoute.clients.meta}";
+  flowClient = "${stack.clientDirectory}/${config.criomosHome.flowCurrent.flow}";
+  flowMetaClient = "${stack.clientDirectory}/${config.criomosHome.flowCurrent.flowMeta}";
+  codex = lib.getExe' config.criomos.corePackages.codex "codex";
   codexUsage = pkgs.writeShellScriptBin "codex-usage" ''
     exec ${lib.getExe pkgs.babashka} ${inputs.makeshift-tools}/codex-usage "$@"
   '';
@@ -151,16 +147,6 @@ let
 in
 {
   options.criomosHome.flowHeartbeat = {
-    enable = mkEnableOption "the usage heartbeat and the outside watcher of the Flow Nexus";
-
-    nexus = {
-      clientDirectory = mkOption {
-        type = types.str;
-        default = "${config.xdg.stateHome}/nexus/${flowRoute.place}/current/bin";
-        description = "Stable client directory shared by the Flow probe and usage Notice.";
-      };
-    };
-
     usage = {
       pollCalendar = mkOption {
         type = types.str;
@@ -189,88 +175,83 @@ in
     };
   };
 
-  config = mkMerge [
-    {
-      criomosHome.flowHeartbeat.enable = mkDefault (horizon.node.name == "ouranos" && user.name == "li");
-    }
-    (mkIf cfg.enable {
-      home.packages = [ codexUsage ];
-      systemd.user.services.usage-heartbeat = {
-        Unit.Description = "Poll the subscription usage heartbeat";
-        Service = {
-          Type = "oneshot";
-          # The executable and its tools are in the closure; a missing data
-          # file is a visible service failure, not a silently skipped poll.
-          ExecStart = lib.concatMapStringsSep " " systemdWord [
-            (lib.getExe usageHeartbeat)
-            "--config"
-            cfg.usage.configurationFile
-            "--flow"
-            flowClient
-          ];
-          # codex-usage locates the Codex CLI selected by this Home.
-          Environment = "PATH=${config.home.profileDirectory}/bin";
-        };
+  config = mkIf stack.enable {
+    home.packages = [ codexUsage ];
+    systemd.user.services.usage-heartbeat = {
+      Unit.Description = "Poll the subscription usage heartbeat";
+      Service = {
+        Type = "oneshot";
+        # The executable and its tools are in the closure; a missing data
+        # file is a visible service failure, not a silently skipped poll.
+        ExecStart = lib.concatMapStringsSep " " systemdWord [
+          (lib.getExe usageHeartbeat)
+          "--config"
+          cfg.usage.configurationFile
+          "--flow"
+          flowClient
+          "--codex"
+          codex
+        ];
       };
-      systemd.user.timers.usage-heartbeat = {
-        Unit.Description = "Poll for a usage heartbeat";
-        Timer = {
-          OnCalendar = cfg.usage.pollCalendar;
-          AccuracySec = "1s";
-          Persistent = false;
-          Unit = "usage-heartbeat.service";
-        };
-        Install.WantedBy = [ "timers.target" ];
+    };
+    systemd.user.timers.usage-heartbeat = {
+      Unit.Description = "Poll for a usage heartbeat";
+      Timer = {
+        OnCalendar = cfg.usage.pollCalendar;
+        AccuracySec = "1s";
+        Persistent = false;
+        Unit = "usage-heartbeat.service";
       };
+      Install.WantedBy = [ "timers.target" ];
+    };
 
-      systemd.user.services.flow-outside-watcher = {
-        Unit.Description = "Outside watcher of the Flow Nexus";
-        Service = {
-          Type = "oneshot";
-          ExecStart = "${pkgs.python3}/bin/python3 -I ${watcherScript} --config %h/.config/${configFileName} run";
-        };
+    systemd.user.services.flow-outside-watcher = {
+      Unit.Description = "Outside watcher of the Flow Nexus";
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${pkgs.python3}/bin/python3 -I ${watcherScript} --config %h/.config/${configFileName} run";
       };
-      systemd.user.timers.flow-outside-watcher = {
-        Unit.Description = "Outside watcher of the Flow Nexus timer";
-        Timer = {
-          OnCalendar = cfg.watcher.onCalendar;
-          AccuracySec = "1s";
-          Persistent = false;
-          Unit = "flow-outside-watcher.service";
-        };
-        Install.WantedBy = [ "timers.target" ];
+    };
+    systemd.user.timers.flow-outside-watcher = {
+      Unit.Description = "Outside watcher of the Flow Nexus timer";
+      Timer = {
+        OnCalendar = cfg.watcher.onCalendar;
+        AccuracySec = "1s";
+        Persistent = false;
+        Unit = "flow-outside-watcher.service";
       };
+      Install.WantedBy = [ "timers.target" ];
+    };
 
-      xdg.configFile.${configFileName}.text = builtins.toJSON cfg.watcher.settings;
+    xdg.configFile.${configFileName}.text = builtins.toJSON cfg.watcher.settings;
 
-      # The hand-made files these units replace would make Home Manager's link
-      # check refuse the generation. Remove them before that check, only where
-      # they are what was made by hand: regular files, and links that do not
-      # lead into a Home Manager generation.
-      home.activation.flowHeartbeatHandMadeUnits = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
-        flow_heartbeat_hand_made() {
-          path="$1"
-          if [ -L "$path" ]; then
-            case "$(readlink "$path")" in
-              /nix/store/*-home-manager-files/*) return 1 ;;
-            esac
-            return 0
-          fi
-          [ -f "$path" ]
-        }
-        for entry in ${concatStringsSep " " unitNames}; do
-          for path in "${config.xdg.configHome}/systemd/user/$entry" "${config.xdg.configHome}/systemd/user/timers.target.wants/$entry"; do
-            if flow_heartbeat_hand_made "$path"; then
-              verboseEcho "flow-heartbeat: removing hand-made $path"
-              run rm -f "$path"
-            fi
-          done
-        done
-        if flow_heartbeat_hand_made "${config.xdg.configHome}/${configFileName}"; then
-          verboseEcho "flow-heartbeat: removing hand-made ${config.xdg.configHome}/${configFileName}"
-          run rm -f "${config.xdg.configHome}/${configFileName}"
+    # The hand-made files these units replace would make Home Manager's link
+    # check refuse the generation. Remove them before that check, only where
+    # they are what was made by hand: regular files, and links that do not
+    # lead into a Home Manager generation.
+    home.activation.flowHeartbeatHandMadeUnits = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
+      flow_heartbeat_hand_made() {
+        path="$1"
+        if [ -L "$path" ]; then
+          case "$(readlink "$path")" in
+            /nix/store/*-home-manager-files/*) return 1 ;;
+          esac
+          return 0
         fi
-      '';
-    })
-  ];
+        [ -f "$path" ]
+      }
+      for entry in ${concatStringsSep " " unitNames}; do
+        for path in "${config.xdg.configHome}/systemd/user/$entry" "${config.xdg.configHome}/systemd/user/timers.target.wants/$entry"; do
+          if flow_heartbeat_hand_made "$path"; then
+            verboseEcho "flow-heartbeat: removing hand-made $path"
+            run rm -f "$path"
+          fi
+        done
+      done
+      if flow_heartbeat_hand_made "${config.xdg.configHome}/${configFileName}"; then
+        verboseEcho "flow-heartbeat: removing hand-made ${config.xdg.configHome}/${configFileName}"
+        run rm -f "${config.xdg.configHome}/${configFileName}"
+      fi
+    '';
+  };
 }

@@ -1,60 +1,24 @@
 { inputs, pkgs, ... }:
-# Check the usage poll and the independent Flow probe without making a beat.
+# Check the usage poll and independent Flow probe without making a live beat.
 let
   inherit (pkgs) lib;
-  # Regex-based string predicates refuse store-path context; compare text only.
   plain = builtins.unsafeDiscardStringContext;
   hasInfix = infix: text: lib.hasInfix (plain infix) (plain text);
   hasPrefix = prefix: text: lib.hasPrefix (plain prefix) (plain text);
-  # Home Manager stores unit values as lists; read single values as text.
   text =
     value:
     if builtins.isList value then lib.concatStringsSep " " (map toString value) else toString value;
-  mkHome =
-    {
-      nodeName,
-      userName,
-      extraModule ? { },
-    }:
-    inputs.home-manager.lib.homeManagerConfiguration {
-      inherit pkgs;
-      extraSpecialArgs = {
-        inherit inputs;
-        user = {
-          capabilities = [ ];
-          size = "Min";
-          useColemak = false;
-          hasPublicKey = false;
-          gitSigningKey = "";
-          matrixId = "";
-          isMultimediaDev = false;
-          emailAddress = "${userName}@example.invalid";
-          githubId = userName;
-          name = userName;
-          publicKeys = [ ];
-        };
-        horizon.node = {
-          name = nodeName;
-          machine.architecture = "x86_64";
-        };
-        hexis = inputs.hexis.packages.${pkgs.stdenv.hostPlatform.system}.default;
-        rustToolchain = pkgs.rustc;
-      };
-      modules = [
-        ../../modules/home/core-packages.nix
-        ../../modules/home/profiles/min/default.nix
-        ../../modules/home/profiles/min/flow-heartbeat.nix
-        {
-          home = {
-            username = userName;
-            homeDirectory = "/home/${userName}";
-            stateVersion = "26.11";
-          };
-        }
-        extraModule
-      ];
-    };
-
+  mkHome = import ../flow-agent-stack/fixture.nix { inherit inputs pkgs; };
+  enabled = mkHome {
+    agentStack = true;
+    extraModules = [
+      {
+        xdg.stateHome = "/home/fixture/alternate-state";
+        criomos.corePackages.codex = codexFixture;
+      }
+    ];
+  };
+  disabled = mkHome { agentStack = false; };
   units = [
     "usage-heartbeat"
     "flow-outside-watcher"
@@ -64,42 +28,15 @@ let
     lib.filter (
       name: config.systemd.user.services ? ${name} || config.systemd.user.timers ? ${name}
     ) units;
-
-  onOuranos =
-    (mkHome {
-      nodeName = "ouranos";
-      userName = "li";
-    }).config;
-  onOtherNode =
-    (mkHome {
-      nodeName = "tiamat";
-      userName = "li";
-    }).config;
-  forOtherUser =
-    (mkHome {
-      nodeName = "ouranos";
-      userName = "guest";
-    }).config;
-  forced =
-    (mkHome {
-      nodeName = "tiamat";
-      userName = "li";
-      extraModule.criomosHome.flowHeartbeat = {
-        enable = true;
-        nexus.clientDirectory = "/fixture/flow";
-      };
-    }).config;
-
-  services = onOuranos.systemd.user.services;
-  timers = onOuranos.systemd.user.timers;
+  services = enabled.systemd.user.services;
+  timers = enabled.systemd.user.timers;
   settings = builtins.fromJSON (
-    plain onOuranos.xdg.configFile."flow-outside-watcher/config.json".text
+    plain enabled.xdg.configFile."flow-outside-watcher/config.json".text
   );
-
-  mainClient = "/home/li/.local/state/nexus/main/current/bin/flow";
+  stackClient = "${enabled.criomosHome.flowAgentStack.clientDirectory}/${enabled.criomosHome.flowCurrent.flow}";
   codexUsage = lib.findFirst (
     package: lib.getName package == "codex-usage"
-  ) null onOuranos.home.packages;
+  ) null enabled.home.packages;
   usageHeartbeat =
     pkgs.callPackage ../../modules/home/profiles/min/flow-heartbeat/usage-heartbeat.nix
       {
@@ -108,14 +45,21 @@ let
   usageStart = lib.concatMapStringsSep " " (arg: ''"${arg}"'') [
     (lib.getExe usageHeartbeat)
     "--config"
-    "/home/li/primary/flows/heartbeat/usage-heartbeat.conf"
+    "/home/fixture/primary/flows/heartbeat/usage-heartbeat.conf"
     "--flow"
-    mainClient
+    stackClient
+    "--codex"
+    codex
   ];
   flowFixture = pkgs.writeShellScript "flow-notice-fixture" ''
+    case "''${HEARTBEAT_NOTICE_OUTCOME:-accept}" in
+      fail) exit 1 ;;
+      refuse) echo 'Down.{ Direction System }'; exit 0 ;;
+    esac
     printf '%s\n' "$@" > "$HEARTBEAT_NOTICE"
+    echo 'SendAccepted.{ fixture 1 Queued }'
   '';
-  codexFixture = pkgs.writeShellScript "codex-fixture" ''
+  codexFixture = pkgs.writeShellScriptBin "codex" ''
     set -eu
     test "$1" = app-server
     IFS= read -r initialize
@@ -127,39 +71,26 @@ let
         rateLimits:{fixture:true,planType:"fixture",primary:{usedPercent:27,resetsAt:10000}},
         ordinaryUsageAllowed:true}}'
   '';
+  codex = lib.getExe' codexFixture "codex";
 
   checks = [
     {
-      ok = declared onOtherNode == [ ] && declared forOtherUser == [ ];
-      msg = "the Flow heartbeat is declared for a host or user other than ouranos and li";
+      ok = declared disabled == [ ] && declared enabled == units;
+      msg = "the heartbeat units must follow Horizon's AgentStack boolean";
     }
     {
-      ok = declared onOuranos == units && declared forced == units;
-      msg = "the Flow heartbeat is missing for li on ouranos or when enabled explicitly";
-    }
-    {
-      ok =
-        hasInfix ''"--flow" "/fixture/flow/flow"'' (
-          text forced.systemd.user.services.usage-heartbeat.Service.ExecStart
-        )
-        &&
-          (builtins.fromJSON (plain forced.xdg.configFile."flow-outside-watcher/config.json".text))
-          .commands.flow == "/fixture/flow/flow";
-      msg = "a single Flow client directory must address both the poll and the watcher";
-    }
-    {
-      ok = !(onOtherNode.home.activation ? flowHeartbeatHandMadeUnits);
+      ok = !(disabled.home.activation ? flowHeartbeatHandMadeUnits);
       msg = "hand-made-unit removal present while the heartbeat is off";
     }
     {
       ok =
-        (text timers.usage-heartbeat.Timer.OnCalendar) == "*-*-* *:00/10:00"
-        && (text timers.flow-outside-watcher.Timer.OnCalendar) == "*-*-* *:19,39,59:00"
+        text timers.usage-heartbeat.Timer.OnCalendar == "*-*-* *:00/10:00"
+        && text timers.flow-outside-watcher.Timer.OnCalendar == "*-*-* *:19,39,59:00"
         && (timers.usage-heartbeat.Timer.Persistent or null) == false
-        && (text timers.usage-heartbeat.Timer.AccuracySec) == "1s"
-        && (text timers.usage-heartbeat.Timer.Unit) == "usage-heartbeat.service"
-        && (text timers.usage-heartbeat.Install.WantedBy) == "timers.target"
-        && (text timers.flow-outside-watcher.Install.WantedBy) == "timers.target";
+        && text timers.usage-heartbeat.Timer.AccuracySec == "1s"
+        && text timers.usage-heartbeat.Timer.Unit == "usage-heartbeat.service"
+        && text timers.usage-heartbeat.Install.WantedBy == "timers.target"
+        && text timers.flow-outside-watcher.Install.WantedBy == "timers.target";
       msg = "the usage timer must poll every ten minutes and preserve the outside probe";
     }
     {
@@ -168,9 +99,8 @@ let
         && !(timers ? field-operator-heartbeat)
         && codexUsage != null
         && plain (text services.usage-heartbeat.Service.ExecStart) == plain usageStart
-        &&
-          text services.usage-heartbeat.Service.Environment == "PATH=${onOuranos.home.profileDirectory}/bin";
-      msg = "the usage service must run the packaged poll with the declared data and Flow client";
+        && text (services.usage-heartbeat.Service.Environment or [ ]) == "";
+      msg = "the usage service must address AgentStack's Flow and the Home-selected Codex";
     }
     {
       ok =
@@ -184,7 +114,7 @@ let
     {
       ok =
         settings.systemd.onCalendar == "*-*-* *:19,39,59:00"
-        && settings.helper.env.WATCHER_HERDR_BIN == plain "${onOuranos.criomosHome.herdr.package}/bin/herdr"
+        && settings.helper.env.WATCHER_HERDR_BIN == plain "${enabled.criomosHome.herdr.package}/bin/herdr"
         && !(settings.helper.env ? WATCHER_XDG_CONFIG_HOME)
         && !(settings.helper.env ? WATCHER_HERDR_SESSION)
         && hasPrefix "/nix/store/" settings.helper.path
@@ -192,16 +122,16 @@ let
         && !(settings ? operatorBeat)
         && !(settings.commands ? journalctl)
         && !(settings.panes ? operatorTitle)
-        && settings.commands.flow == mainClient
-        && hasInfix mainClient settings.outside.prompt
-        && hasInfix mainClient settings.outside.testPrompt;
-      msg = "the outside watcher configuration differs from the hand-made one";
+        && settings.commands.flow == plain stackClient
+        && hasInfix stackClient settings.outside.prompt
+        && hasInfix stackClient settings.outside.testPrompt;
+      msg = "the outside watcher must use AgentStack's Flow client without its retired operator beat";
     }
     {
       ok =
-        onOuranos.home.activation ? flowHeartbeatHandMadeUnits
-        && hasInfix "field-operator-heartbeat.timer" onOuranos.home.activation.flowHeartbeatHandMadeUnits.data
-        && hasInfix "flow-outside-watcher/config.json" onOuranos.home.activation.flowHeartbeatHandMadeUnits.data;
+        enabled.home.activation ? flowHeartbeatHandMadeUnits
+        && hasInfix "field-operator-heartbeat.timer" enabled.home.activation.flowHeartbeatHandMadeUnits.data
+        && hasInfix "flow-outside-watcher/config.json" enabled.home.activation.flowHeartbeatHandMadeUnits.data;
       msg = "hand-made-unit removal missing while the heartbeat is on";
     }
   ];
@@ -211,15 +141,14 @@ if failures != [ ] then
   throw (lib.concatMapStringsSep "\n" (check: check.msg) failures)
 else
   pkgs.runCommand "flow-heartbeat" { } ''
-    set -eu
-    # The outside watcher and its helper are the ones the units run.
+    grep -F -- 'exec /home/fixture/alternate-state/nexus/main/current/bin/flow "$@"' ${stackClient}
     test -f ${../../modules/home/profiles/min/flow-heartbeat/watcher.py}
     test -x ${../../modules/home/profiles/min/flow-heartbeat/herdr-watch}
     ${pkgs.python3}/bin/python3 -B ${./next_route.py} \
       ${../../modules/home/profiles/min/flow-heartbeat/watcher.py} \
       ${pkgs.writeText "flow-heartbeat-config.json" (builtins.toJSON settings)}
-    ${codexUsage}/bin/codex-usage --json --codex ${codexFixture} | ${pkgs.jq}/bin/jq -e '.rateLimits.fixture'
+    ${codexUsage}/bin/codex-usage --json --codex ${codex} | ${pkgs.jq}/bin/jq -e '.rateLimits.fixture'
     ${pkgs.python3}/bin/python3 -B ${./usage_poll.py} \
-      ${lib.getExe usageHeartbeat} ${codexFixture} ${flowFixture}
-    touch $out
+      ${lib.getExe usageHeartbeat} ${codex} ${flowFixture}
+    touch "$out"
   ''
