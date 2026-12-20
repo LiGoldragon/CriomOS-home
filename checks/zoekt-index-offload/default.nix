@@ -5,17 +5,26 @@
   ...
 }:
 let
-  configuration = inputs.home-manager.lib.homeManagerConfiguration {
+  fixtureHome = "/tmp/zoekt-index-offload-check";
+  codeTree = "code fixture";
+  synchronization = {
+    master = "master";
+    replica = "replica";
+    tree = codeTree;
+  };
+  configuration = node: synchronizations: inputs.home-manager.lib.homeManagerConfiguration {
     inherit pkgs;
     extraSpecialArgs = {
       user.size = "Min";
+      user.synchronizations = synchronizations;
+      horizon.node.name = node;
     };
     modules = [
       ../../modules/home/profiles/min/zoekt-index.nix
       {
         home = {
           username = "zoekt-index-offload-check";
-          homeDirectory = "/tmp/zoekt-index-offload-check";
+          homeDirectory = fixtureHome;
           stateVersion = "26.05";
         };
         criomosHome.zoektIndex.indexingHost = "index-builder.example";
@@ -26,10 +35,22 @@ let
       }
     ];
   };
-  cfg = configuration.config;
+  cfg = (configuration "replica" [
+    synchronization
+    (synchronization // { master = "other-master"; })
+  ]).config;
   packageNamed =
-    name: lib.findFirst (package: (package.pname or package.name) == name) null cfg.home.packages;
-  offload = packageNamed "zoekt-index-offload";
+    home: name: lib.findFirst (package: (package.pname or package.name) == name) null home.home.packages;
+  offload = packageNamed cfg "zoekt-index-offload";
+  masterHook =
+    packageNamed (configuration "master" [ synchronization ]).config "zoekt-index-repository";
+  absentHook =
+    packageNamed (configuration "other" [ synchronization ]).config "zoekt-index-repository";
+  ambiguousHook =
+    packageNamed (configuration "replica" [
+      synchronization
+      (synchronization // { tree = "another tree"; })
+    ]).config "zoekt-index-repository";
 in
 assert offload != null;
 assert
@@ -44,6 +65,7 @@ pkgs.runCommand "zoekt-index-offload"
       pkgs.git
       pkgs.jq
       pkgs.python3
+      pkgs.util-linux
       pkgs.zoekt
     ];
   }
@@ -54,12 +76,25 @@ pkgs.runCommand "zoekt-index-offload"
     export GIT_CONFIG_NOSYSTEM=1
     export GIT_CONFIG_GLOBAL="$HOME/.gitconfig"
     mkdir -p "$HOME" "$XDG_CONFIG_HOME"
+    fixture_home=${lib.escapeShellArg fixtureHome}
+    mkdir "$fixture_home"
+    cleanup() {
+      if [ -n "''${drainer:-}" ]; then
+        kill -- "-$drainer" 2>/dev/null || true
+        wait "$drainer" 2>/dev/null || true
+      fi
+      rm -rf -- "$fixture_home"
+    }
+    trap cleanup EXIT
+    code_space="$TMPDIR/physical code"
+    mkdir "$code_space"
+    ln -s "$code_space" "$fixture_home/${codeTree}"
 
     # Git runs configured hooks with its source repository context exported.
     # First show that an unisolated `git -C` still selects that source, then
     # add every repository-local override the production command must clear.
-    hook_repository="$TMPDIR/hook-repository"
-    hook_linked_worktree="$TMPDIR/hook-linked-worktree"
+    hook_repository="$code_space/hook-repository"
+    hook_linked_worktree="$code_space/hook-linked-worktree"
     hook_decoy="$TMPDIR/hook-decoy.git"
     hook_alternate="$TMPDIR/hook-alternate.git"
     export HOOK_CONTEXT_EVIDENCE="$TMPDIR/hook-context-evidence"
@@ -122,11 +157,35 @@ HOOK
     git config --global --add hook.zoekt-context-check.event post-commit
     git config --global --add hook.zoekt-context-check.event post-merge
 
+    # A prefix sibling is outside the tree, even when addressed through
+    # a symlink inside the configured tree. Neither hook event allocates.
+    outside_repository="$code_space-sibling"
+    git init -q -b main "$outside_repository"
+    ln -s "$outside_repository" "$code_space/escape"
+    git -C "$code_space/escape" commit -q --allow-empty -m outside
+    git -C "$outside_repository" switch -qc outside-source
+    printf 'outside\n' > "$outside_repository/source"
+    git -C "$outside_repository" add source
+    git -C "$outside_repository" commit -qm outside-source
+    git -C "$outside_repository" switch -q main
+    git -C "$outside_repository" merge -q --no-ff --no-edit outside-source
+    test ! -e "$XDG_STATE_HOME"
+    : > "$HOOK_CONTEXT_EVIDENCE"
+
+    ${lib.getExe absentHook} "$hook_repository"
+    test ! -e "$XDG_STATE_HOME"
+    ${lib.getExe ambiguousHook} "$hook_repository" 2> "$TMPDIR/ambiguous"
+    grep -F 'ZoektHook.AmbiguousCodeSpace:' "$TMPDIR/ambiguous"
+    test ! -e "$XDG_STATE_HOME"
+    XDG_STATE_HOME="$TMPDIR/master-state" ${lib.getExe masterHook} "$hook_repository"
+    test "$(cat "$TMPDIR/master-state/zoekt-index/next-sequence")" -eq 1
+
     hook_requests="$XDG_STATE_HOME/zoekt-index/requests"
 prove_event_request() {
   test "$(cat "$XDG_STATE_HOME/zoekt-index/next-sequence")" = "$1"
   newest_request=$(find "$hook_requests" -mindepth 2 -maxdepth 2 -name request.json | sort | tail -n1)
   intended_revision=$(git -C "$2" rev-parse HEAD)
+  test "$(jq -r .repository "$newest_request")" = "$2"
   test "$(jq -r .revision "$newest_request")" = "$intended_revision"
   snapshot=$(dirname "$newest_request")/source.git
   test "$(git -C "$snapshot" rev-parse HEAD)" = "$intended_revision"
@@ -183,7 +242,7 @@ grep -q '^event-arguments 1 1$' "$HOOK_CONTEXT_EVIDENCE"
 git -C "$hook_repository" reset -q --hard HEAD
 
 reject_hook_arguments() {
-  if ${lib.getExe (packageNamed "zoekt-index-repository")} "$@" > "$TMPDIR/refusal" 2>&1; then
+  if ${lib.getExe (packageNamed cfg "zoekt-index-repository")} "$@" > "$TMPDIR/refusal" 2>&1; then
     exit 1
   else
     test "$?" -eq 2
@@ -219,7 +278,7 @@ reject_hook_arguments "$hook_repository" 0 extra-private-value
     git config --global --unset-all hook.zoekt-context-check.command
     git config --global --unset-all hook.zoekt-context-check.event
     export XDG_STATE_HOME="$TMPDIR/state"
-    repository="$TMPDIR/repository"
+    repository="$code_space/repository"
     mkdir -p "$repository"
     git -C "$repository" init -q
     git -C "$repository" config user.name test
@@ -319,5 +378,50 @@ PY
     ! zoekt -index_dir "$XDG_DATA_HOME/zoekt/index" first | grep -F first
     zoekt -index_dir "$XDG_DATA_HOME/zoekt/index" third | grep -F third
     test ! -e "$XDG_DATA_HOME/zoekt/index-generations"
+
+    # Exercise the declared drain with a present, transport-blocking
+    # request ahead of missing ones. The scanner must finish even then.
+    export XDG_STATE_HOME="$TMPDIR/sweep-state"
+    export XDG_RUNTIME_DIR="$TMPDIR/sweep-runtime"
+    requests="$XDG_STATE_HOME/zoekt-index/requests"
+    runtime="$XDG_RUNTIME_DIR/zoekt-index"
+    mkdir -p "$runtime"
+    record_request() {
+      mkdir -p "$requests/$1"
+      jq -n --arg repository "$2" '{repository: $repository}' > "$requests/$1/request.json"
+    }
+    record_request 01-present "$repository"
+    record_request 02-gone "$code_space/gone"
+    record_request 03-also-gone "$TMPDIR/deleted scratch repository"
+    record_request 04-relative relative
+    ln -s self-loop "$TMPDIR/self-loop"
+    record_request 05-unreadable "$TMPDIR/self-loop"
+    record_request .06-unpublished "$TMPDIR/gone-partial"
+    ln -s 02-gone "$requests/07-link"
+
+    exec 8>"$runtime/drain.lock"
+    flock -n 8
+    timeout 5 ${lib.getExe offload} drain
+    test -d "$requests/02-gone"
+    test ! -e "$runtime/network-event"
+    flock -u 8
+    exec 8>&-
+
+    setsid ${lib.getExe offload} drain > "$TMPDIR/sweep-log" 2>&1 &
+    drainer=$!
+    for _ in $(seq 100); do
+      if grep -q 'ZoektQueue.DiscardedMissingRepositories count=2' "$TMPDIR/sweep-log"; then break; fi
+      kill -0 "$drainer"
+      sleep .05
+    done
+    grep -F 'ZoektQueue.DiscardedMissingRepositories count=2' "$TMPDIR/sweep-log"
+    grep -F 'ZoektQueue.RepositoryUnknown' "$TMPDIR/sweep-log" | grep -F self-loop
+    test ! -e "$requests/02-gone"
+    test ! -e "$requests/03-also-gone"
+    test -d "$requests/01-present"
+    test -d "$requests/04-relative"
+    test -d "$requests/05-unreadable"
+    test -d "$requests/.06-unpublished"
+    test -L "$requests/07-link"
     touch "$out"
   ''

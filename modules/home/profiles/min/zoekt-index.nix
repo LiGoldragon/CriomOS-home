@@ -2,12 +2,30 @@
   config,
   lib,
   pkgs,
+  horizon,
   user,
   ...
 }:
 let
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   cfg = config.criomosHome.zoektIndex;
+  synchronizedTrees = lib.unique (
+    map (s: s.tree) (
+      builtins.filter (s: s.master == horizon.node.name || s.replica == horizon.node.name) (
+        user.synchronizations or [ ]
+      )
+    )
+  );
+  codeSpace =
+    if synchronizedTrees == [ ] then
+      "return 1"
+    else if builtins.length synchronizedTrees == 1 then
+      ''realpath -e -- ${lib.escapeShellArg "${config.home.homeDirectory}/${builtins.head synchronizedTrees}"} 2>/dev/null''
+    else
+      ''
+        echo 'ZoektHook.AmbiguousCodeSpace: multiple synchronized trees; no code tree designated' >&2
+        return 1
+      '';
   gitRepositoryContext = ''
     git_without_repository_context() (
       while IFS= read -r variable; do
@@ -61,6 +79,7 @@ let
       pkgs.jq
       pkgs.nix
       pkgs.openssh
+      pkgs.python3
       pkgs.rsync
       pkgs.gnused
       pkgs.systemd
@@ -77,19 +96,29 @@ let
       fi
       state_directory="''${XDG_STATE_HOME:-$HOME/.local/state}/zoekt-index"
       queue_directory="$state_directory/requests"
-      mkdir -p "$queue_directory"
+
+      canonical_code_space() {
+        ${codeSpace}
+      }
 
       enqueue() (
         if [ "$#" -ne 1 ]; then
           echo "usage: zoekt-index-offload enqueue REPOSITORY" >&2
           exit 2
         fi
+        code_space=$(canonical_code_space) || return 0
         repository=$(git_in_repository "$1" rev-parse --show-toplevel)
+        repository=$(realpath -e -- "$repository")
+        case "$repository" in
+          "$code_space"|"''${code_space%/}/"*) ;;
+          *) return 0 ;;
+        esac
         revision=$(git_in_repository "$repository" rev-parse --verify HEAD)
         identity=$(git_in_repository "$repository" remote get-url origin 2>/dev/null || printf '%s' "$repository")
         repository_key=$(printf '%s' "$identity" | sha256sum | cut -d ' ' -f 1)
         machine_identity=$(cat ${lib.escapeShellArg cfg.machineIdentityFile})
         numeric_user_identity=$(id -u)
+        mkdir -p "$queue_directory"
         exec 8>"$state_directory/enqueue.lock"
         flock 8
         sequence_file="$state_directory/next-sequence"
@@ -228,9 +257,12 @@ let
       )
 
       drain_once() {
-        while IFS= read -r -d "" request; do
+        local request
+        local -a ready_requests
+        mapfile -d "" -t ready_requests < <(python3 ${./zoekt-index-queue.py} "$queue_directory")
+        for request in "''${ready_requests[@]}"; do
           process_request "$request" || return 1
-        done < <(find "$queue_directory" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -print0 | sort -z)
+        done
       }
 
       drain() {
@@ -238,10 +270,10 @@ let
         event_file="$runtime_directory/network-event"
         event_pipe="$runtime_directory/events"
         lock_file="$runtime_directory/drain.lock"
-        mkdir -p "$runtime_directory"
-        touch "$event_file"
-        exec 9>"$lock_file"
+        mkdir -p "$runtime_directory" "$queue_directory"
+        exec 9>>"$lock_file"
         flock -n 9 || exit 0
+        touch "$event_file"
         rm -f "$event_pipe"
         mkfifo "$event_pipe"
         inotifywait -m -q -e moved_to,close_write --format event \
