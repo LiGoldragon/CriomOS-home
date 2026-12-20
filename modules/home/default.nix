@@ -103,6 +103,7 @@ in
     # over Matrix.
     ./profiles/min/communication-nexus.nix
     # What every Flow Nexus version shares; each version is its own unit.
+    ./profiles/min/flow-agent-stack-enable.nix
     ./profiles/min/flow.nix
     ./profiles/min/flow-current.nix
     # The book commands from makeshift-tools main, in ~/.local/bin.

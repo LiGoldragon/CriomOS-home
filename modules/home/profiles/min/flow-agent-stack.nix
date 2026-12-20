@@ -5,7 +5,6 @@
   inputs,
   lib,
   pkgs,
-  user,
   ...
 }:
 let
@@ -86,15 +85,12 @@ let
   };
 in
 {
-  imports = [ ./flow-heartbeat.nix ];
+  imports = [
+    ./flow-agent-stack-enable.nix
+    ./flow-heartbeat.nix
+  ];
 
   options.criomosHome.flowAgentStack = {
-    enable = lib.mkOption {
-      type = lib.types.bool;
-      readOnly = true;
-      default = user.hasEnabled.agentStack;
-      description = "Whether Horizon enables AgentStack for this Home.";
-    };
     clientDirectory = lib.mkOption {
       type = lib.types.str;
       readOnly = true;

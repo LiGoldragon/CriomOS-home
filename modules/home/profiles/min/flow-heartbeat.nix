@@ -158,6 +158,16 @@ in
         default = "${home}/primary/flows/heartbeat/usage-heartbeat.conf";
         description = "Live data read by the packaged usage heartbeat.";
       };
+      startTimeoutSeconds = mkOption {
+        type = types.ints.positive;
+        default = 180;
+        description = "Deadline for the entire usage poll, including sampling and Notice delivery.";
+      };
+      flowTimeoutSeconds = mkOption {
+        type = types.ints.positive;
+        default = 20;
+        description = "Deadline for the usage poll's Flow client call.";
+      };
     };
 
     watcher = {
@@ -181,6 +191,7 @@ in
       Unit.Description = "Poll the subscription usage heartbeat";
       Service = {
         Type = "oneshot";
+        TimeoutStartSec = "${toString cfg.usage.startTimeoutSeconds}s";
         # The executable and its tools are in the closure; a missing data
         # file is a visible service failure, not a silently skipped poll.
         ExecStart = lib.concatMapStringsSep " " systemdWord [
@@ -189,6 +200,8 @@ in
           cfg.usage.configurationFile
           "--flow"
           flowClient
+          "--flow-timeout-seconds"
+          (toString cfg.usage.flowTimeoutSeconds)
           "--codex"
           codex
         ];

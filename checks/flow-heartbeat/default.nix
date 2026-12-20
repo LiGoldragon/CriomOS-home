@@ -15,6 +15,10 @@ let
       {
         xdg.stateHome = "/home/fixture/alternate-state";
         criomos.corePackages.codex = codexFixture;
+        criomosHome.flowHeartbeat.usage = {
+          startTimeoutSeconds = 45;
+          flowTimeoutSeconds = 1;
+        };
       }
     ];
   };
@@ -48,6 +52,8 @@ let
     "/home/fixture/primary/flows/heartbeat/usage-heartbeat.conf"
     "--flow"
     stackClient
+    "--flow-timeout-seconds"
+    "1"
     "--codex"
     codex
   ];
@@ -56,6 +62,10 @@ let
     case "''${HEARTBEAT_NOTICE_OUTCOME:-accept}" in
       fail) exit 7 ;;
       refuse) echo 'Down.{ Direction System }'; exit 0 ;;
+      hang)
+        trap "" TERM
+        exec ${pkgs.coreutils}/bin/sleep 30
+        ;;
     esac
     printf '%s\n' "$@" > "$HEARTBEAT_NOTICE"
     echo 'SendAccepted.{ fixture 1 Queued }'
@@ -103,8 +113,9 @@ let
         && !(timers ? field-operator-heartbeat)
         && codexUsage != null
         && plain (text services.usage-heartbeat.Service.ExecStart) == plain usageStart
+        && text services.usage-heartbeat.Service.TimeoutStartSec == "45s"
         && text (services.usage-heartbeat.Service.Environment or [ ]) == "";
-      msg = "the usage service must address AgentStack's Flow and the Home-selected Codex";
+      msg = "the usage service must apply configured deadlines and address AgentStack's Flow and the Home-selected Codex";
     }
     {
       ok =
@@ -153,6 +164,6 @@ else
       ${pkgs.writeText "flow-heartbeat-config.json" (builtins.toJSON settings)}
     ${codexUsage}/bin/codex-usage --json --codex ${codex} | ${pkgs.jq}/bin/jq -e '.rateLimits.fixture'
     ${pkgs.python3}/bin/python3 -B ${./usage_poll.py} \
-      ${lib.getExe usageHeartbeat} ${codex} ${flowFixture}
+      ${lib.getExe usageHeartbeat} ${codex} ${flowFixture} --prove-mutants
     touch "$out"
   ''

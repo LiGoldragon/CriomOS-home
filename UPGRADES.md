@@ -22,15 +22,31 @@ stopped, have Weaving make every required configuration key present exactly
 once, before the declared unit's first poll. Add missing keys, including
 `ClaudeTimeoutSeconds=30` (the previous curl deadline), and remove
 `TickCalendar`, `TimerUnit`, `CodexUsageCommand`, `ToolPath` and
-`FlowCommand`. The poll rejects malformed lines, empty values and
-non-integer beat or timeout settings before reading or changing state.
+`FlowCommand`. The poll rejects malformed lines and empty values before
+reading or changing state. `BeatMinutes`, `ClaudeTimeoutSeconds` and
+`CodexTimeoutSeconds` must be positive decimal integers within their
+duration ranges. The Nix options `usage.startTimeoutSeconds` and
+`usage.flowTimeoutSeconds` under `criomosHome.flowHeartbeat` bound the
+oneshot and its Flow call respectively.
 If the Notice fails, later ticks retry the same saved report path, without
 resampling usage. Its read time stays fixed; the beat interval starts when
-Flow accepts the Notice. The Home switch
+Flow accepts the Notice. If the pending report is gone, the poll logs and
+drops the pending entry, and samples again when due. A dry run follows
+the same due decision without changing the state. The Home switch
 removes the old managed `field-operator-heartbeat` timer, service and wants
 link, then reloads the user unit definitions. After the switch, verify the
 old timer is gone, the usage timer is declared and waiting, and the probe
 and Notice point at the same Flow client.
+
+## AgentStack gates
+
+The Home reads Horizon's `hasEnabled.agentStack` only through the
+read-only `criomosHome.flowAgentStack.enable` option. The Book tools,
+Communication and Energy Nexuses, Ethos Zero budget, Flow defaults,
+and `codexHarness.enable` default now follow that option. The retired
+`capability` field in `flow-agent-stack.json` is gone; projections must
+provide the typed boolean, not a capability name. CriomOS's caller
+is unchanged.
 
 ## Communication Nexus 0.2.1 at main
 

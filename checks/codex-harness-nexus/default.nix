@@ -18,6 +18,7 @@ let
       extraSpecialArgs = { inherit user inputs; };
       modules = [
         ../../modules/home/profiles/min/nexus-places.nix
+        ../../modules/home/profiles/min/flow-agent-stack-enable.nix
         ../../modules/home/profiles/min/codex-harness-nexus.nix
         {
           options.criomosHome.codexPlain = {

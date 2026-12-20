@@ -67,7 +67,7 @@ in
   options.criomosHome.communicationNexus = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      default = builtins.elem "AgentStack" user.capabilities;
+      default = config.criomosHome.flowAgentStack.enable;
       description = "Serve the Communication Nexus for this user.";
     };
     place = lib.mkOption {

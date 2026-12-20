@@ -8,7 +8,7 @@ import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-heartbeat, codex, flow = sys.argv[1:]
+heartbeat, codex, flow = sys.argv[1:4]
 
 
 class Usage(BaseHTTPRequestHandler):
@@ -73,12 +73,15 @@ with tempfile.TemporaryDirectory() as scratch, HTTPServer(("127.0.0.1", 0), Usag
             HEARTBEAT_NOTICE_ATTEMPTS=str(attempts), HEARTBEAT_CODEX_CALLS=str(codex_calls),
             NO_PROXY="127.0.0.1", no_proxy="127.0.0.1",
         )
-        command = [heartbeat, "--config", str(config), "--flow", flow, "--codex", codex]
+        command = [
+            heartbeat, "--config", str(config), "--flow", flow,
+            "--flow-timeout-seconds", "1", "--codex", codex,
+        ]
 
-        def rejects(settings, message, *extra):
+        def rejects(settings, message, *extra, case=None):
             write_config(settings, *extra)
             result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=20)
-            assert result.returncode == 2 and message in result.stderr, result
+            assert result.returncode == 2 and message in result.stderr, (case, result)
             assert not any(path.exists() for path in (state, notice, reports, attempts, codex_calls))
             assert Usage.requests == 0
 
@@ -87,7 +90,17 @@ with tempfile.TemporaryDirectory() as scratch, HTTPServer(("127.0.0.1", 0), Usag
             rejects(missing, f"missing configuration key: {key}")
             rejects(required_settings | {key: ""}, f"empty configuration value: {key}")
         for key in ("BeatMinutes", "ClaudeTimeoutSeconds", "CodexTimeoutSeconds"):
-            rejects(required_settings | {key: "2.5"}, f"{key} must be a non-negative integer")
+            for value in ("0", "-3", " 10", "10 ", "2.5"):
+                rejects(
+                    required_settings | {key: value}, f"{key} must be a positive integer",
+                    case=f"{key}={value!r}",
+                )
+        for key, overflow in (
+            ("BeatMinutes", "153722867280912931"),
+            ("ClaudeTimeoutSeconds", "9223372036855"),
+            ("CodexTimeoutSeconds", "18446744073709551616"),
+        ):
+            rejects(required_settings | {key: overflow}, f"{key} overflows its duration")
 
         rejects(required_settings, "duplicate configuration key: BeatMinutes", "BeatMinutes=1")
         for malformed in (" BeatMinutes=1", "BareKey", "# not a semicolon comment", "Bad Key=value"):
@@ -139,6 +152,66 @@ with tempfile.TemporaryDirectory() as scratch, HTTPServer(("127.0.0.1", 0), Usag
         assert state.read_text() == saved and not notice.exists()
         assert attempts.read_text().splitlines() == [sent_notice] * 3
         assert Usage.requests == 2 and codex_calls.read_text().splitlines() == ["read"] * 2
+
+        state.write_text(pending)
+        hung = subprocess.run(
+            command, env=dict(env, HEARTBEAT_NOTICE_OUTCOME="hang"),
+            capture_output=True, text=True, timeout=12,
+        )
+        assert hung.returncode == 137 and "Flow client exited 137" in hung.stderr, hung
+        assert state.read_text() == pending and not notice.exists()
+        assert Usage.requests == 2 and codex_calls.read_text().splitlines() == ["read"] * 2
+        assert attempts.read_text().splitlines() == [sent_notice] * 4
+
+        gone = root / "vanished-report.md"
+        pending_line = f"PendingReport={gone}\n"
+        state.write_text(saved + pending_line)
+        early_dry = subprocess.run(
+            [*command, "--dry-run"], env=env, capture_output=True, text=True, timeout=20, check=True,
+        )
+        assert "pending report is missing" in early_dry.stderr and not early_dry.stdout, early_dry
+        assert state.read_text() == saved + pending_line
+        early = subprocess.run(
+            command, env=env, capture_output=True, text=True, timeout=20, check=True,
+        )
+        assert "pending report is missing" in early.stderr and state.read_text() == saved, early
+        assert not notice.exists() and Usage.requests == 2
+
+        state.write_text(previous + pending_line)
+        due_dry = subprocess.run(
+            [*command, "--dry-run"], env=env, capture_output=True, text=True, timeout=20, check=True,
+        )
+        assert "pending report is missing" in due_dry.stderr and "| Claude seven_day |" in due_dry.stdout
+        assert state.read_text() == previous + pending_line and not notice.exists()
+        assert Usage.requests == 3 and codex_calls.read_text().splitlines() == ["read"] * 3
+        due = subprocess.run(
+            command, env=env, capture_output=True, text=True, timeout=20, check=True,
+        )
+        assert "pending report is missing" in due.stderr
+        assert Usage.requests == 4 and codex_calls.read_text().splitlines() == ["read"] * 4
+        assert str(gone) not in attempts.read_text()
+        assert attempts.read_text().splitlines()[4:] == notice.read_text().splitlines()
+        assert "FixtureNote=untouched" in state.read_text() and "PendingReport=" not in state.read_text()
     finally:
         server.shutdown()
         thread.join()
+
+if sys.argv[4:] == ["--prove-mutants"]:
+    source = Path(heartbeat).read_text()
+    strict = "^[0-9]+$"
+    assert source.count(strict) == 1
+    with tempfile.TemporaryDirectory() as scratch:
+        for name, pattern, first_invalid in (
+            ("MG", "^-?[0-9]+$", "-3"),
+            ("MK", "^[[:space:]]*[0-9]+[[:space:]]*$", " 10"),
+        ):
+            mutant = Path(scratch) / name
+            mutant.write_text(source.replace(strict, pattern))
+            mutant.chmod(0o700)
+            result = subprocess.run(
+                [sys.executable, "-B", __file__, str(mutant), codex, flow],
+                capture_output=True, text=True, timeout=45,
+            )
+            expected_failure = f"BeatMinutes={first_invalid!r}"
+            assert result.returncode == 1 and expected_failure in result.stderr, (name, result)
+            print(f"{name} caught at {expected_failure}")

@@ -92,7 +92,7 @@ in
   # this module holds what every Flow version shares.
   options.criomosHome.flow.enable = lib.mkOption {
     type = lib.types.bool;
-    default = builtins.elem "AgentStack" user.capabilities;
+    default = config.criomosHome.flowAgentStack.enable;
   };
   config = lib.mkIf (sizeAtLeast "Min" && cfg.enable) {
     home.file.".local/bin/flow-threads".source = "${flowThreads}/bin/flow-threads";

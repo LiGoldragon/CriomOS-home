@@ -182,7 +182,7 @@ in
   options.criomosHome.${optionName} = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      default = builtins.elem "AgentStack" user.capabilities;
+      default = config.criomosHome.flowAgentStack.enable;
     };
     unit = lib.mkOption {
       type = lib.types.str;

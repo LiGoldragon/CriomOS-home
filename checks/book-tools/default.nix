@@ -6,18 +6,19 @@ let
   system = pkgs.stdenv.hostPlatform.system;
   package = inputs.makeshift-tools.packages.${system}.book-tools;
   mkHome =
-    capabilities:
+    agentStack:
     (inputs.home-manager.lib.homeManagerConfiguration {
       inherit pkgs;
       extraSpecialArgs = {
         inherit inputs;
         user = {
-          inherit capabilities;
+          hasEnabled = { inherit agentStack; };
           name = "fixture";
           size = "Min";
         };
       };
       modules = [
+        ../../modules/home/profiles/min/flow-agent-stack-enable.nix
         ../../modules/home/profiles/min/book-tools.nix
         {
           home = {
@@ -28,8 +29,8 @@ let
         }
       ];
     }).config;
-  stack = mkHome [ "AgentStack" ];
-  basic = mkHome [ ];
+  stack = mkHome true;
+  basic = mkHome false;
   plain = builtins.unsafeDiscardStringContext;
   links = lib.filterAttrs (name: _: lib.hasPrefix ".local/bin/book-" name) stack.home.file;
 in

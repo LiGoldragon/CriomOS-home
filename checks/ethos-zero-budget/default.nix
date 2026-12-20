@@ -5,18 +5,19 @@
 let
   inherit (pkgs) lib;
   mkHome =
-    capabilities: extra:
+    agentStack: extra:
     (inputs.home-manager.lib.homeManagerConfiguration {
       inherit pkgs;
       extraSpecialArgs = {
         inherit inputs;
         user = {
-          inherit capabilities;
+          hasEnabled = { inherit agentStack; };
           name = "fixture";
           size = "Min";
         };
       };
       modules = [
+        ../../modules/home/profiles/min/flow-agent-stack-enable.nix
         ../../modules/home/profiles/min/ethos-zero-budget.nix
         {
           home = {
@@ -29,9 +30,9 @@ let
       ++ extra;
     }).config;
   production = [ ../../modules/home/profiles/min/ethos-zero-budget-production.nix ];
-  stack = mkHome [ "AgentStack" ] production;
-  basic = mkHome [ ] production;
-  other = mkHome [ "AgentStack" ] [
+  stack = mkHome true production;
+  basic = mkHome false production;
+  other = mkHome true [
     {
       criomosHome.ethosZero = {
         requestNodes = 10;

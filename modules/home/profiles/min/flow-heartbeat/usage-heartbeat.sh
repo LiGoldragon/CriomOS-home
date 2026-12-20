@@ -3,6 +3,7 @@
 # client and invokes this poll; BeatMinutes still controls whether it reports.
 configuration=
 flow=
+flow_timeout=
 codex=
 force=0
 dry=0
@@ -10,6 +11,7 @@ while (($#)); do
   case $1 in
     --config) configuration=${2:?missing configuration path}; shift ;;
     --flow) flow=${2:?missing Flow client}; shift ;;
+    --flow-timeout-seconds) flow_timeout=${2:?missing Flow client deadline}; shift ;;
     --codex) codex=${2:?missing Codex executable}; shift ;;
     --now) force=1 ;;
     --dry-run) dry=1 ;;
@@ -18,7 +20,28 @@ while (($#)); do
   shift
 done
 : "${configuration:?usage-heartbeat requires --config}" "${flow:?usage-heartbeat requires --flow}" \
+  "${flow_timeout:?usage-heartbeat requires --flow-timeout-seconds}" \
   "${codex:?usage-heartbeat requires --codex}"
+
+# Compare decimal strings before converting: Bash arithmetic silently wraps.
+positive_integer() {
+  local name=$1 input=$2 maximum=$3 value LC_ALL=C
+  if [[ ! $input =~ ^[0-9]+$ ]]; then
+    printf 'usage-heartbeat: %s must be a positive integer\n' "$name" >&2
+    return 2
+  fi
+  value=${input#"${input%%[!0]*}"}
+  if [[ -z $value ]]; then
+    printf 'usage-heartbeat: %s must be a positive integer\n' "$name" >&2
+    return 2
+  fi
+  if (( ${#value} > ${#maximum} )) \
+    || { (( ${#value} == ${#maximum} )) && [[ $value > $maximum ]]; }; then
+    printf 'usage-heartbeat: %s overflows its duration (maximum %s)\n' "$name" "$maximum" >&2
+    return 2
+  fi
+  printf '%s\n' "$value"
+}
 
 declare -A settings=()
 line_number=0
@@ -41,14 +64,6 @@ while IFS= read -r line || [[ -n $line ]]; do
     printf 'usage-heartbeat: empty configuration value: %s\n' "$key" >&2
     exit 2
   fi
-  case $key in
-    BeatMinutes|ClaudeTimeoutSeconds|CodexTimeoutSeconds)
-      if [[ ! $value =~ ^[0-9]+$ ]]; then
-        printf 'usage-heartbeat: %s must be a non-negative integer\n' "$key" >&2
-        exit 2
-      fi
-      ;;
-  esac
   settings["$key"]=$value
 done < "$configuration"
 
@@ -61,8 +76,16 @@ for key in BeatMinutes StatePath ReportDirectory NoticeAddress ClaudeCredentials
   fi
 done
 
+maximum_signed_integer=9223372036854775807
+maximum_beat_minutes=$((maximum_signed_integer / 60))
+# Keep second-valued deadlines representable even at microsecond resolution.
+maximum_timeout_seconds=$((maximum_signed_integer / 1000000))
+beat_minutes=$(positive_integer BeatMinutes "${settings[BeatMinutes]}" "$maximum_beat_minutes")
+claude_timeout=$(positive_integer ClaudeTimeoutSeconds "${settings[ClaudeTimeoutSeconds]}" "$maximum_timeout_seconds")
+codex_timeout=$(positive_integer CodexTimeoutSeconds "${settings[CodexTimeoutSeconds]}" "$maximum_timeout_seconds")
+flow_timeout=$(positive_integer FlowTimeoutSeconds "$flow_timeout" "$maximum_timeout_seconds")
+
 state=${settings[StatePath]}
-beat_minutes=$((10#${settings[BeatMinutes]}))
 report_directory=${settings[ReportDirectory]}
 last=
 pending=
@@ -86,6 +109,14 @@ write_beat_state() {
   mv -- "$state.new" "$state"
 }
 
+if [[ -n $pending && ! -e $pending ]]; then
+  printf 'usage-heartbeat: pending report is missing: %s\n' "$pending" >&2
+  pending=
+  if [[ $dry == 0 ]]; then
+    write_beat_state
+  fi
+fi
+
 sample_report() (
   work=$(mktemp -d) || exit
   trap 'rm -rf -- "$work"' EXIT
@@ -93,7 +124,7 @@ sample_report() (
   # Feed the credential as a header on stdin, never in argv.
   if code=$(jq -er '.claudeAiOauth.accessToken | strings' "${settings[ClaudeCredentialsPath]}" \
     | sed 's/^/Authorization: Bearer /' \
-    | curl --silent --show-error --max-time "${settings[ClaudeTimeoutSeconds]}" \
+    | curl --silent --show-error --max-time "$claude_timeout" \
         --output "$work/claude" --write-out '%{http_code}' \
         --header @- --header "${settings[ClaudeBetaHeader]}" "${settings[ClaudeUsageUrl]}") \
     && [[ $code == 200 ]] \
@@ -109,7 +140,7 @@ sample_report() (
     claude="| Claude | reading failed: HTTP ${code:-none} | |"
   fi
 
-  if timeout "${settings[CodexTimeoutSeconds]}" codex-usage --json --codex "$codex" > "$work/codex" \
+  if timeout "$codex_timeout" codex-usage --json --codex "$codex" > "$work/codex" \
     && codex_rows=$(jq -r '
       .rateLimits.primary as $p
       | "| OpenAI week (Codex \(.rateLimits.planType)) | \($p.usedPercent)% | \($p.resetsAt | todate) |",
@@ -146,7 +177,7 @@ elif [[ $dry == 1 ]]; then
   exit 0
 fi
 
-if notice=$("$flow" "Send.{ ${settings[NoticeAddress]} Notice.$pending }"); then
+if notice=$(timeout --signal=KILL "$flow_timeout" "$flow" "Send.{ ${settings[NoticeAddress]} Notice.$pending }"); then
   :
 else
   client_exit=$?

@@ -10,7 +10,6 @@
   inputs,
   lib,
   pkgs,
-  user,
   ...
 }:
 let
@@ -20,7 +19,7 @@ in
   options.criomosHome.bookTools = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      default = builtins.elem "AgentStack" user.capabilities;
+      default = config.criomosHome.flowAgentStack.enable;
       description = "Link the book commands into ~/.local/bin.";
     };
     package = lib.mkOption {

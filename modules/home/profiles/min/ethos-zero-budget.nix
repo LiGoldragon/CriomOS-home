@@ -19,7 +19,7 @@ in
   options.criomosHome.ethosZero = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      default = builtins.elem "AgentStack" user.capabilities;
+      default = config.criomosHome.flowAgentStack.enable;
       description = "Seed Ethos Zero's budget file for this user.";
     };
     requestNodes = lib.mkOption {

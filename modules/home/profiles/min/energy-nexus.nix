@@ -72,7 +72,7 @@ in
   options.criomosHome.energyNexus = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      default = builtins.elem "AgentStack" user.capabilities;
+      default = config.criomosHome.flowAgentStack.enable;
     };
     place = lib.mkOption {
       type = lib.types.str;

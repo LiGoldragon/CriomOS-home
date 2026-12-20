@@ -56,7 +56,7 @@ in
   options.criomosHome.codexHarness = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      default = user.hasEnabled.agentStack;
+      default = config.criomosHome.flowAgentStack.enable;
       description = "Run the Codex Harness Nexus and its matching translator as one pair.";
     };
     place = lib.mkOption {
