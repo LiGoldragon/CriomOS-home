@@ -10,7 +10,7 @@ let
 in
 {
   imports = [ ./flow-agent-stack-enable.nix ] ++ map (release: import ./codex-app-server.nix (
-    release // { inherit (declaration) managedSettings sharedAuthLink install; }
+    release // { inherit (declaration) managedSettings install; }
   )) releases;
 
   options.criomosHome.codexSharedLanes.clientExecutables = lib.mkOption {

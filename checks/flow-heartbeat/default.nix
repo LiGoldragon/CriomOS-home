@@ -45,11 +45,17 @@ let
   codexUsage = lib.findFirst (
     package: lib.getName package == "codex-usage"
   ) null enabled.home.packages;
-  usageHeartbeat =
-    pkgs.callPackage ../../modules/home/profiles/min/flow-heartbeat/usage-heartbeat.nix
-      {
-        inherit codexUsage;
-      };
+  packageUsageHeartbeat =
+    codexUsage:
+    pkgs.callPackage ../../modules/home/profiles/min/flow-heartbeat/usage-heartbeat.nix {
+      inherit codexUsage;
+    };
+  usageHeartbeat = packageUsageHeartbeat codexUsage;
+  hungCodexHeartbeat = packageUsageHeartbeat (pkgs.writeShellScriptBin "codex-usage" ''
+    printf '%s\n' hang >> "$HEARTBEAT_CODEX_CALLS"
+    trap "" TERM
+    exec ${pkgs.coreutils}/bin/sleep 5
+  '');
   usageStart = lib.concatMapStringsSep " " (arg: ''"${arg}"'') [
     (lib.getExe usageHeartbeat)
     "--config"
@@ -176,6 +182,6 @@ else
       ${pkgs.writeText "flow-heartbeat-config.json" (builtins.toJSON settings)}
     ${codexUsage}/bin/codex-usage --json --codex ${codex} | ${pkgs.jq}/bin/jq -e '.rateLimits.fixture'
     ${pkgs.python3}/bin/python3 -B ${./usage_poll.py} \
-      ${lib.getExe usageHeartbeat} ${codex} ${flowFixture} --prove-mutants
+      ${lib.getExe usageHeartbeat} ${codex} ${flowFixture} ${lib.getExe hungCodexHeartbeat} --prove-mutants
     touch "$out"
   ''

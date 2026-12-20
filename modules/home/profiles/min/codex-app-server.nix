@@ -19,7 +19,6 @@
   version,
   slug,
   managedSettings ? { },
-  sharedAuthLink ? null,
   install ? { WantedBy = [ "default.target" ]; },
   loginTarget ? null,
 }:
@@ -64,7 +63,7 @@ let
   # The approved auth target outlives the retired server and is independent
   # of the user-facing current client.
   sharedAuthTarget =
-    if sharedAuthLink != null && config.criomosHome.flowAgentStack.enable then
+    if config.criomosHome.flowAgentStack.enable then
       (import ./codex-legacy-endpoint.nix { inherit pkgs; inherit (config.home) homeDirectory; }).authFile
     else
       null;

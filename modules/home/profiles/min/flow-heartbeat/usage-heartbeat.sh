@@ -85,8 +85,8 @@ flow_timeout=$(positive_integer FlowTimeoutSeconds "${settings[FlowTimeoutSecond
 start_timeout=$(positive_integer StartTimeoutSeconds "$start_timeout" "$maximum_timeout_seconds")
 # The three individually bounded durations can be added without overflow.
 call_budget=$((claude_timeout + codex_timeout + flow_timeout))
-if ((call_budget > start_timeout)); then
-  printf 'usage-heartbeat: per-call deadlines total %ss, exceeding StartTimeoutSeconds=%ss\n' \
+if ((call_budget >= start_timeout)); then
+  printf 'usage-heartbeat: per-call deadlines total %ss; must be less than StartTimeoutSeconds=%ss\n' \
     "$call_budget" "$start_timeout" >&2
   exit 2
 fi
@@ -146,7 +146,7 @@ sample_report() (
     claude="| Claude | reading failed: HTTP ${code:-none} | |"
   fi
 
-  if timeout "$codex_timeout" codex-usage --json --codex "$codex" > "$work/codex" \
+  if timeout --signal=KILL "$codex_timeout" codex-usage --json --codex "$codex" > "$work/codex" \
     && codex_rows=$(jq -r '
       .rateLimits.primary as $p
       | "| OpenAI week (Codex \(.rateLimits.planType)) | \($p.usedPercent)% | \($p.resetsAt | todate) |",

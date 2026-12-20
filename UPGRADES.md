@@ -31,7 +31,9 @@ come from the live conf; the former Nix `usage.flowTimeoutSeconds`
 option is removed. The Nix option
 `criomosHome.flowHeartbeat.usage.startTimeoutSeconds` bounds the unit
 and is passed to the poll. Before reading state or sampling, the poll
-refuses a conf whose three deadlines sum to more than the unit budget.
+requires the three per-call deadlines to total strictly less than the
+unit budget, leaving time for non-call work. Codex and Flow are killed
+at their respective conf deadlines even if they ignore TERM.
 If the Notice fails, later ticks retry the same saved report path, without
 resampling usage. Its read time stays fixed; the beat interval starts when
 Flow accepts the Notice. If the pending report is gone, the poll logs and
@@ -50,9 +52,10 @@ Communication and Energy Nexuses, Ethos Zero budget, Flow defaults,
 and `codexHarness.enable` default now follow that option, as do the
 shared Codex lanes and shared authentication selection. The retired
 `capability` field in `flow-agent-stack.json` and
-`sharedAuthLink.capability` in `codex-shared-lanes.json` are gone;
-projections must provide the typed boolean, not a capability name.
-CriomOS's caller is unchanged.
+`sharedAuthLink` in `codex-shared-lanes.json` are gone. These Home
+gates require the typed boolean. CriomOS's `modules/nixos/userHomes.nix`
+still reads the `AgentStack` capability name for embedded Curriculum
+until that caller moves with the next CriomOS change.
 
 ## Communication Nexus 0.2.1 at main
 
