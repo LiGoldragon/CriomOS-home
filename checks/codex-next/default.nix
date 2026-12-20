@@ -3,7 +3,8 @@ let
   user = {
     name = "next-test";
     size = "Min";
-    capabilities = [ ];
+    capabilities = [ "AgentStack" ];
+    hasEnabled.agentStack = false;
   };
   configurationFor =
     user: extraModule:
@@ -26,7 +27,10 @@ let
     criomosHome.codex01773.enable = true;
     criomosHome.codex01774.enable = true;
   };
-  sharedConfiguration = configurationFor (user // { capabilities = [ "AgentStack" ]; }) { };
+  sharedConfiguration = configurationFor (user // {
+    capabilities = [ ];
+    hasEnabled.agentStack = true;
+  }) { };
   versions = configuration.criomosHome;
   current = versions.codexCurrent.server;
   services = configuration.systemd.user.services;

@@ -15,14 +15,18 @@ let
       {
         xdg.stateHome = "/home/fixture/alternate-state";
         criomos.corePackages.codex = codexFixture;
-        criomosHome.flowHeartbeat.usage = {
-          startTimeoutSeconds = 45;
-          flowTimeoutSeconds = 1;
-        };
+        criomosHome.flowHeartbeat.usage.startTimeoutSeconds = 45;
       }
     ];
   };
   disabled = mkHome { agentStack = false; };
+  startDeadlineAccepted = startTimeoutSeconds:
+    (builtins.tryEval (mkHome {
+      agentStack = false;
+      extraModules = [
+        { criomosHome.flowHeartbeat.usage = { inherit startTimeoutSeconds; }; }
+      ];
+    }).criomosHome.flowHeartbeat.usage.startTimeoutSeconds).success;
   units = [
     "usage-heartbeat"
     "flow-outside-watcher"
@@ -52,8 +56,8 @@ let
     "/home/fixture/primary/flows/heartbeat/usage-heartbeat.conf"
     "--flow"
     stackClient
-    "--flow-timeout-seconds"
-    "1"
+    "--start-timeout-seconds"
+    "45"
     "--codex"
     codex
   ];
@@ -95,6 +99,14 @@ let
     {
       ok = !(disabled.home.activation ? flowHeartbeatHandMadeUnits);
       msg = "hand-made-unit removal present while the heartbeat is off";
+    }
+    {
+      ok =
+        startDeadlineAccepted 1
+        && startDeadlineAccepted 9223372036854
+        && !(startDeadlineAccepted 0)
+        && !(startDeadlineAccepted 9223372036855);
+      msg = "the unit start deadline must stay within the supported positive duration";
     }
     {
       ok =

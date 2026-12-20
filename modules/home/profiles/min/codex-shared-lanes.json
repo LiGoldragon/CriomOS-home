@@ -11,9 +11,7 @@
       "slug": "01774"
     }
   ],
-  "sharedAuthLink": {
-    "capability": "AgentStack"
-  },
+  "sharedAuthLink": {},
   "managedSettings": {
     "declared": {
       "features": {

@@ -20,14 +20,18 @@ On an authorized Home cutover, first stop the transient
 transient usage unit remains before the declared one starts. With polling
 stopped, have Weaving make every required configuration key present exactly
 once, before the declared unit's first poll. Add missing keys, including
-`ClaudeTimeoutSeconds=30` (the previous curl deadline), and remove
+`ClaudeTimeoutSeconds=30` (the previous curl deadline) and
+`FlowTimeoutSeconds=20` (the previous Flow deadline), and remove
 `TickCalendar`, `TimerUnit`, `CodexUsageCommand`, `ToolPath` and
 `FlowCommand`. The poll rejects malformed lines and empty values before
-reading or changing state. `BeatMinutes`, `ClaudeTimeoutSeconds` and
-`CodexTimeoutSeconds` must be positive decimal integers within their
-duration ranges. The Nix options `usage.startTimeoutSeconds` and
-`usage.flowTimeoutSeconds` under `criomosHome.flowHeartbeat` bound the
-oneshot and its Flow call respectively.
+reading or changing state. `BeatMinutes`, `ClaudeTimeoutSeconds`,
+`CodexTimeoutSeconds` and `FlowTimeoutSeconds` must be positive decimal
+integers within their duration ranges. All three per-call deadlines
+come from the live conf; the former Nix `usage.flowTimeoutSeconds`
+option is removed. The Nix option
+`criomosHome.flowHeartbeat.usage.startTimeoutSeconds` bounds the unit
+and is passed to the poll. Before reading state or sampling, the poll
+refuses a conf whose three deadlines sum to more than the unit budget.
 If the Notice fails, later ticks retry the same saved report path, without
 resampling usage. Its read time stays fixed; the beat interval starts when
 Flow accepts the Notice. If the pending report is gone, the poll logs and
@@ -43,10 +47,12 @@ and Notice point at the same Flow client.
 The Home reads Horizon's `hasEnabled.agentStack` only through the
 read-only `criomosHome.flowAgentStack.enable` option. The Book tools,
 Communication and Energy Nexuses, Ethos Zero budget, Flow defaults,
-and `codexHarness.enable` default now follow that option. The retired
-`capability` field in `flow-agent-stack.json` is gone; projections must
-provide the typed boolean, not a capability name. CriomOS's caller
-is unchanged.
+and `codexHarness.enable` default now follow that option, as do the
+shared Codex lanes and shared authentication selection. The retired
+`capability` field in `flow-agent-stack.json` and
+`sharedAuthLink.capability` in `codex-shared-lanes.json` are gone;
+projections must provide the typed boolean, not a capability name.
+CriomOS's caller is unchanged.
 
 ## Communication Nexus 0.2.1 at main
 

@@ -21,6 +21,7 @@ let
         user = {
           inherit name;
           capabilities = lib.optional (name == "bird") "StableCodex";
+          hasEnabled.agentStack = false;
           size = "Max";
           hasPublicKey = true;
         };

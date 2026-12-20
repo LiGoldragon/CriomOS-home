@@ -1,17 +1,15 @@
 # A staged release can be proven beside the serving one without changing
 # a route or enabling another unit. Retiring a release removes its data row.
-{ config, lib, user, ... }:
+{ config, lib, ... }:
 let
   declaration = builtins.fromJSON (builtins.readFile ./codex-shared-lanes.json);
   inherit (declaration) releases;
   servers = config.criomosHome;
-  enabled =
-    servers.codexNextCandidate.enable
-    && lib.elem declaration.sharedAuthLink.capability (user.capabilities or [ ]);
+  enabled = servers.codexNextCandidate.enable && config.criomosHome.flowAgentStack.enable;
   option = release: "codex${release.slug}";
 in
 {
-  imports = map (release: import ./codex-app-server.nix (
+  imports = [ ./flow-agent-stack-enable.nix ] ++ map (release: import ./codex-app-server.nix (
     release // { inherit (declaration) managedSettings sharedAuthLink install; }
   )) releases;
 

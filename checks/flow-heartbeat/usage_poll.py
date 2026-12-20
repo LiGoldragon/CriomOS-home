@@ -53,6 +53,7 @@ with tempfile.TemporaryDirectory() as scratch, HTTPServer(("127.0.0.1", 0), Usag
             "ClaudeScopedLimits": "fixture",
             "ClaudeTimeoutSeconds": "5",
             "CodexTimeoutSeconds": "5",
+            "FlowTimeoutSeconds": "1",
         }
         retired_settings = [
             "ToolPath=/not-used",
@@ -73,14 +74,19 @@ with tempfile.TemporaryDirectory() as scratch, HTTPServer(("127.0.0.1", 0), Usag
             HEARTBEAT_NOTICE_ATTEMPTS=str(attempts), HEARTBEAT_CODEX_CALLS=str(codex_calls),
             NO_PROXY="127.0.0.1", no_proxy="127.0.0.1",
         )
-        command = [
-            heartbeat, "--config", str(config), "--flow", flow,
-            "--flow-timeout-seconds", "1", "--codex", codex,
-        ]
+        def poll_command(start_timeout="11"):
+            return [
+                heartbeat, "--config", str(config), "--flow", flow,
+                "--start-timeout-seconds", start_timeout, "--codex", codex,
+            ]
 
-        def rejects(settings, message, *extra, case=None):
+        command = poll_command()
+
+        def rejects(settings, message, *extra, case=None, start_timeout="11"):
             write_config(settings, *extra)
-            result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=20)
+            result = subprocess.run(
+                poll_command(start_timeout), env=env, capture_output=True, text=True, timeout=20,
+            )
             assert result.returncode == 2 and message in result.stderr, (case, result)
             assert not any(path.exists() for path in (state, notice, reports, attempts, codex_calls))
             assert Usage.requests == 0
@@ -89,7 +95,7 @@ with tempfile.TemporaryDirectory() as scratch, HTTPServer(("127.0.0.1", 0), Usag
             missing = {field: value for field, value in required_settings.items() if field != key}
             rejects(missing, f"missing configuration key: {key}")
             rejects(required_settings | {key: ""}, f"empty configuration value: {key}")
-        for key in ("BeatMinutes", "ClaudeTimeoutSeconds", "CodexTimeoutSeconds"):
+        for key in ("BeatMinutes", "ClaudeTimeoutSeconds", "CodexTimeoutSeconds", "FlowTimeoutSeconds"):
             for value in ("0", "-3", " 10", "10 ", "2.5"):
                 rejects(
                     required_settings | {key: value}, f"{key} must be a positive integer",
@@ -99,8 +105,21 @@ with tempfile.TemporaryDirectory() as scratch, HTTPServer(("127.0.0.1", 0), Usag
             ("BeatMinutes", "153722867280912931"),
             ("ClaudeTimeoutSeconds", "9223372036855"),
             ("CodexTimeoutSeconds", "18446744073709551616"),
+            ("FlowTimeoutSeconds", "9223372036855"),
         ):
             rejects(required_settings | {key: overflow}, f"{key} overflows its duration")
+
+        rejects(required_settings, "StartTimeoutSeconds must be a positive integer", start_timeout="0")
+        rejects(required_settings, "StartTimeoutSeconds overflows its duration", start_timeout="9223372036855")
+        for key, value in (
+            ("ClaudeTimeoutSeconds", "6"),
+            ("CodexTimeoutSeconds", "6"),
+            ("FlowTimeoutSeconds", "2"),
+        ):
+            rejects(
+                required_settings | {key: value},
+                "per-call deadlines total 12s, exceeding StartTimeoutSeconds=11s",
+            )
 
         rejects(required_settings, "duplicate configuration key: BeatMinutes", "BeatMinutes=1")
         for malformed in (" BeatMinutes=1", "BareKey", "# not a semicolon comment", "Bad Key=value"):

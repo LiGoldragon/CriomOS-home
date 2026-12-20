@@ -64,7 +64,7 @@ let
   # The approved auth target outlives the retired server and is independent
   # of the user-facing current client.
   sharedAuthTarget =
-    if sharedAuthLink != null && lib.elem sharedAuthLink.capability (user.capabilities or [ ]) then
+    if sharedAuthLink != null && config.criomosHome.flowAgentStack.enable then
       (import ./codex-legacy-endpoint.nix { inherit pkgs; inherit (config.home) homeDirectory; }).authFile
     else
       null;

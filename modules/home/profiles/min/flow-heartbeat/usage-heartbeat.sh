@@ -3,7 +3,7 @@
 # client and invokes this poll; BeatMinutes still controls whether it reports.
 configuration=
 flow=
-flow_timeout=
+start_timeout=
 codex=
 force=0
 dry=0
@@ -11,7 +11,7 @@ while (($#)); do
   case $1 in
     --config) configuration=${2:?missing configuration path}; shift ;;
     --flow) flow=${2:?missing Flow client}; shift ;;
-    --flow-timeout-seconds) flow_timeout=${2:?missing Flow client deadline}; shift ;;
+    --start-timeout-seconds) start_timeout=${2:?missing unit start deadline}; shift ;;
     --codex) codex=${2:?missing Codex executable}; shift ;;
     --now) force=1 ;;
     --dry-run) dry=1 ;;
@@ -20,7 +20,7 @@ while (($#)); do
   shift
 done
 : "${configuration:?usage-heartbeat requires --config}" "${flow:?usage-heartbeat requires --flow}" \
-  "${flow_timeout:?usage-heartbeat requires --flow-timeout-seconds}" \
+  "${start_timeout:?usage-heartbeat requires --start-timeout-seconds}" \
   "${codex:?usage-heartbeat requires --codex}"
 
 # Compare decimal strings before converting: Bash arithmetic silently wraps.
@@ -69,21 +69,27 @@ done < "$configuration"
 
 for key in BeatMinutes StatePath ReportDirectory NoticeAddress ClaudeCredentialsPath \
   ClaudeUsageUrl ClaudeBetaHeader ClaudeWindows ClaudeScopedLimits ClaudeTimeoutSeconds \
-  CodexTimeoutSeconds; do
+  CodexTimeoutSeconds FlowTimeoutSeconds; do
   if [[ ! ${settings[$key]+present} ]]; then
     printf 'usage-heartbeat: missing configuration key: %s\n' "$key" >&2
     exit 2
   fi
 done
 
-maximum_signed_integer=9223372036854775807
-maximum_beat_minutes=$((maximum_signed_integer / 60))
-# Keep second-valued deadlines representable even at microsecond resolution.
-maximum_timeout_seconds=$((maximum_signed_integer / 1000000))
+maximum_beat_minutes=@maximumBeatMinutes@
+maximum_timeout_seconds=@maximumTimeoutSeconds@
 beat_minutes=$(positive_integer BeatMinutes "${settings[BeatMinutes]}" "$maximum_beat_minutes")
 claude_timeout=$(positive_integer ClaudeTimeoutSeconds "${settings[ClaudeTimeoutSeconds]}" "$maximum_timeout_seconds")
 codex_timeout=$(positive_integer CodexTimeoutSeconds "${settings[CodexTimeoutSeconds]}" "$maximum_timeout_seconds")
-flow_timeout=$(positive_integer FlowTimeoutSeconds "$flow_timeout" "$maximum_timeout_seconds")
+flow_timeout=$(positive_integer FlowTimeoutSeconds "${settings[FlowTimeoutSeconds]}" "$maximum_timeout_seconds")
+start_timeout=$(positive_integer StartTimeoutSeconds "$start_timeout" "$maximum_timeout_seconds")
+# The three individually bounded durations can be added without overflow.
+call_budget=$((claude_timeout + codex_timeout + flow_timeout))
+if ((call_budget > start_timeout)); then
+  printf 'usage-heartbeat: per-call deadlines total %ss, exceeding StartTimeoutSeconds=%ss\n' \
+    "$call_budget" "$start_timeout" >&2
+  exit 2
+fi
 
 state=${settings[StatePath]}
 report_directory=${settings[ReportDirectory]}

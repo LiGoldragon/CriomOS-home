@@ -6,6 +6,9 @@
   jq,
   codexUsage,
 }:
+let
+  limits = import ./duration-limits.nix;
+in
 writeShellApplication {
   name = "usage-heartbeat";
   runtimeInputs = [
@@ -15,5 +18,8 @@ writeShellApplication {
     jq
     codexUsage
   ];
-  text = builtins.readFile ./usage-heartbeat.sh;
+  text = builtins.replaceStrings
+    [ "@maximumBeatMinutes@" "@maximumTimeoutSeconds@" ]
+    [ (toString limits.beatMinutes) (toString limits.timeoutSeconds) ]
+    (builtins.readFile ./usage-heartbeat.sh);
 }

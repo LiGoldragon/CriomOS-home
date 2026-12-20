@@ -19,6 +19,7 @@ let
   home = config.home.homeDirectory;
 
   scriptDirectory = ./flow-heartbeat;
+  durationLimits = import ./flow-heartbeat/duration-limits.nix;
   watcherScript = "${scriptDirectory}/watcher.py";
   # The helper is found by name through the watcher's pathPrepend, so it sits
   # alone in a bin directory of its own.
@@ -159,14 +160,9 @@ in
         description = "Live data read by the packaged usage heartbeat.";
       };
       startTimeoutSeconds = mkOption {
-        type = types.ints.positive;
+        type = types.ints.between 1 durationLimits.timeoutSeconds;
         default = 180;
         description = "Deadline for the entire usage poll, including sampling and Notice delivery.";
-      };
-      flowTimeoutSeconds = mkOption {
-        type = types.ints.positive;
-        default = 20;
-        description = "Deadline for the usage poll's Flow client call.";
       };
     };
 
@@ -200,8 +196,8 @@ in
           cfg.usage.configurationFile
           "--flow"
           flowClient
-          "--flow-timeout-seconds"
-          (toString cfg.usage.flowTimeoutSeconds)
+          "--start-timeout-seconds"
+          (toString cfg.usage.startTimeoutSeconds)
           "--codex"
           codex
         ];
