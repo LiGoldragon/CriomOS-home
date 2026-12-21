@@ -302,6 +302,7 @@ let
   dolthubCreateDatabase = pkgs.callPackage ../../../../packages/dolthub-create-database { };
 
   AIPackages = [
+    inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.minimal
     pkgs.gemini-cli
     # Cline, for the user; no Flow seat runs it.
     pkgs.cline
