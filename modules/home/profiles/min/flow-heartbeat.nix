@@ -1,12 +1,10 @@
 {
   config,
-  inputs,
   lib,
   pkgs,
   ...
 }:
-# The usage poll and the independent probe of the Flow Nexus each run from
-# the Home. The usage script owns its own schedule for publishing beats.
+# The independent probe of the Flow Nexus runs from the Home.
 let
   inherit (lib)
     concatStringsSep
@@ -19,7 +17,6 @@ let
   home = config.home.homeDirectory;
 
   scriptDirectory = ./flow-heartbeat;
-  durationLimits = import ./flow-heartbeat/duration-limits.nix;
   watcherScript = "${scriptDirectory}/watcher.py";
   # The helper is found by name through the watcher's pathPrepend, so it sits
   # alone in a bin directory of its own.
@@ -29,26 +26,12 @@ let
   '';
   configFileName = "flow-outside-watcher/config.json";
 
-  # The text of one systemd command-line word: quoted, with the characters
-  # systemd reads inside quotes (backslash, quote, specifier, variable) escaped.
-  systemdWord =
-    text: "\"" + lib.replaceStrings [ "\\" "\"" "%" "$" ] [ "\\\\" "\\\"" "%%" "$$" ] text + "\"";
-
   flowClient = "${stack.clientDirectory}/${config.criomosHome.flowCurrent.flow}";
   flowMetaClient = "${stack.clientDirectory}/${config.criomosHome.flowCurrent.flowMeta}";
-  codex = lib.getExe' config.criomos.corePackages.codex "codex";
-  codexUsage = pkgs.writeShellScriptBin "codex-usage" ''
-    exec ${lib.getExe pkgs.babashka} ${inputs.makeshift-tools}/codex-usage "$@"
-  '';
-  usageHeartbeat = pkgs.callPackage (scriptDirectory + "/usage-heartbeat.nix") {
-    inherit codexUsage;
-  };
 
   unitNames = [
     "field-operator-heartbeat.service"
     "field-operator-heartbeat.timer"
-    "usage-heartbeat.service"
-    "usage-heartbeat.timer"
     "flow-outside-watcher.service"
     "flow-outside-watcher.timer"
   ];
@@ -148,24 +131,6 @@ let
 in
 {
   options.criomosHome.flowHeartbeat = {
-    usage = {
-      pollCalendar = mkOption {
-        type = types.str;
-        default = "*-*-* *:00/10:00";
-        description = "When to poll the usage script; the script decides whether a beat is due.";
-      };
-      configurationFile = mkOption {
-        type = types.str;
-        default = "${home}/primary/flows/heartbeat/usage-heartbeat.conf";
-        description = "Live data read by the packaged usage heartbeat.";
-      };
-      startTimeoutSeconds = mkOption {
-        type = types.ints.between 1 durationLimits.timeoutSeconds;
-        default = 180;
-        description = "Deadline for the entire usage poll, including sampling and Notice delivery.";
-      };
-    };
-
     watcher = {
       onCalendar = mkOption {
         type = types.str;
@@ -182,38 +147,6 @@ in
   };
 
   config = mkIf stack.enable {
-    home.packages = [ codexUsage ];
-    systemd.user.services.usage-heartbeat = {
-      Unit.Description = "Poll the subscription usage heartbeat";
-      Service = {
-        Type = "oneshot";
-        TimeoutStartSec = "${toString cfg.usage.startTimeoutSeconds}s";
-        # The executable and its tools are in the closure; a missing data
-        # file is a visible service failure, not a silently skipped poll.
-        ExecStart = lib.concatMapStringsSep " " systemdWord [
-          (lib.getExe usageHeartbeat)
-          "--config"
-          cfg.usage.configurationFile
-          "--flow"
-          flowClient
-          "--start-timeout-seconds"
-          (toString cfg.usage.startTimeoutSeconds)
-          "--codex"
-          codex
-        ];
-      };
-    };
-    systemd.user.timers.usage-heartbeat = {
-      Unit.Description = "Poll for a usage heartbeat";
-      Timer = {
-        OnCalendar = cfg.usage.pollCalendar;
-        AccuracySec = "1s";
-        Persistent = false;
-        Unit = "usage-heartbeat.service";
-      };
-      Install.WantedBy = [ "timers.target" ];
-    };
-
     systemd.user.services.flow-outside-watcher = {
       Unit.Description = "Outside watcher of the Flow Nexus";
       Service = {

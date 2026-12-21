@@ -1,5 +1,5 @@
 { inputs, pkgs, ... }:
-# Check the usage poll and independent Flow probe without making a live beat.
+# Check the independent Flow probe and that Home does not own the usage heartbeat.
 let
   inherit (pkgs) lib;
   plain = builtins.unsafeDiscardStringContext;
@@ -14,93 +14,27 @@ let
     extraModules = [
       {
         xdg.stateHome = "/home/fixture/alternate-state";
-        criomos.corePackages.codex = codexFixture;
-        criomosHome.flowHeartbeat.usage.startTimeoutSeconds = 45;
       }
     ];
   };
   disabled = mkHome { agentStack = false; };
-  startDeadlineAccepted = startTimeoutSeconds:
-    (builtins.tryEval (mkHome {
-      agentStack = false;
-      extraModules = [
-        { criomosHome.flowHeartbeat.usage = { inherit startTimeoutSeconds; }; }
-      ];
-    }).criomosHome.flowHeartbeat.usage.startTimeoutSeconds).success;
-  units = [
-    "usage-heartbeat"
-    "flow-outside-watcher"
-  ];
-  declared =
-    config:
-    lib.filter (
-      name: config.systemd.user.services ? ${name} || config.systemd.user.timers ? ${name}
-    ) units;
+  unitAbsent =
+    config: name:
+    !(config.systemd.user.services ? ${name}) && !(config.systemd.user.timers ? ${name});
   services = enabled.systemd.user.services;
   timers = enabled.systemd.user.timers;
   settings = builtins.fromJSON (
     plain enabled.xdg.configFile."flow-outside-watcher/config.json".text
   );
   stackClient = "${enabled.criomosHome.flowAgentStack.clientDirectory}/${enabled.criomosHome.flowCurrent.flow}";
-  codexUsage = lib.findFirst (
-    package: lib.getName package == "codex-usage"
-  ) null enabled.home.packages;
-  packageUsageHeartbeat =
-    codexUsage:
-    pkgs.callPackage ../../modules/home/profiles/min/flow-heartbeat/usage-heartbeat.nix {
-      inherit codexUsage;
-    };
-  usageHeartbeat = packageUsageHeartbeat codexUsage;
-  hungCodexHeartbeat = packageUsageHeartbeat (pkgs.writeShellScriptBin "codex-usage" ''
-    printf '%s\n' hang >> "$HEARTBEAT_CODEX_CALLS"
-    trap "" TERM
-    exec ${pkgs.coreutils}/bin/sleep 5
-  '');
-  usageStart = lib.concatMapStringsSep " " (arg: ''"${arg}"'') [
-    (lib.getExe usageHeartbeat)
-    "--config"
-    "/home/fixture/primary/flows/heartbeat/usage-heartbeat.conf"
-    "--flow"
-    stackClient
-    "--start-timeout-seconds"
-    "45"
-    "--codex"
-    codex
-  ];
-  flowFixture = pkgs.writeShellScript "flow-notice-fixture" ''
-    printf '%s\n' "$@" >> "$HEARTBEAT_NOTICE_ATTEMPTS"
-    case "''${HEARTBEAT_NOTICE_OUTCOME:-accept}" in
-      fail) exit 7 ;;
-      refuse) echo 'Down.{ Direction System }'; exit 0 ;;
-      hang)
-        trap "" TERM
-        exec ${pkgs.coreutils}/bin/sleep 30
-        ;;
-    esac
-    printf '%s\n' "$@" > "$HEARTBEAT_NOTICE"
-    echo 'SendAccepted.{ fixture 1 Queued }'
-  '';
-  codexFixture = pkgs.writeShellScriptBin "codex" ''
-    set -eu
-    test "$1" = app-server
-    IFS= read -r initialize
-    IFS= read -r initialized
-    IFS= read -r usage
-    if [ -n "''${HEARTBEAT_CODEX_CALLS:-}" ]; then
-      printf '%s\n' read >> "$HEARTBEAT_CODEX_CALLS"
-    fi
-    ${pkgs.jq}/bin/jq -nec --argjson initialize "$initialize" --argjson initialized "$initialized" --argjson usage "$usage" '
-      select($initialize.method == "initialize" and $initialized.method == "initialized" and $usage.method == "account/rateLimits/read") |
-      {jsonrpc:"2.0", id:2, result:{
-        rateLimits:{fixture:true,planType:"fixture",primary:{usedPercent:27,resetsAt:10000}},
-        ordinaryUsageAllowed:true}}'
-  '';
-  codex = lib.getExe' codexFixture "codex";
 
   checks = [
     {
-      ok = declared disabled == [ ] && declared enabled == units;
-      msg = "the heartbeat units must follow Horizon's AgentStack boolean";
+      ok =
+        unitAbsent disabled "flow-outside-watcher"
+        && services ? flow-outside-watcher
+        && timers ? flow-outside-watcher;
+      msg = "the watcher units must follow Horizon's AgentStack boolean";
     }
     {
       ok = !(disabled.home.activation ? flowHeartbeatHandMadeUnits);
@@ -108,32 +42,20 @@ let
     }
     {
       ok =
-        startDeadlineAccepted 1
-        && startDeadlineAccepted 9223372036854
-        && !(startDeadlineAccepted 0)
-        && !(startDeadlineAccepted 9223372036855);
-      msg = "the unit start deadline must stay within the supported positive duration";
-    }
-    {
-      ok =
-        text timers.usage-heartbeat.Timer.OnCalendar == "*-*-* *:00/10:00"
-        && text timers.flow-outside-watcher.Timer.OnCalendar == "*-*-* *:19,39,59:00"
-        && (timers.usage-heartbeat.Timer.Persistent or null) == false
-        && text timers.usage-heartbeat.Timer.AccuracySec == "1s"
-        && text timers.usage-heartbeat.Timer.Unit == "usage-heartbeat.service"
-        && text timers.usage-heartbeat.Install.WantedBy == "timers.target"
+        text timers.flow-outside-watcher.Timer.OnCalendar == "*-*-* *:19,39,59:00"
         && text timers.flow-outside-watcher.Install.WantedBy == "timers.target";
-      msg = "the usage timer must poll every ten minutes and preserve the outside probe";
+      msg = "the outside watcher must preserve its timer";
     }
     {
       ok =
-        !(services ? field-operator-heartbeat)
-        && !(timers ? field-operator-heartbeat)
-        && codexUsage != null
-        && plain (text services.usage-heartbeat.Service.ExecStart) == plain usageStart
-        && text services.usage-heartbeat.Service.TimeoutStartSec == "45s"
-        && text (services.usage-heartbeat.Service.Environment or [ ]) == "";
-      msg = "the usage service must apply configured deadlines and address AgentStack's Flow and the Home-selected Codex";
+        unitAbsent enabled "field-operator-heartbeat"
+        && lib.all (
+          config:
+          unitAbsent config "usage-heartbeat"
+          && !(config.criomosHome.flowHeartbeat ? usage)
+          && lib.all (package: lib.getName package != "codex-usage") config.home.packages
+        ) [ enabled disabled ];
+      msg = "Home must not declare a usage poll package, option or unit";
     }
     {
       ok =
@@ -180,8 +102,5 @@ else
     ${pkgs.python3}/bin/python3 -B ${./next_route.py} \
       ${../../modules/home/profiles/min/flow-heartbeat/watcher.py} \
       ${pkgs.writeText "flow-heartbeat-config.json" (builtins.toJSON settings)}
-    ${codexUsage}/bin/codex-usage --json --codex ${codex} | ${pkgs.jq}/bin/jq -e '.rateLimits.fixture'
-    ${pkgs.python3}/bin/python3 -B ${./usage_poll.py} \
-      ${lib.getExe usageHeartbeat} ${codex} ${flowFixture} ${lib.getExe hungCodexHeartbeat} --prove-mutants
     touch "$out"
   ''

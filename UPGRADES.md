@@ -1,48 +1,11 @@
 # Upgrades
 
-## Packaged usage heartbeat and Flow watcher
+## Flow outside watcher
 
-The Home replaces the old Field operator timer and service with a ten-minute
-`usage-heartbeat.timer`. The timer runs the Nix-built poller with its own
-tools; no unit runs code from Primary or looks up tools there. The old
-`criomosHome.flowHeartbeat.usage.script` option is replaced by
-`usage.configurationFile` under the same module. The live configuration
-stays in `flows/heartbeat/usage-heartbeat.conf` under Primary, including
-`BeatMinutes`. Horizon's per-user AgentStack boolean selects both units.
-The outside watcher keeps the Flow probe, but not its old operator-journal
-check. The probe and the Notice use AgentStack's configured Flow client
-directory. The Home passes its declared Codex executable to `codex-usage`;
-the tool still comes from the locked makeshift-tools input. Rerun the
-heartbeat gate when moving it.
-
-On an authorized Home cutover, first stop the transient
-`usage-heartbeat.timer` and let any already-started poll finish. Confirm no
-transient usage unit remains before the declared one starts. With polling
-stopped, have Weaving make every required configuration key present exactly
-once, before the declared unit's first poll. Add missing keys, including
-`ClaudeTimeoutSeconds=30` (the previous curl deadline) and
-`FlowTimeoutSeconds=20` (the previous Flow deadline), and remove
-`TickCalendar`, `TimerUnit`, `CodexUsageCommand`, `ToolPath` and
-`FlowCommand`. The poll rejects malformed lines and empty values before
-reading or changing state. `BeatMinutes`, `ClaudeTimeoutSeconds`,
-`CodexTimeoutSeconds` and `FlowTimeoutSeconds` must be positive decimal
-integers within their duration ranges. All three per-call deadlines
-come from the live conf; the former Nix `usage.flowTimeoutSeconds`
-option is removed. The Nix option
-`criomosHome.flowHeartbeat.usage.startTimeoutSeconds` bounds the unit
-and is passed to the poll. Before reading state or sampling, the poll
-requires the three per-call deadlines to total strictly less than the
-unit budget, leaving time for non-call work. Codex and Flow are killed
-at their respective conf deadlines even if they ignore TERM.
-If the Notice fails, later ticks retry the same saved report path, without
-resampling usage. Its read time stays fixed; the beat interval starts when
-Flow accepts the Notice. If the pending report is gone, the poll logs and
-drops the pending entry, and samples again when due. A dry run follows
-the same due decision without changing the state. The Home switch
-removes the old managed `field-operator-heartbeat` timer, service and wants
-link, then reloads the user unit definitions. After the switch, verify the
-old timer is gone, the usage timer is declared and waiting, and the probe
-and Notice point at the same Flow client.
+The outside watcher remains declared in Home, enabled by Horizon's
+per-user AgentStack boolean. It probes the Flow Nexus using AgentStack's configured
+client directory. The Home does not package, configure, or run the usage
+heartbeat.
 
 ## AgentStack gates
 
