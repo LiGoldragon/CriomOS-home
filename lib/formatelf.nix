@@ -8,17 +8,19 @@ let
     fetchFromGitHub
     makeSetupHook
     ;
-  version = "0-unstable-2026-08-11";
+  # 0.2.3 distinguishes TLS offsets from virtual addresses when moving ELF
+  # sections, as needed by the vendor Electron executable.
+  version = "0.2.3";
   src = fetchFromGitHub {
     owner = "Mic92";
     repo = "formatelf";
-    rev = "2b36d819b48c0bfd4a084e6f0ce430633d8ee5f4";
-    hash = "sha256-wWCpCxVogWKo/ivGfmAmD8YE8H4CQfs52lMdKsELK/w=";
+    rev = "15e0bba3dd3406d74ec68a8fc64078d6e5b19264";
+    hash = "sha256-9Hc3jh0dFlm5GeqgFNGl09/KdekUeQKINVsJxh9N8cc=";
   };
   formatelf = rustPlatform.buildRustPackage {
     pname = "formatelf";
     inherit version src;
-    cargoHash = "sha256-+chzNYelw+fcWhIMSbJgVyOD48vV/Z6Cg5nhbfs16Xs=";
+    cargoHash = "sha256-Iwt8ap+6KU2cWD+6HZKHFb8TPtx+LE3UqpC5IGLMJAc=";
     doCheck = false;
     postInstall = ''
       ln -s formatelf $out/bin/auto-formatelf
