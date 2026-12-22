@@ -5,14 +5,15 @@ let
   anthropicModels = pkgs.lib.importJSON ../../lib/anthropic-models.json;
   workspace = inputs.uv2nix.lib.workspace.loadWorkspace { workspaceRoot = ./.; };
   upstream = workspace.mkPyprojectOverlay { sourcePreference = "wheel"; };
-  generationPolicy = final: prev: pkgs.lib.optionalAttrs generationOnce {
+  anthropicOverlay = final: prev: {
     llm-anthropic = prev.llm-anthropic.overrideAttrs (old: {
       postInstall = (old.postInstall or "") + ''
         cd "$out/${python.sitePackages}"
-        patch --batch --forward -p1 < ${./generation-once.patch}
         patch --batch --forward -p1 < ${./model-catalog.patch}
         substituteInPlace llm_anthropic.py \
           --replace-fail '@opusModel@' ${pkgs.lib.escapeShellArg anthropicModels.opus}
+      '' + pkgs.lib.optionalString generationOnce ''
+        patch --batch --forward -p1 < ${./generation-once.patch}
       '';
     });
   };
@@ -21,7 +22,7 @@ let
       (pkgs.lib.composeManyExtensions [
         inputs.pyproject-build-systems.overlays.default
         upstream
-        generationPolicy
+        anthropicOverlay
       ]);
   venv = pythonSet.mkVirtualEnv "criomos-llm-anthropic-environment" workspace.deps.default;
 in
