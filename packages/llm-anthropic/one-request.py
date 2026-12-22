@@ -17,7 +17,7 @@ def request_once(prompt, key, procedure, endpoint=ANTHROPIC_ENDPOINT):
 
     if procedure == "opus-medium":
         model = ClaudeMessages(
-            "claude-opus-5-5", base_url=endpoint, **LATEST_MODEL_DEFAULTS
+            "@opusModel@", base_url=endpoint, **LATEST_MODEL_DEFAULTS
         )
         options = {"thinking_effort": "medium"}
     elif procedure == "haiku-function-check":

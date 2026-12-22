@@ -6,11 +6,11 @@
 let inherit (pkgs) lib stdenvNoCC fetchurl; in
 stdenvNoCC.mkDerivation (final: {
   pname = "cline";
-  version = "3.0.76";
+  version = "3.0.77";
   src = fetchurl (let
     sources = {
-      x86_64-linux = { name = "cli-linux-x64"; hash = "sha512-BsRfpyiViEkw/Q3CvxjfS5gzEi1Yf11jZYOQFt7GArvk0WSyd2ufL2SX28C4mnqyR7n7RsBSoNqyyJrqnpla7A=="; };
-      aarch64-linux = { name = "cli-linux-arm64"; hash = "sha512-N/TvGn3aIFGxADrnALq6cam0GpH6w8HZkybFzk+qfoSjgJ2TBMTPkPWUOsc/Ciqbg4ZTzS3gcqK6m72TFo+rJQ=="; };
+      x86_64-linux = { name = "cli-linux-x64"; hash = "sha512-DKKjsAr1sbZTdgWMdEQ2/BjYbrqA64T1iRalFkMdjQ3MyCJ7DgfULKrSBCkgmjVVicxqI6nCxKL42TCf2pcfpg=="; };
+      aarch64-linux = { name = "cli-linux-arm64"; hash = "sha512-ftKj0GKhoVBCcjSFLBHFPQTRmm3V9VMrf7K0talnOcxLbpTAlODu554m9xM9794Oy5NXPQya2Hd5fwqINrmtrQ=="; };
     };
     source = sources.${stdenvNoCC.hostPlatform.system};
   in {

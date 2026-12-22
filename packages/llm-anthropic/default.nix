@@ -2,6 +2,7 @@
 assert includeCredentialAdapters -> generationOnce;
 let
   python = pkgs.python314;
+  anthropicModels = pkgs.lib.importJSON ../../lib/anthropic-models.json;
   workspace = inputs.uv2nix.lib.workspace.loadWorkspace { workspaceRoot = ./.; };
   upstream = workspace.mkPyprojectOverlay { sourcePreference = "wheel"; };
   generationPolicy = final: prev: pkgs.lib.optionalAttrs generationOnce {
@@ -9,6 +10,9 @@ let
       postInstall = (old.postInstall or "") + ''
         cd "$out/${python.sitePackages}"
         patch --batch --forward -p1 < ${./generation-once.patch}
+        patch --batch --forward -p1 < ${./model-catalog.patch}
+        substituteInPlace llm_anthropic.py \
+          --replace-fail '@opusModel@' ${pkgs.lib.escapeShellArg anthropicModels.opus}
       '';
     });
   };
@@ -30,7 +34,9 @@ pkgs.runCommand "llm-anthropic-0.38-0.31" {
   for procedure in opus-medium haiku-function-check; do
     command="$out/bin/llm-$procedure"
     printf '#!%s -IB\n' "${venv}/bin/python" > "$command"
-    substitute ${./one-request.py} applied.py --replace-fail '@procedure@' "$procedure"
+    substitute ${./one-request.py} applied.py \
+      --replace-fail '@procedure@' "$procedure" \
+      --replace-fail '@opusModel@' ${pkgs.lib.escapeShellArg anthropicModels.opus}
     cat applied.py >> "$command"
     chmod +x "$command"
   done

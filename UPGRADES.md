@@ -1,5 +1,18 @@
 # Upgrades
 
+## Claude Opus 5.6
+
+Claude Code and the Claude Agent ACP companion both ship Claude Code 2.1.355.
+Claude Desktop uses the packaged Claude Code; ChatGPT Desktop is updated
+separately and does not get an Anthropic model entry. Pi enables
+`anthropic/claude-opus-5-6` from its bundled catalog without changing its
+default. The same Anthropic model ID is registered in `llm` and selected by
+`llm-opus-medium`, which still accepts a credential only on descriptor 3.
+OpenCode retains its existing local default and managed hooks and browser
+settings. Hermes carries upstream's Anthropic 5.6 catalog and thinking-mode
+support with the Anthropic dependency group declared, without changing user
+credentials or model defaults.
+
 ## Flow outside watcher
 
 The outside watcher remains declared in Home, enabled by Horizon's

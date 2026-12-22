@@ -1,0 +1,13 @@
+--- a/llm_anthropic.py
++++ b/llm_anthropic.py
+@@ -838,6 +838,10 @@
+             ),
+             aliases=(f"claude-{model_id}",),
+         )
++    register(
++        ClaudeMessages("@opusModel@", **LATEST_MODEL_DEFAULTS),
++        AsyncClaudeMessages("@opusModel@", **LATEST_MODEL_DEFAULTS),
++    )
+ 
+ 
+ class ClaudeOptions(llm.Options):

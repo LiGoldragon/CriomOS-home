@@ -1,5 +1,5 @@
-# DEPRECATED — Pi is being phased out. Do not add new models or
-# configuration here.
+# DEPRECATED — Pi is being phased out. Keep the shipped provider selection
+# usable without adding new integrations.
 {
   lib,
   pkgs,
@@ -19,6 +19,7 @@ let
     toString
     ;
   inventory = fromJSON (readFile (inputs.criomos-lib + "/data/largeAI/llm.json"));
+  anthropicModels = lib.importJSON ../../../../lib/anthropic-models.json;
   pi = pkgs.callPackage ../../../../packages/pi { };
   pi-criomos = pkgs.callPackage ../../../../packages/pi-criomos { };
   pi-linkup = pkgs.callPackage ../../../../packages/pi-linkup { inherit inputs; };
@@ -114,6 +115,7 @@ let
     defaultThinkingLevel = "high";
     enabledModels =
       remoteOpenAiCodexModels
+      ++ [ "anthropic/${anthropicModels.opus}" ]
       ++ lib.optionals (endpointNode != null) (
         map (model: "${providerName}/${model.modelId}") inventory.models
       );

@@ -226,7 +226,8 @@
     # Herdr supplies its official tagged flake; Orca uses official Linux artifacts.
     # v0.9.5: the plain Herdr client and candidate server share this pin.
     herdr.url = "github:herdrdev/herdr/2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01";
-    hermes-agent.url = "github:NousResearch/hermes-agent?ref=v1.0.8";
+    # Upstream's first catalog and mandatory-thinking support for Claude 5.6.
+    hermes-agent.url = "github:NousResearch/hermes-agent/f586bcb245c065c38a43ff0b07d37b9b53a024ce";
     # The Herdr 0.8.2 the Flow v0670 place pins, with its own lock, and
     # patches for its own server and PATH (modules/home/profiles/min/flow-0670.nix).
     # The input keeps its herdr-0609 name: renaming it would move its lock node.
