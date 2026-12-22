@@ -12,6 +12,9 @@ OpenCode retains its existing local default and managed hooks and browser
 settings. Hermes carries upstream's Anthropic 5.6 catalog and thinking-mode
 support with the Anthropic dependency group declared, without changing user
 credentials or model defaults.
+Orca Desktop discovers Claude models from the packaged Claude Code. It stays
+on 1.4.318 rather than the 1.4.319 release that enables native agent
+auto-updates by default.
 
 ## Flow outside watcher
 
