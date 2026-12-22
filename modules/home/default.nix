@@ -45,6 +45,7 @@ in
     ./visual-theme.nix
     ./desktop-database.nix
     ./base.nix
+    ./wireplumber
     # Activation keeps gcroots/current-home on the live Home.
     ./current-home-link.nix
     ./profiles/min
