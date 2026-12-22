@@ -16,6 +16,9 @@ let
   edgeEnabled = ((horizon.node.behavesAs or { }).edge or false);
   desktopEnabled = edgeEnabled && mediumEnabled;
   claudeCodePackage = config.criomos.corePackages.claude;
+  claudeCodeRetention = import ../../../../packages/claude-code-retention {
+    inherit pkgs inputs;
+  };
   claudePermissionRequestHook =
     pkgs.callPackage ../../../../owned-agents/claude-code/permission-request-hook.nix
       { };
@@ -47,6 +50,12 @@ in
         claudeCodePackage
         config.criomos.corePackages.codexLaunch
       ];
+
+      home.activation.claudeCodeRetention = lib.mkIf (lib.elem user.name claudeCodeRetention.accounts) (
+        lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          run ${lib.getExe claudeCodeRetention}
+        ''
+      );
 
       # Bypass still asks a human when Claude Code's own safety checks stop a
       # command.  The PermissionRequest hook allows it and logs every request
