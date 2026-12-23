@@ -301,10 +301,26 @@ let
 
   dolthubCreateDatabase = pkgs.callPackage ../../../../packages/dolthub-create-database { };
 
+  hermes = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.minimal.override {
+    extraDependencyGroups = [ "anthropic" ];
+  };
+  hermesPolicy = builtins.fromJSON (builtins.readFile ./hermes-policy.json);
+  hermesManaged = pkgs.writeTextDir "config.yaml" (builtins.toJSON hermesPolicy.settings);
+  configuredHermes =
+    if builtins.elem user.name hermesPolicy.accounts then
+      pkgs.symlinkJoin {
+        name = "hermes-agent-configured";
+        paths = [ hermes ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          wrapProgram "$out/bin/hermes" --set-default HERMES_MANAGED_DIR ${hermesManaged}
+        '';
+      }
+    else
+      hermes;
+
   AIPackages = [
-    (inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.minimal.override {
-      extraDependencyGroups = [ "anthropic" ];
-    })
+    configuredHermes
     pkgs.gemini-cli
     # Cline, for the user; no Flow seat runs it.
     pkgs.cline

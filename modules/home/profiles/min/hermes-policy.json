@@ -1,0 +1,8 @@
+{
+  "accounts": ["li"],
+  "settings": {
+    "auth": {
+      "adopt_external_logins": false
+    }
+  }
+}
