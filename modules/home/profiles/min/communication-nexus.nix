@@ -114,16 +114,19 @@ in
     systemd.user.services.${cfg.unit} = {
       Unit = {
         Description = "Communication Nexus at ${cfg.place}";
-        # Leave the serving pair and its Held intake alone during Home switches.
+        # Leave the serving pair and its live intake alone during Home switches.
         X-SwitchMethod = "keep-old";
         After = [ places.unit ];
       };
       Service = {
         Type = "exec";
         UMask = "0077";
+        # The launcher stops its children in order; only it receives SIGTERM.
+        KillMode = "mixed";
+        KillSignal = "SIGTERM";
         Environment = [
           "COMMUNICATION_INGRESS_ROUTES_FILE=${routes}"
-          "COMMUNICATION_INITIAL_INTAKE=Held"
+          "COMMUNICATION_INITIAL_INTAKE=Open"
         ];
         ExecStartPre = [
           "${clearSockets} ${runtime}"
