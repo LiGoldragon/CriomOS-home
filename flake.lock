@@ -700,17 +700,17 @@
         "ethos": "ethos_2"
       },
       "locked": {
-        "lastModified": 1797446794,
-        "narHash": "sha256-FNLUa21rhdquYOCOtDR1OYOaGd3W9BBLFyragtMwjkk=",
+        "lastModified": 1798140995,
+        "narHash": "sha256-UETcFIL1uomn1vg+XIIljqhG4tjM/C2dSJQc0s44CNM=",
         "owner": "LiGoldragon",
         "repo": "communication-nexus",
-        "rev": "6088c59baa0b71dd7dfc94eb1fb69c2cc1a5608f",
+        "rev": "a4caab09d906c70c8365ca73454fc174b6a54f52",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "communication-nexus",
-        "rev": "6088c59baa0b71dd7dfc94eb1fb69c2cc1a5608f",
+        "rev": "a4caab09d906c70c8365ca73454fc174b6a54f52",
         "type": "github"
       }
     },
