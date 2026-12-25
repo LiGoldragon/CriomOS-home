@@ -25,6 +25,9 @@ let
     hash =
       claudeSourceData.hashes.${system} or (throw "Unsupported Claude Desktop platform: ${system}");
   };
+  keepAwakeNames = builtins.fromJSON (
+    builtins.readFile ../../owned-agents/claude-desktop/keep-awake-names.json
+  );
   chatgptGeneratedBytecodeDirectory = ../../owned-agents/chatgpt/__pycache__;
   chatgptRetiredPatcher = ../../owned-agents/chatgpt/patch-asar.py;
   chatgptWrapperProbeUnwrapped =
@@ -70,9 +73,10 @@ pkgs.runCommand "desktop-app-support-contract"
     set -eu
 
     # Compare against the vendor archive, including its unpacked scripts.
-    # Only the local Code initializer and one wake-lock call may change,
-    # and the main-view preload must append the exact label-separation routine.
+    # Only the local Code initializer may change, and the main-view preload
+    # must append the exact label-separation routine.
     claude_pristine="$TMPDIR/claude-pristine"
+    claude_program=${claudeDesktopPackage}/lib/claude-desktop/claude-desktop
     mkdir -p "$claude_pristine"
     dpkg-deb --fsys-tarfile ${claudePristineArchive} \
       | tar --extract --directory "$claude_pristine" \
@@ -82,9 +86,20 @@ pkgs.runCommand "desktop-app-support-contract"
       "$claude_pristine/usr/lib/claude-desktop/resources/app.asar" \
       "${claudeDesktopPackage}/lib/claude-desktop/resources/app.asar" \
       "${ownedAgentPackages.claudeCodePackage}/bin/claude" \
-      ${../../owned-agents/claude-desktop/keep-awake-removal.json} \
       ${../../owned-agents/claude-desktop/label-separation.js} \
       ${../../owned-agents/claude-desktop/label-separation.json}
+
+    # Claude Desktop asks for no lock that keeps the screen on by a name that is
+    # answered. A release that asks by other names fails here.
+    ${lib.concatStrings (
+      lib.mapAttrsToList (name: unanswered: ''
+        if grep --text --quiet --fixed-strings ${name} "$claude_program"; then
+          echo 'packaged Claude Desktop can still ask for ${name}' >&2
+          exit 1
+        fi
+        grep --text --quiet --fixed-strings ${unanswered} "$claude_program"
+      '') keepAwakeNames
+    )}
 
     # This archive is fetched independently from the ChatGPT derivation. The
     # bundled Desktop Core remains byte-identical vendor product. The ASAR
