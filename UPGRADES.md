@@ -11,6 +11,20 @@ cannot open: going back takes the store as it was before that start. A store
 older than format 5 is opened once by the Home before this one. The running
 Listener is kept until the next boot.
 
+## The Flow Nexus through the translator, at next
+
+A new input, `flow-nexus` (`github:LiGoldragon/flow`, its rewrite 1.0.0), and
+its module, `flow-nexus.nix`, bring two units: `flow-nexus-next`, the Nexus
+with its translator, and `herdr-next-server`, the herdr server its threads run
+in. The clients are `flow-next` and `flow-meta-next`, in `~/.local/bin`. It
+stands beside the Flow Nexus at main and changes nothing of it: no store, no
+socket and no thread is shared, and `flow` stays main's.
+
+After activation it answers `Refused.Unconfigured` to a start until its
+settings are set once through `flow-meta-next`; they are kept in
+`~/.local/state/nexus/next/flow.memory`. To roll back, drop the import and the
+input; what it keeps in the place next may stay.
+
 ## Claude Opus 5.6
 
 Claude Code and the Claude Agent ACP companion both ship Claude Code 2.1.355.
