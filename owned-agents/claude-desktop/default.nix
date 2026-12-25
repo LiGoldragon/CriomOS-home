@@ -63,7 +63,7 @@ let
   platform = stdenvNoCC.hostPlatform.system;
   labelSeparation = ./label-separation.js;
   labelSeparationSettings = ./label-separation.json;
-  keepAwakeRemoval = ./keep-awake-removal.json;
+  keepAwakeNames = builtins.fromJSON (builtins.readFile ./keep-awake-names.json);
   desktopItem = makeDesktopItem {
     name = pname;
     desktopName = "Claude";
@@ -171,8 +171,20 @@ stdenvNoCC.mkDerivation {
     cp -a usr/share/icons $out/share/icons
     cp -a usr/share/doc $out/share/doc
 
+    # Every picture Claude Desktop makes of a page, one a minute even with nobody
+    # there, takes a lock that keeps the screen on, and the compositor then counts
+    # its idle time from zero. The names the program asks for such locks by become
+    # names that nobody answers to, so that it cannot keep the screen on at all.
+    LC_ALL=C sed -i ${
+      lib.escapeShellArgs (
+        lib.mapAttrsToList (
+          name: unanswered: "-es/${lib.escapeRegex name}/${unanswered}/g"
+        ) keepAwakeNames
+      )
+    } "$out/lib/claude-desktop/claude-desktop"
+
     asar extract "$out/lib/claude-desktop/resources/app.asar" "$TMPDIR/desktop-app"
-    node - "$TMPDIR/desktop-app" "${claudeCodePackage}/bin/claude" "$out/lib/claude-desktop/resources/app.asar" "${pkgs.asar}/lib/node_modules/@electron/asar" ${labelSeparation} ${labelSeparationSettings} ${keepAwakeRemoval} <<'NODE'
+    node - "$TMPDIR/desktop-app" "${claudeCodePackage}/bin/claude" "$out/lib/claude-desktop/resources/app.asar" "${pkgs.asar}/lib/node_modules/@electron/asar" ${labelSeparation} ${labelSeparationSettings} <<'NODE'
     const fs = require("node:fs");
     const path = require("node:path");
     const asar = require(process.argv[5]);
@@ -192,22 +204,6 @@ stdenvNoCC.mkDerivation {
     if (source.split(anchor).length !== 2) throw new Error("Claude manager initialization anchor changed");
     const call = "this.localBinaryInitPromise=this.initLocalBinary(" + JSON.stringify(binary) + ")";
     fs.writeFileSync(file, source.replace(anchor, call));
-    // Only the remote-tools wake lock that inhibited Wayland idle is removed;
-    // an inert ID keeps the app's start and stop bookkeeping. A release that
-    // does not carry exactly one packed call is reported and ships as it is;
-    // the desktop-app-support gate then fails on it.
-    const keepAwake = JSON.parse(fs.readFileSync(process.argv[8], "utf8"));
-    const keepAwakeCall = new RegExp("(?<![\\w$.])[$A-Z_a-z][\\w$]*\\." + keepAwake.call.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&"), "g");
-    const wakeLocks = fs.readdirSync(build).filter(name => name.endsWith(".js"))
-      .map(name => path.join(".vite", "build", name))
-      .filter(name => !originalUnpacked.includes(path.sep + name))
-      .flatMap(name => {
-        const file = path.join(root, name);
-        const source = fs.readFileSync(file, "utf8");
-        return Array.from(source.matchAll(keepAwakeCall), () => ({file, source}));
-      });
-    if (wakeLocks.length === 1) fs.writeFileSync(wakeLocks[0].file, wakeLocks[0].source.replace(keepAwakeCall, () => keepAwake.inert));
-    else console.warn("keep-awake removal: " + wakeLocks.length + " packed " + keepAwake.call + " calls where one was expected; shipped as it is");
     // Edge labels that Mermaid drew over each other are moved apart in the
     // main view, by a routine appended to its existing preload.
     const separation = fs.readFileSync(process.argv[6], "utf8").trim();
