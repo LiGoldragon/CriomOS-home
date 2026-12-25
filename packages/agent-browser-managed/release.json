@@ -1,14 +1,14 @@
 {
-  "version": "0.45.0",
-  "sourceHash": "sha256-XiouLt2a6Hqfkto07O4C70KZ7hwKjL664bfWPFYda6k=",
+  "version": "0.45.1",
+  "sourceHash": "sha256-OTPWLFzUeV5QEA7OQ7i/2Zbpeh9eAJEbK6L/e7auhy8=",
   "targets": {
     "aarch64-linux": {
       "binary": "agent-browser-linux-musl-arm64",
-      "hash": "sha256-0hmUnPRIAcyRRv00aEmXDYWEWO7I9JvP5TxHX3w5L7M="
+      "hash": "sha256-41V+FFCdzbbL3BjYx0Ch3ZVHDhhdVO5VWuoowhZNjF0="
     },
     "x86_64-linux": {
       "binary": "agent-browser-linux-musl-x64",
-      "hash": "sha256-L1RtZNz1+sqUuLmO/6eCM//iXeHXt4yDkqxETm6YWLM="
+      "hash": "sha256-NMNeMJKSasCV3DahdymARjodEAEtKpNpm8JThpsBOlU="
     }
   }
 }

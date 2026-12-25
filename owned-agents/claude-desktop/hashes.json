@@ -1,11 +1,11 @@
 {
   "hashes": {
-    "aarch64-linux": "sha256-a8hj212gZk/rOBHifQSpr+auYX0+11FrCS13O8fUSsc=",
-    "x86_64-linux": "sha256-4W42fbkU4pdvYxxobY+usFcvwfeDgtEPM1Jog3MMbbo="
+    "aarch64-linux": "sha256-cgl464rlQfIKla+iNdq66eW9p1ESd1v525/yB5ScqUg=",
+    "x86_64-linux": "sha256-tBgsN6OKmKSLSODVePSlr5fsaZT53FkKNIfuDsQnaoI="
   },
   "urls": {
-    "aarch64-linux": "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_19.39161.7_arm64.deb",
-    "x86_64-linux": "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_19.39161.7_amd64.deb"
+    "aarch64-linux": "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_20.3155.1_arm64.deb",
+    "x86_64-linux": "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_20.3155.1_amd64.deb"
   },
-  "version": "19.39161.7"
+  "version": "20.3155.1"
 }

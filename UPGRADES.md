@@ -27,7 +27,8 @@ input; what it keeps in the place next may stay.
 
 ## Claude Opus 5.6
 
-Claude Code and the Claude Agent ACP companion both ship Claude Code 2.1.355.
+Claude Code is 2.1.358. The Claude Agent ACP companion 0.119.2 ships its own
+Claude Code, 2.1.355, the version its publisher builds against.
 Claude Desktop uses the packaged Claude Code; ChatGPT Desktop is updated
 separately and does not get an Anthropic model entry. Pi enables
 `anthropic/claude-opus-5-6` from its bundled catalog without changing its
