@@ -1,0 +1,55 @@
+diff --git a/src/dbus/idle/screensaver_service.cpp b/src/dbus/idle/screensaver_service.cpp
+index 2c66e87..0934959 100644
+--- a/src/dbus/idle/screensaver_service.cpp
++++ b/src/dbus/idle/screensaver_service.cpp
+@@ -6,6 +6,7 @@
+ #include <algorithm>
+ #include <chrono>
+ #include <map>
++#include <optional>
+ #include <utility>
+ #include <vector>
+ 
+@@ -181,9 +182,29 @@ void ScreenSaverService::registerLogindIdleMonitor(SystemBus* systemBus) {
+   }
+ }
+ 
++void ScreenSaverService::logLogindIdleHolders() {
++  using Inhibitor = sdbus::Struct<std::string, std::string, std::string, std::string, std::uint32_t, std::uint32_t>;
++  m_logindProxy->callMethodAsync("ListInhibitors")
++      .onInterface(kLogindManagerInterface)
++      .uponReplyInvoke([](std::optional<sdbus::Error> error, const std::vector<Inhibitor>& inhibitors) {
++        if (error) {
++          kLog.warn("who holds idle through logind is unknown: {}", error->what());
++          return;
++        }
++        for (const auto& [what, who, why, mode, uid, pid] : inhibitors) {
++          if (mode == "block" && (":" + what + ":").contains(":idle:")) {
++            kLog.info("idle held through logind by {} ({}) for {}", who, pid, why);
++          }
++        }
++      });
++}
++
+ void ScreenSaverService::applyLogindBlockInhibited(const std::string& inhibits) {
+   const std::string tagged = ":" + inhibits + ":";
+   const bool idleBlocked = tagged.contains(":idle:");
++  if (idleBlocked) {
++    logLogindIdleHolders();
++  }
+   if (idleBlocked && !m_logindIdleInhibited) {
+     m_logindIdleInhibited = true;
+     onInhibitDelta(1);
+diff --git a/src/dbus/idle/screensaver_service.h b/src/dbus/idle/screensaver_service.h
+index af719bd..0d784eb 100644
+--- a/src/dbus/idle/screensaver_service.h
++++ b/src/dbus/idle/screensaver_service.h
+@@ -39,6 +39,8 @@ private:
+ 
+   void registerScreenSaver();
+   void registerLogindIdleMonitor(SystemBus* systemBus);
++  /// Every program that blocks idle through logind now, by name, in the log.
++  void logLogindIdleHolders();
+   void applyLogindBlockInhibited(const std::string& inhibits);
+   std::uint32_t onInhibit(std::string app, std::string reason, const char* sender);
+   void onUninhibit(std::uint32_t cookie, const char* sender);
