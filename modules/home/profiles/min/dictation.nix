@@ -16,7 +16,7 @@ let
   listener = listenerPackages.default;
   placeName = "listener";
   matrixFile = "listener.matrix";
-  memoryFile = "listener.memory";
+  wordsFile = "listener-words.datom";
   publicationCapacity = 256;
   pairAdmission = [
     "70000"
@@ -53,51 +53,24 @@ let
     exec ${pkgs.gopass}/bin/gopass show -o "$1"
   '';
 
-  upgradeData = "${inputs.listener}/crates/listener-memory/upgrade";
-  # The frozen wording fixture separates its four blocks at two-space indentation.
-  wordingBoundary = "\n  }\n  {\n";
-  wordingBlocks =
-    let
-      names = [
-        "titleAndNotices"
-        "failures"
-        "translator"
-        "recording"
-      ];
-      blocks = lib.splitString wordingBoundary (builtins.readFile "${upgradeData}/wording-1.2.datom");
-    in
-    assert builtins.length blocks == builtins.length names;
-    lib.listToAttrs (lib.zipListsWith lib.nameValuePair names blocks);
-  upgradeValue = name: lib.removeSuffix "\n" (builtins.readFile "${upgradeData}/${name}");
-  initialWording = lib.concatStringsSep wordingBoundary [
-    wordingBlocks.titleAndNotices
-    (wordingBlocks.failures + "\n    " + upgradeValue "nothing-heard-1.5.datom")
-    wordingBlocks.translator
-    wordingBlocks.recording
-  ];
-
   initialConfiguration = pkgs.writeText "listener-initial.datom" (
     lib.replaceStrings
       [
         "@PASTE@"
         "@COPY@"
         "@SECRET@"
-        "@RETRANSCRIPTION_DELIVERY@"
-        "@WORDING@"
       ]
       [
         (toString pasteProgram)
         copyProgram
         (toString secretProgram)
-        (upgradeValue "retranscription-1.5.datom")
-        initialWording
       ]
       (builtins.readFile ./listener-initial.datom)
   );
 
   nexus = pkgs.writeShellScript "listener-start-nexus" ''
     set -eu
-    if [[ -e "$LISTENER_STATE_DIRECTORY/${matrixFile}" || -e "$LISTENER_STATE_DIRECTORY/${memoryFile}" ]]; then
+    if [[ -e "$LISTENER_STATE_DIRECTORY/${matrixFile}" ]]; then
       exec ${listener}/bin/listener-nexus 'Open.${toString publicationCapacity}'
     fi
     configuration=$(<${initialConfiguration})
@@ -105,12 +78,17 @@ let
     exec ${listener}/bin/listener-nexus "Create.{ ${toString publicationCapacity} $configuration }"
   '';
 
+  # Its words are read again for every notice, so they change while it runs.
+  translator = pkgs.writeShellScript "listener-start-translator" ''
+    exec ${listener}/bin/listener-translator "''${XDG_CONFIG_HOME:-$HOME/.config}/nexus/${wordsFile}"
+  '';
+
   pair = pkgs.writeShellScript "listener-start-pair" ''
     set -eu
     export LISTENER_STATE_DIRECTORY="''${XDG_STATE_HOME:-$HOME/.local/state}/nexus/${placeName}"
     exec ${listener}/bin/listener-pair \
       "{ ${placeName} «$XDG_RUNTIME_DIR/nexus/${placeName}» «$LISTENER_STATE_DIRECTORY» }" \
-      ${nexus} ${listener}/bin/listener-translator ${lib.escapeShellArgs pairAdmission}
+      ${nexus} ${translator} ${lib.escapeShellArgs pairAdmission}
   '';
 
   # The Matrix outlives this Home generation, so the store paths it and its
@@ -120,7 +98,6 @@ let
     (import ../../../../lib/matrix-store-roots.nix { inherit lib pkgs; })
     "%S/nexus/${placeName}.store-roots"
     "%S/nexus/${placeName}/${matrixFile}"
-    "%S/nexus/${placeName}/${memoryFile}"
     initialConfiguration
   ];
 
@@ -145,6 +122,8 @@ lib.mkIf (sizeAtLeast "Min" && behavesAs.edge) {
   ];
 
   xdg.configFile."nexus/listener.datom".text = "{ ${placeName} }\n";
+  xdg.configFile."nexus/${wordsFile}".text =
+    builtins.readFile "${inputs.listener}/crates/listener-emission/words.datom";
 
   systemd.user.services.listener = {
     Unit = {

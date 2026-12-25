@@ -1,5 +1,16 @@
 # Upgrades
 
+## Listener 1.8.0
+
+The `listener` input moves from 1.6.0 (752e60e8) to 1.8.0 (7f8a5001). The
+words of its notices are no longer in its settings: they are one file,
+`~/.config/nexus/listener-words.datom`, which its Translator is started with.
+
+Its first start brings the store from format 5 to format 6, which 1.6.0
+cannot open: going back takes the store as it was before that start. A store
+older than format 5 is opened once by the Home before this one. The running
+Listener is kept until the next boot.
+
 ## Claude Opus 5.6
 
 Claude Code and the Claude Agent ACP companion both ship Claude Code 2.1.355.

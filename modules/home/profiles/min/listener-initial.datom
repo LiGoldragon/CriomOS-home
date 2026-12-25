@@ -9,14 +9,12 @@
       «wss://api.openai.com/v1/realtime?intent=transcription» gpt-transcribe
       «openai/api-key» en «Write what I say, including every hesitation and restart.» 180 } ]
   [ realtime-gpt-transcribe ]
-  Pasted @RETRANSCRIPTION_DELIVERY@ AsRecorded Forever Forever
+  Pasted Copied AsRecorded Forever Forever
   [ Mentci Criome CriomOS Lojix Psyche psychic Soma edition Criad ]
   32 Default 50
   @PASTE@ @COPY@ @SECRET@
   «%STATE%/audio» «%STATE%/live» { -50 86399999 86400 « » } 5 0 2 5
-  { 65536 32 }
   { Default Listener 48000 Mono
     3840 15360 8 TwentyMilliseconds Voice Variable 5 Voice Automatic
     Disabled Disabled 0 2 SyncEachPage Interrupt 50 }
-  @WORDING@
 }

@@ -19,9 +19,9 @@ let
   binds = module.programs.niri.settings.binds;
   listenerUnit = module.systemd.user.services.listener;
   unit = listenerUnit.Service;
-  selector =
-    pkgs.writeText "listener-fixture-selector"
-      module.xdg.configFile."nexus/listener.datom".text;
+  configuration = lib.mapAttrsToList (path: file: ''
+    cp ${pkgs.writeText (baseNameOf path) file.text} "$XDG_CONFIG_HOME/${path}"
+  '') module.xdg.configFile;
   listener = inputs.listener.packages.${pkgs.stdenv.hostPlatform.system}.default;
   listenerVersion =
     (builtins.fromTOML (builtins.readFile "${inputs.listener}/Cargo.toml")).workspace.package.version;
@@ -53,7 +53,7 @@ assert assertion (
   ]
 ) "Listener must preserve session environment and journal Translator stderr";
 assert assertion (
-  !(unit ? EnvironmentFile) && listenerVersion == "1.6.0"
+  !(unit ? EnvironmentFile) && listenerVersion == "1.8.0"
 ) "Listener must serve the exact v1 pair without the legacy environment file";
 assert assertion (
   listenerUnit.Unit.X-SwitchMethod == "keep-old"
@@ -66,7 +66,7 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   export XDG_CONFIG_HOME="$TMPDIR/config"
   export XDG_STATE_HOME="$TMPDIR/state with space"
   mkdir -p "$HOME" "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME/nexus"
-  cp ${selector} "$XDG_CONFIG_HOME/nexus/listener.datom"
+  ${lib.concatStrings configuration}
 
   stop_pair() {
     if [[ -n "''${pair_pid:-}" ]]; then
@@ -101,7 +101,6 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   grep -Eq '^[[:space:]]+\[ realtime-gpt-transcribe \]$' <<<"$created"
   grep -Eq '^[[:space:]]+Pasted$' <<<"$created"
   grep -Eq '^[[:space:]]+Copied$' <<<"$created"
-  [[ "$created" == *'Said.«No speech was heard in the audio.»'* ]]
   [[ "$created" == *"$XDG_STATE_HOME/nexus/listener/audio"* ]]
   [[ "$created" == *"$XDG_STATE_HOME/nexus/listener/live"* ]]
   [[ "$created" == *'/bin/wl-copy'* ]]

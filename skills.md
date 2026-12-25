@@ -110,7 +110,7 @@ The daily STT path is Listener. The owning files are
 `modules/home/profiles/min/dictation.nix` and
 `modules/home/profiles/min/sfwbar.nix`.
 
-- `Mod+C` begins recording and `Mod+V` ends it. `Mod+Ctrl+C` cancels
+- `Mod+C` begins recording and `Mod+V` ends it. `Mod+Z` cancels
   without delivering text. `Mod+Alt+V` hands over the last recorded text
   again; it is an action, not a read-only probe.
 - `listener.service` starts the matched Listener Nexus/Translator pair.
@@ -118,6 +118,8 @@ The daily STT path is Listener. The owning files are
   state in the XDG `nexus/listener` directories. Create seeds configuration
   once; Open keeps it. Use `listener-meta 'Configuration'` to read it and
   `listener-meta 'Configure.…'` to change it when authorized.
+- `~/.config/nexus/listener-words.datom` holds the words of its notices.
+  The Translator reads it for each one, so it changes without a restart.
 - The seed uses OpenAI Realtime Transcription and `gopass` as the runtime
   secret program. `Pasted` delivers through `listener-paste` and dotool
   under Niri; a definite failure falls back to `wl-copy`. Focus may still
