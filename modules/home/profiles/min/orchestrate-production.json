@@ -7,7 +7,7 @@
     "frameCapacityBytes": 8388608,
     "retryMilliseconds": 50,
     "textNodes": 65536,
-    "metaDepth": 8
+    "textDepth": 8
   },
   "restart": { "delay": "2s", "startLimitInterval": "60s", "startLimitBurst": 5 }
 }

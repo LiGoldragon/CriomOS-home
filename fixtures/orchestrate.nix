@@ -14,7 +14,7 @@ let
       frameCapacityBytes = 8388608;
       retryMilliseconds = 25;
       textNodes = 16;
-      metaDepth = 4;
+      textDepth = 4;
     };
     restart = { delay = "250ms"; startLimitInterval = "10s"; startLimitBurst = 2; };
   };

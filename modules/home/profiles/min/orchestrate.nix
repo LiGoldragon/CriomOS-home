@@ -48,7 +48,7 @@ let
       ${toString cfg.launch.frameCapacityBytes} \
       ${toString cfg.launch.retryMilliseconds} \
       ${toString cfg.launch.textNodes} \
-      ${toString cfg.launch.metaDepth}
+      ${toString cfg.launch.textDepth}
   '';
   positive = lib.types.ints.positive;
 in
@@ -91,7 +91,7 @@ in
       frameCapacityBytes = lib.mkOption { type = positive; };
       retryMilliseconds = lib.mkOption { type = positive; };
       textNodes = lib.mkOption { type = positive; };
-      metaDepth = lib.mkOption { type = positive; };
+      textDepth = lib.mkOption { type = positive; };
     };
     restart = {
       delay = lib.mkOption { type = lib.types.str; };

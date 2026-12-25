@@ -1,12 +1,16 @@
 # Render a filesystem path or place as one Datom string.
 ''
   datom_string() {
-    case "$1" in
-      ""|*[[:space:]]*|*'['*|*']'*|*'{'*|*'}'*|*'⦃'*|*'⦄'*|*'⟦'*|*'⟧'*|*';'*|*'«'*|*'»'*)
-        printf '«%s»' "$1"
+    local value=$1
+    case "$value" in
+      ""|*[[:space:]]*|*'['*|*']'*|*'{'*|*'}'*|*'⦃'*|*'⦄'*|*'⟦'*|*'⟧'*|*';'*|*'«'*|*'»'*|*'('*|*')'*|*'<'*|*'>'*|*'⟨'*|*'⟩'*|*'⟬'*|*'⟭'*|*'⟪'*|*'⟫'*|*'‹'*|*'›'*|*'⦅'*|*'⦆'*)
+        value="''${value//\\/\\\\}"
+        value="''${value//«/\\«}"
+        value="''${value//»/\\»}"
+        printf '«%s»' "$value"
         ;;
       *)
-        printf '%s' "$1"
+        printf '%s' "$value"
         ;;
     esac
   }

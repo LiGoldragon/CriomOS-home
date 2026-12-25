@@ -145,7 +145,7 @@ in
           referenceBackup
         ]}";
       };
-      Install.RequiredBy = flowUnits ++ [ "${cfg.unit}.service" ];
+      Install.WantedBy = flowUnits ++ [ "${cfg.unit}.service" ];
     };
     systemd.user.services.${cfg.unit} = {
       Unit = {
