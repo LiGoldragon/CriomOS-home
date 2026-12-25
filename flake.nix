@@ -113,7 +113,7 @@
     field-clj.inputs.nixpkgs.follows = "nixpkgs";
 
     # Listener — CriomOS speech-to-text runtime for the daily dictation path.
-    listener.url = "github:LiGoldragon/listener/7f8a50011b57b04be345ca8e1fb4c4134209d73d";
+    listener.url = "github:LiGoldragon/listener/1aea7dcf126510d1bc985890d5e122fa3d059bf6";
 
     # Harness owns parent-only flow identity claims and the user's
     # harness-daemon (the one-call usage snapshot). Home installs the pinned
@@ -184,7 +184,7 @@
     # The Flow Nexus through the translator, at next
     # (modules/home/profiles/min/flow-nexus.nix). It builds with its own pins:
     # Home overrides none of its inputs.
-    flow-nexus.url = "github:LiGoldragon/flow/e790a58c8293985e09346166ff7b56d75c2c8d4f";
+    flow-nexus.url = "github:LiGoldragon/flow/cc29e6e589af894f566698e80c062272e72f951c";
 
     # The build base: its Rust toolchain is the real Cargo a host carries for
     # iteration (modules/home/profiles/min/rust-iteration.nix), the one the
@@ -198,7 +198,7 @@
     # The Communication Nexus at its place
     # (modules/home/profiles/min/communication-nexus.nix). It builds with its
     # own pins: Home overrides none of its inputs.
-    communication-nexus.url = "github:LiGoldragon/communication-nexus/2da1a4c8e572e91aeb192cd39324503803493a18";
+    communication-nexus.url = "github:LiGoldragon/communication-nexus/1c138df22a63e42b9826a3198e5d478a9395796e";
 
     # The retired messenger prototype, kept only for the Field monitors that
     # still name its hm-* commands (off unless enabled). Flows send through
@@ -275,7 +275,7 @@
     # Orchestrate Nexus — per-user path-reservation Nexus. Its executable owns
     # the default fresh Sema store and its ordinary/meta XDG sockets; Home
     # supplies lifecycle and client socket bindings without a bootstrap frame.
-    orchestrate.url = "github:LiGoldragon/orchestrate";
+    orchestrate.url = "github:LiGoldragon/orchestrate/bcab9848af797d07683011bfb9269a7e838e79cb";
     orchestrate.inputs.nixpkgs.follows = "nixpkgs";
 
     # Message — its message-mcp-send is the send server each Flow Nexus

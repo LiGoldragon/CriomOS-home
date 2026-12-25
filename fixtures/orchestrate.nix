@@ -13,7 +13,7 @@ let
       deadlineMilliseconds = 70000;
       frameCapacityBytes = 8388608;
       retryMilliseconds = 25;
-      metaNodes = 16;
+      textNodes = 16;
       metaDepth = 4;
     };
     restart = { delay = "250ms"; startLimitInterval = "10s"; startLimitBurst = 2; };

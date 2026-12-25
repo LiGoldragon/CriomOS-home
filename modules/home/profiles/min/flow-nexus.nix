@@ -30,6 +30,15 @@ let
   runtime = "%t/nexus/${cfg.place}";
   state = "%S/nexus/${cfg.place}";
 
+  start = pkgs.writeShellScript "flow-nexus-start-pair" ''
+    set -eu
+    ${import ../../../../lib/datom-string-shell.nix}
+    runtime=$1
+    state=$2
+    shift 2
+    exec ${package}/bin/flow-pair "{ ${cfg.place} $(datom_string "$runtime") $(datom_string "$state") }" "$@"
+  '';
+
   # Its own directories: the flows' links and system prompts, with the
   # programs a flow runs, those of the pair that serves it; and the CODEX_HOME
   # of its Codex threads, with the user's sign-in and the trust that lets them
@@ -93,8 +102,8 @@ in
         KillMode = "mixed";
         ExecStartPre = "${pkgs.systemd}/bin/systemd-tmpfiles --user --create ${directories}";
         ExecStart = lib.concatStringsSep " " [
-          "${package}/bin/flow-pair"
-          (lib.escapeShellArg "{ «${cfg.place}» «${runtime}» «${state}» }")
+          "${start}"
+          (lib.escapeShellArgs [ runtime state ])
           "${package}/bin/flow-nexus"
           "${package}/bin/flow-translator"
           # The frame's deadline, its capacity and the delay between tries;

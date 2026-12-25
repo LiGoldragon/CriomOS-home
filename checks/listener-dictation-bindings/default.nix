@@ -53,7 +53,7 @@ assert assertion (
   ]
 ) "Listener must preserve session environment and journal Translator stderr";
 assert assertion (
-  !(unit ? EnvironmentFile) && listenerVersion == "1.8.0"
+  !(unit ? EnvironmentFile) && listenerVersion == "1.9.0"
 ) "Listener must serve the exact v1 pair without the legacy environment file";
 assert assertion (
   listenerUnit.Unit.X-SwitchMethod == "keep-old"
@@ -153,7 +153,7 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   start_pair
   [[ "$(timeout 5 ${meta} Configuration)" == "$incumbent" ]]
   [[ "$(timeout 5 ${ordinary} History)" == "$remembered" ]]
-  [[ "$(timeout 5 ${meta} 'Configure.Backend.{ realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe «openai/api-key» en «Write what I say, including every hesitation and restart.» 180 }')" == Configured.Backend.* ]]
+  [[ "$(timeout 5 ${meta} 'Configure.Backend.{ realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 180 }')" == Configured.Backend.* ]]
   [[ "$(timeout 5 ${meta} Configure.Reopenings.0)" == 'Configured.Reopenings.0' ]]
   select_backend realtime-gpt-transcribe
   [[ "$(timeout 5 ${meta} 'Configure.Segmenting.{ -50 86399999 86400 « » }')" == 'Configured.Segmenting.{ -50 86399999 86400 « » }' ]]

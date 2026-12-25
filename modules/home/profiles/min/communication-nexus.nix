@@ -35,10 +35,27 @@ let
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   package = inputs.communication-nexus.packages.${pkgs.stdenv.hostPlatform.system}.default;
   # The place's name and its two directories, as the pair launcher takes them.
-  bootstrap = lib.escapeShellArg "{ «${cfg.place}» «${runtime}» «${state}» }";
+  start = pkgs.writeShellScript "communication-start-pair" ''
+    set -eu
+    ${import ../../../../lib/datom-string-shell.nix}
+    exec ${package}/bin/communication-pair "{ ${cfg.place} $(datom_string "$1") $(datom_string "$2") }"
+  '';
   runtime = "%t/nexus/${cfg.place}";
   state = "%S/nexus/${cfg.place}";
   routes = "${state}/communication-ingress-routes.datom";
+  referenceDescriptor = "${state}/direction-matrix/reference-0.9.0.json";
+  referenceBackup = "${referenceDescriptor}.before-ethos-adoption";
+  referenceUnit = "${cfg.unit}-reference";
+  oldFlowPlace = (builtins.fromJSON (builtins.readFile ./flow-agent-stack.json)).place;
+  flowUnits = lib.optional (config.criomosHome.flowAgentStack.enable or false)
+    "flow-nexus-${lib.removePrefix "v" oldFlowPlace}.service"
+    ++ lib.optional (config.criomosHome.flowNexus.enable or false)
+      "flow-nexus-${config.criomosHome.flowNexus.place}.service";
+  matchReference = pkgs.writeShellApplication {
+    name = "communication-match-reference";
+    runtimeInputs = [ pkgs.jq pkgs.coreutils ];
+    text = builtins.readFile ../../../../lib/communication-reference-command.sh;
+  };
   # Its configuration is set at run time and outlives the Home generation
   # it came from, so the store paths its Matrix and its routes name (the
   # programs it runs) are rooted beside them.
@@ -111,6 +128,25 @@ in
     xdg.configFile."nexus/communication.datom".text = ''
       { ${cfg.place} }
     '';
+    systemd.user.services.${referenceUnit} = {
+      Unit = {
+        Description = "Match the scoped Communication tool before Flow opens threads";
+        After = [ places.unit ];
+        Before = flowUnits ++ [ "${cfg.unit}.service" ];
+        X-SwitchMethod = "keep-old";
+      };
+      Service = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        UMask = "0077";
+        ExecStart = "${lib.getExe matchReference} ${lib.escapeShellArgs [
+          referenceDescriptor
+          "${package}/bin/communication-reference-mcp"
+          referenceBackup
+        ]}";
+      };
+      Install.RequiredBy = flowUnits ++ [ "${cfg.unit}.service" ];
+    };
     systemd.user.services.${cfg.unit} = {
       Unit = {
         Description = "Communication Nexus at ${cfg.place}";
@@ -132,7 +168,7 @@ in
           "${clearSockets} ${runtime}"
           rootStorePaths
         ];
-        ExecStart = "${package}/bin/communication-pair ${bootstrap}";
+        ExecStart = "${start} ${lib.escapeShellArgs [ runtime state ]}";
         ExecStopPost = "${clearSockets} ${runtime}";
         Restart = "on-failure";
         RestartSec = cfg.restartDelay;

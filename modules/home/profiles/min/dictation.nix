@@ -68,13 +68,18 @@ let
       (builtins.readFile ./listener-initial.datom)
   );
 
+  datomString = import ../../../../lib/datom-string-shell.nix;
   nexus = pkgs.writeShellScript "listener-start-nexus" ''
     set -eu
+    ${datomString}
     if [[ -e "$LISTENER_STATE_DIRECTORY/${matrixFile}" ]]; then
       exec ${listener}/bin/listener-nexus 'Open.${toString publicationCapacity}'
     fi
     configuration=$(<${initialConfiguration})
-    configuration="''${configuration//%STATE%/"$LISTENER_STATE_DIRECTORY"}"
+    audio=$(datom_string "$LISTENER_STATE_DIRECTORY/audio")
+    live=$(datom_string "$LISTENER_STATE_DIRECTORY/live")
+    configuration="''${configuration//%AUDIO%/"$audio"}"
+    configuration="''${configuration//%LIVE%/"$live"}"
     exec ${listener}/bin/listener-nexus "Create.{ ${toString publicationCapacity} $configuration }"
   '';
 
@@ -85,9 +90,10 @@ let
 
   pair = pkgs.writeShellScript "listener-start-pair" ''
     set -eu
+    ${datomString}
     export LISTENER_STATE_DIRECTORY="''${XDG_STATE_HOME:-$HOME/.local/state}/nexus/${placeName}"
     exec ${listener}/bin/listener-pair \
-      "{ ${placeName} «$XDG_RUNTIME_DIR/nexus/${placeName}» «$LISTENER_STATE_DIRECTORY» }" \
+      "{ ${placeName} $(datom_string "$XDG_RUNTIME_DIR/nexus/${placeName}") $(datom_string "$LISTENER_STATE_DIRECTORY") }" \
       ${nexus} ${translator} ${lib.escapeShellArgs pairAdmission}
   '';
 

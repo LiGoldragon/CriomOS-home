@@ -40,19 +40,14 @@ let
   start = pkgs.writeShellScript "orchestrate-start-pair" ''
     set -eu
     : "''${RUNTIME_DIRECTORY:?}" "''${STATE_DIRECTORY:?}"
-    datom_string() {
-      local value=$1
-      value="''${value//\\/\\\\}"
-      value="''${value//»/\\»}"
-      printf '«%s»' "$value"
-    }
+    ${import ../../../../lib/datom-string-shell.nix}
     exec ${cfg.translatorPackage}/bin/orchestrate-pair \
       "{ ${cfg.place} $(datom_string "$RUNTIME_DIRECTORY") $(datom_string "$STATE_DIRECTORY") }" \
       ${cfg.nexusPackage}/bin/orchestrate-nexus ${translator} \
       ${toString cfg.launch.deadlineMilliseconds} \
       ${toString cfg.launch.frameCapacityBytes} \
       ${toString cfg.launch.retryMilliseconds} \
-      ${toString cfg.launch.metaNodes} \
+      ${toString cfg.launch.textNodes} \
       ${toString cfg.launch.metaDepth}
   '';
   positive = lib.types.ints.positive;
@@ -95,7 +90,7 @@ in
       deadlineMilliseconds = lib.mkOption { type = positive; };
       frameCapacityBytes = lib.mkOption { type = positive; };
       retryMilliseconds = lib.mkOption { type = positive; };
-      metaNodes = lib.mkOption { type = positive; };
+      textNodes = lib.mkOption { type = positive; };
       metaDepth = lib.mkOption { type = positive; };
     };
     restart = {
