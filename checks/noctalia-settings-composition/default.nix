@@ -2,7 +2,8 @@
 let
   system = pkgs.stdenv.hostPlatform.system;
   hexisPackage = inputs.hexis.packages.${system}.default;
-  homeConfiguration = inputs.home-manager.lib.homeManagerConfiguration {
+  accounts = builtins.fromJSON (builtins.readFile ../../modules/home/profiles/min/noctalia-accounts.json);
+  homeOf = username: inputs.home-manager.lib.homeManagerConfiguration {
     inherit pkgs;
     extraSpecialArgs = {
       inherit inputs;
@@ -19,8 +20,8 @@ let
       ../../modules/home/profiles/min/sfwbar.nix
       {
         home = {
-          username = "noctalia-check";
-          homeDirectory = "/home/noctalia-check";
+          inherit username;
+          homeDirectory = "/home/${username}";
           stateVersion = "26.11";
         };
 
@@ -37,6 +38,10 @@ let
       }
     ];
   };
+  homeConfiguration = homeOf "noctalia-check";
+  reconcileOf = username:
+    pkgs.writeShellScript "reconcile-noctalia-settings-${username}"
+      (homeOf username).config.home.activation.reconcileNoctaliaSettings.data;
   settings = homeConfiguration.config.programs.noctalia.settings;
   configToml =
     builtins.readFile
@@ -137,6 +142,13 @@ pkgs.runCommand "noctalia-settings-composition" { nativeBuildInputs = [ noctalia
 
   [preserved]
   value = "user-state"
+
+  [lockscreen_widgets.widget."lockscreen-login-box@eDP-1"]
+  type = "login_box"
+
+  [lockscreen_widgets.widget."lockscreen-login-box@eDP-1".settings]
+  show_session_buttons = true
+  show_weather = true
   EOF
 
     export HOME="$state_home"
@@ -157,7 +169,31 @@ pkgs.runCommand "noctalia-settings-composition" { nativeBuildInputs = [ noctalia
       "criomos/active-network",
   ]
   assert settings["preserved"]["value"] == "user-state"
+  login_box = settings["lockscreen_widgets"]["widget"]["lockscreen-login-box@eDP-1"]["settings"]
+  assert login_box == {"show_session_buttons": True, "show_weather": True}
   PY
+
+    # An account's own settings reach its file, and nothing beside them changes.
+    ${pkgs.lib.concatMapStringsSep "\n" (username: ''
+      cp "$state_file" "$TMPDIR/before.toml"
+      ${reconcileOf username}
+      ${pkgs.python3}/bin/python - "$TMPDIR/before.toml" "$state_file" ${pkgs.writeText "declared-${username}.json" (builtins.toJSON accounts.${username}.declared)} <<'PY'
+      import json
+      import pathlib
+      import sys
+      import tomllib
+
+      before, after = (tomllib.loads(pathlib.Path(path).read_text()) for path in sys.argv[1:3])
+
+      def merged(base, own):
+          if not isinstance(own, dict):
+              return own
+          return base | {key: merged(base.get(key, {}), value) for key, value in own.items()}
+
+      assert after == merged(before, json.loads(pathlib.Path(sys.argv[3]).read_text()))
+      PY
+      cp "$TMPDIR/before.toml" "$state_file"
+    '') (builtins.attrNames accounts)}
 
     validation_output="$TMPDIR/noctalia-config-validation"
     ${noctaliaExecutable} config validate ${generatedConfig} >"$validation_output" 2>&1

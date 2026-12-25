@@ -1,0 +1,16 @@
+{
+  "li": {
+    "declared": {
+      "lockscreen_widgets": {
+        "widget": {
+          "lockscreen-login-box@eDP-1": {
+            "settings": { "show_session_buttons": false }
+          }
+        }
+      }
+    },
+    "modes": {
+      "/lockscreen_widgets/widget/lockscreen-login-box@eDP-1/settings/show_session_buttons": "always"
+    }
+  }
+}
