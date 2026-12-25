@@ -181,6 +181,11 @@
       flake = false;
     };
 
+    # The Flow Nexus through the translator, at next
+    # (modules/home/profiles/min/flow-nexus.nix). It builds with its own pins:
+    # Home overrides none of its inputs.
+    flow-nexus.url = "github:LiGoldragon/flow/43e781b09f3c3aa4425365b0acf6b1092bfe4853";
+
     # The build base: its Rust toolchain is the real Cargo a host carries for
     # iteration (modules/home/profiles/min/rust-iteration.nix), the one the
     # Nix builds compile with. Home overrides none of its inputs.

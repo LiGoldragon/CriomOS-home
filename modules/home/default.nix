@@ -106,6 +106,8 @@ in
     ./profiles/min/flow-agent-stack-enable.nix
     ./profiles/min/flow.nix
     ./profiles/min/flow-current.nix
+    # The Flow Nexus through the translator, at next, beside the one at main.
+    ./profiles/min/flow-nexus.nix
     # The book commands from makeshift-tools main, in ~/.local/bin.
     ./profiles/min/book-tools.nix
     # Ethos Zero's input limits, ~/.config/nexus/ethos-zero.datom (35.0.0 on).
