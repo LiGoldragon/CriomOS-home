@@ -13,7 +13,7 @@ Listener is kept until the next boot.
 
 ## The Flow Nexus through the translator, at next
 
-A new input, `flow-nexus` (`github:LiGoldragon/flow`, its rewrite 1.1.3), and
+A new input, `flow-nexus` (`github:LiGoldragon/flow`, its rewrite 1.2.0), and
 its module, `flow-nexus.nix`, bring two units: `flow-nexus-next`, the Nexus
 with its translator, and `herdr-next-server`, the herdr server its threads run
 in. The clients are `flow-next` and `flow-meta-next`, in `~/.local/bin`. It
@@ -27,6 +27,7 @@ input; what it keeps in the place next may stay.
 
 1.1.3 upgrades the store of 1.0.0 in place at its first start, and 1.0.0 then
 refuses it: going back to 1.0.0 takes the store as it was before that start.
+1.2.0 does the same to the store of 1.1.3.
 
 ## Claude Opus 5.6
 
