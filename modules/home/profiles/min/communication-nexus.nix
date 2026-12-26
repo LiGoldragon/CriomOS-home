@@ -3,24 +3,23 @@
 # thread per thing communicated; his reply in that thread comes back to the
 # thread that asked through Flow, as a Living.
 #
-# One unit runs the pair launcher, which starts the daemon and its
-# translator and hands each its bootstrap on standard input. The daemon's
-# sockets, communication.sock and communication-meta.sock, and the
-# translator's are in $XDG_RUNTIME_DIR/nexus/<place>/; its memory,
-# communication.matrix, is in $XDG_STATE_HOME/nexus/<place>/. The place is
-# declared by nexus-places.nix, so the unit names no RuntimeDirectory or
-# StateDirectory and is ordered after the unit that makes the place.
+# Two units, the Nexus and its translator, run in one directory that is
+# theirs alone, $XDG_STATE_HOME/nexus/<place>/ (0700): their sockets, what the
+# Nexus keeps (communication.matrix) and what the translator is tuned to
+# (programs.signal) are names in it, and neither takes an argument (the
+# communication-nexus README, "The place"). A socket that is still there is
+# not taken over, so each unit removes its own before a start.
 #
-# The clients are on PATH: communication, communication-meta and
-# communication-mcp, each taking one datom. communication-mcp is the MCP
-# server a thread without a shell reaches the Nexus through; its one datom
-# holds its tool's texts, given by whatever starts it (Flow, once it hands
-# configured MCP servers to its threads). Their place is read from ~/.config/nexus/communication.datom,
-# `{ <place> }`, declared here. The Nexus's configuration (the credential's
-# GoPass path and its reader, the living's Matrix id, the Flow program, the
-# timings, the choosing) is state in its memory, set through
-# communication-meta (see the communication-nexus README); Home sets none of
-# it, so a setting changed while it runs is never undone by a restart.
+# `say <place>/translator '<datom>'` reaches it, and `say
+# <place>/translator-meta` its settings; `say` and communication-mcp are on
+# PATH. communication-mcp is the MCP server a thread without a shell reaches
+# the Nexus through; its one datom holds that socket and its tool's texts,
+# given by whatever starts it. The settings (the credential's GoPass path, the
+# living's Matrix id, the timings, the choosing) are said once and kept in its
+# memory; Home sets none of them, so a setting changed while it runs is never
+# undone by a restart. The programs are told once too: Home writes them, by
+# their packages, in programs.datom of the place, for `say
+# <place>/tuning "$(cat <place>/programs.datom)"`.
 {
   config,
   inputs,
@@ -34,21 +33,15 @@ let
   places = config.criomosHome.nexusPlaces;
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   package = inputs.communication-nexus.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  # The place's name and its two directories, as the pair launcher takes them.
-  start = pkgs.writeShellScript "communication-start-pair" ''
-    set -eu
-    ${import ../../../../lib/datom-string-shell.nix}
-    exec ${package}/bin/communication-pair "{ ${cfg.place} $(datom_string "$1") $(datom_string "$2") }"
-  '';
-  runtime = "%t/nexus/${cfg.place}";
-  state = "%S/nexus/${cfg.place}";
-  routes = "${state}/communication-ingress-routes.datom";
-  referenceDescriptor = "${state}/direction-matrix/reference-0.9.0.json";
+  directory = "nexus/${cfg.place}";
+  rm = "${pkgs.coreutils}/bin/rm";
+  flowPlace = (builtins.fromJSON (builtins.readFile ./flow-agent-stack.json)).place;
+  referenceDescriptor = "%S/nexus/${flowPlace}/direction-matrix/reference-0.9.0.json";
   referenceBackup = "${referenceDescriptor}.before-ethos-adoption";
   referenceUnit = "${cfg.unit}-reference";
-  oldFlowPlace = (builtins.fromJSON (builtins.readFile ./flow-agent-stack.json)).place;
-  flowUnits = lib.optional (config.criomosHome.flowAgentStack.enable or false)
-    "flow-nexus-${lib.removePrefix "v" oldFlowPlace}.service"
+  mainFlow = lib.optional (config.criomosHome.flowAgentStack.enable or false)
+    "flow-nexus-${lib.removePrefix "v" flowPlace}.service";
+  flowUnits = mainFlow
     ++ lib.optional (config.criomosHome.flowNexus.enable or false)
       "flow-nexus-${config.criomosHome.flowNexus.place}.service";
   matchReference = pkgs.writeShellApplication {
@@ -56,28 +49,26 @@ let
     runtimeInputs = [ pkgs.jq pkgs.coreutils ];
     text = builtins.readFile ../../../../lib/communication-reference-command.sh;
   };
-  # Its configuration is set at run time and outlives the Home generation
-  # it came from, so the store paths its Matrix and its routes name (the
-  # programs it runs) are rooted beside them.
+  # What the translator is tuned to is kept across Home generations, so the
+  # store paths it names are rooted beside it.
   rootStorePaths = lib.escapeShellArgs [
     (import ../../../../lib/matrix-store-roots.nix { inherit lib pkgs; })
-    "${state}/communication.store-roots"
-    "${state}/communication.matrix"
-    routes
+    "store-roots"
+    "programs.signal"
   ];
-  # A pair that was killed leaves its sockets behind, and its translator will
-  # not start over them; they are cleared before each start and after each
-  # stop. Every one of them is named for the Nexus.
-  clearSockets = pkgs.writeShellScript "clear-communication-sockets" ''
-    ${pkgs.coreutils}/bin/rm -f -- "$1"/communication.sock "$1"/communication-*.sock
-  '';
-  # The commands a person or a thread runs; the daemon and the translator run
-  # only under the unit below.
-  clients = pkgs.runCommand "communication-nexus-clients" { } ''
+  service = binary: {
+    Type = "exec";
+    UMask = "0077";
+    StateDirectory = directory;
+    StateDirectoryMode = "0700";
+    WorkingDirectory = "%S/${directory}";
+    ExecStart = "${package}/bin/${binary}";
+    Restart = "on-failure";
+    RestartSec = cfg.restartDelay;
+  };
+  tool = pkgs.runCommand "communication-nexus-tool" { } ''
     mkdir -p $out/bin
-    for client in communication communication-meta communication-mcp; do
-      ln -s ${package}/bin/$client $out/bin/$client
-    done
+    ln -s ${package}/bin/say ${package}/bin/communication-mcp $out/bin/
   '';
 in
 {
@@ -89,44 +80,42 @@ in
     };
     place = lib.mkOption {
       type = lib.types.strMatching "[a-z][a-z0-9-]*";
-      default = "main";
-      description = "The place the Communication Nexus runs at; one of criomosHome.nexusPlaces.places.";
+      default = "communication";
+      description = "The place of the Communication Nexus, its own and shared with none.";
     };
     unit = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
       default = "communication-nexus";
-      description = "The unit running the pair launcher.";
+      description = "The Nexus's unit.";
+    };
+    translatorUnit = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = "communication-translator";
+      description = "The translator's unit; the Nexus's is started after it.";
     };
     restartDelay = lib.mkOption {
       type = lib.types.str;
-      default = "2s";
-      description = "Delay after a failure before the pair is started again.";
+      default = "10s";
+      description = "Delay after a failure before a unit is started again.";
     };
     package = lib.mkOption {
       type = lib.types.package;
       readOnly = true;
       default = package;
     };
-    clients = lib.mkOption {
-      type = lib.types.package;
-      readOnly = true;
-      default = clients;
-      description = "communication, communication-meta and communication-mcp, on PATH.";
-    };
   };
 
   config = lib.mkIf (sizeAtLeast "Min" && cfg.enable) {
-    assertions = [
-      {
-        assertion = builtins.elem cfg.place places.places;
-        message = "criomosHome.communicationNexus.place ${cfg.place} is not one of criomosHome.nexusPlaces.places.";
-      }
-    ];
-    home.packages = [ clients ];
-    # The clients' configuration: the place they reach.
-    xdg.configFile."nexus/communication.datom".text = ''
-      { ${cfg.place} }
+    home.packages = [ tool ];
+    # The four it is tuned to: the Matrix client, the secret reader, the
+    # renderer, and Flow at main.
+    xdg.stateFile."${directory}/programs.datom".text = ''
+      { Some.{ ${package}/bin/communication-matrix [] }
+        Some.{ ${pkgs.gopass}/bin/gopass [] }
+        Some.{ ${package}/bin/communication-render [ «{ Default white 2 16 }» ] }
+        Some.{ ${config.criomosHome.flowAgentStack.clientDirectory}/flow [] } }
     '';
     systemd.user.services.${referenceUnit} = {
       Unit = {
@@ -147,31 +136,30 @@ in
       };
       Install.WantedBy = flowUnits ++ [ "${cfg.unit}.service" ];
     };
-    systemd.user.services.${cfg.unit} = {
+    # Both leave what serves, and its intake, alone during Home switches.
+    systemd.user.services.${cfg.translatorUnit} = {
       Unit = {
-        Description = "Communication Nexus at ${cfg.place}";
-        # Leave the serving pair and its live intake alone during Home switches.
+        Description = "The translator of the Communication Nexus";
         X-SwitchMethod = "keep-old";
-        After = [ places.unit ];
       };
-      Service = {
-        Type = "exec";
-        UMask = "0077";
-        # The launcher stops its children in order; only it receives SIGTERM.
-        KillMode = "mixed";
-        KillSignal = "SIGTERM";
-        Environment = [
-          "COMMUNICATION_INGRESS_ROUTES_FILE=${routes}"
-          "COMMUNICATION_INITIAL_INTAKE=Open"
-        ];
+      Service = service "communication-translator" // {
         ExecStartPre = [
-          "${clearSockets} ${runtime}"
+          "${rm} -f translator translator-meta tuning"
           rootStorePaths
         ];
-        ExecStart = "${start} ${lib.escapeShellArgs [ runtime state ]}";
-        ExecStopPost = "${clearSockets} ${runtime}";
-        Restart = "on-failure";
-        RestartSec = cfg.restartDelay;
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+    # What he wrote while it was away is told to Flow at once, so Flow is
+    # there first.
+    systemd.user.services.${cfg.unit} = {
+      Unit = {
+        Description = "The Communication Nexus";
+        X-SwitchMethod = "keep-old";
+        After = [ "${cfg.translatorUnit}.service" ] ++ mainFlow;
+      };
+      Service = service "communication-nexus" // {
+        ExecStartPre = "${rm} -f nexus nexus-meta";
       };
       Install.WantedBy = [ "default.target" ];
     };
