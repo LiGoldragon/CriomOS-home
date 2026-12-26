@@ -1,0 +1,19 @@
+--- a/tests/tests.py
++++ b/tests/tests.py
+@@ -153,7 +153,15 @@
+         self.assertEqual(len(results), 1)
+         self.assertEqual('foobar_entry', results[0].title)
+         import pyotp
+-        self.assertEqual(len(pyotp.parse_uri(results[0].otp).now()), 6)
++
++        # The archived fixtures deliberately keep their original short secret.
++        # Exercise code generation with a fresh test secret in memory only.
++        fixture = pyotp.TOTP(pyotp.random_base32())
++        entry = self.kp_tmp.find_entries(uuid=results[0].uuid, first=True)
++        entry.otp = fixture.provisioning_uri(name='fixture')
++        updated = self.kp_tmp.find_entries(otp=fixture.secret, regex=True)
++        self.assertEqual([e.uuid for e in updated], [entry.uuid])
++        self.assertRegex(pyotp.parse_uri(updated[0].otp).now(), r'^\d{6}$')
+
+     def test_find_entries(self):
+         results = self.kp.find_entries(title='Root_entry', regex=True)

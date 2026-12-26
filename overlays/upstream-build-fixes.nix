@@ -20,6 +20,14 @@ in
   # setuptools publishes ranger-fm; its executable is still named ranger.
   ranger = prev.ranger.overridePythonAttrs (_: { pname = "ranger-fm"; });
 
+  pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
+    (_: pyPrev: {
+      pykeepass = pyPrev.pykeepass.overridePythonAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./pykeepass-otp-fixture.patch ];
+      });
+    })
+  ];
+
   # llama.cpp embeds this exact dependency graph for Vulkan. Supply its
   # supported local checkout instead of fetching from CMake in the sandbox.
   llama-cpp-vulkan = prev.llama-cpp-vulkan.overrideAttrs (old: {
