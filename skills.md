@@ -37,7 +37,7 @@ This repo owns:
 - `modules/home/` Home Manager modules and profile ladder.
 - `packages/` user-scoped packages and patched upstream tools.
 - Niri keybindings and Noctalia user configuration.
-- User services such as `listener.service`.
+- User services such as `listener-nexus.service`.
 - The canonical user-profile Rust toolchain:
   `packages/rust-toolchain/default.nix`.
 
@@ -113,15 +113,18 @@ The daily STT path is Listener. The owning files are
 - `Mod+C` begins recording and `Mod+V` ends it. `Mod+Z` cancels
   without delivering text. `Mod+Alt+V` hands over the last recorded text
   again; it is an action, not a read-only probe.
-- `listener.service` starts the matched Listener Nexus/Translator pair.
-  `~/.config/nexus/listener.datom` selects its place, with runtime and
-  state in the XDG `nexus/listener` directories. Create seeds configuration
-  once; Open keeps it. Use `listener-meta 'Configuration'` to read it and
-  `listener-meta 'Configure.…'` to change it when authorized.
-- `~/.config/nexus/listener-words.datom` holds the words of its notices.
-  The Translator reads it for each one, so it changes without a restart.
-- The seed uses OpenAI Realtime Transcription and `gopass` as the runtime
-  secret program. `Pasted` delivers through `listener-paste` and dotool
+- `listener-translator.service` and `listener-nexus.service` run in one
+  place, `~/.local/state/nexus/listener`: the store, the sockets and the
+  recordings are there. `listener-create` makes the store from
+  `configuration.datom` where there is none; a store that is there is kept.
+  In the place, `listener translator-meta 'Configuration'` reads the
+  configuration and `listener translator-meta 'Configure.…'` changes it when
+  authorized.
+- `programs.datom` there holds the paste, copy, notify and key programs, told
+  to the Translator at each start by its `tuning` socket. `words.datom` holds
+  the words of its notices, read again for each one.
+- The first configuration uses OpenAI Realtime Transcription, and `gopass`
+  is the key program. `Pasted` delivers through `listener-paste` and dotool
   under Niri; a definite failure falls back to `wl-copy`. Focus may still
   change after the final check. `Copied` is the way to opt out of
   injection without opting out of clipboard delivery.
@@ -182,9 +185,10 @@ part of the home change, not a separate optional cleanup.
 
 For local checks that do not call paid APIs:
 
-- `systemctl --user is-active listener.service`
-- `listener 'Jobs'` or `listener 'Subscribe'` for read-only job status.
-- `listener-meta 'Configuration'` for the effective persisted settings.
+- `systemctl --user is-active listener-translator.service listener-nexus.service`
+- In the place, `listener translator Jobs` or `listener translator Subscribe` for
+  read-only job status.
+- `listener translator-meta Configuration` for the effective persisted settings.
 - Exercise delivery only in a fixture, unless a live action was explicitly
   authorized. Never use a real session or secret for a source check.
 

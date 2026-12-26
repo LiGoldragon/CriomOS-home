@@ -21,7 +21,12 @@ let
     };
   listenerStream = request: pkgs.writeShellScript "listener-${lib.toLower request}-stream" ''
     while :; do
-      ${listener}/bin/listener ${lib.escapeShellArg request} 2>/dev/null
+      ${listener}/bin/listener ${
+        lib.escapeShellArgs [
+          "${config.xdg.stateHome}/${presentation.place}/translator"
+          request
+        ]
+      } 2>/dev/null
       printf '%s\n' ${lib.escapeShellArg presentation.stream.disconnected}
       ${pkgs.coreutils}/bin/sleep ${toString presentation.stream.retrySeconds}
     done

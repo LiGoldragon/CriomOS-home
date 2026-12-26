@@ -1,4 +1,5 @@
 {
+  "place": "nexus/listener",
   "keys": {
     "Mod+Alt+V": "Recall",
     "Mod+C": "Begin",

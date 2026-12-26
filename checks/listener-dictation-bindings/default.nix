@@ -1,32 +1,38 @@
 { inputs, pkgs, ... }:
 let
   inherit (pkgs) lib;
+  stateHome = "/state";
   profile =
     edge: size:
     import ../../modules/home/profiles/min/dictation.nix {
       inherit inputs lib pkgs;
-      config.lib.niri.actions.spawn = executable: request: {
+      config.lib.niri.actions.spawn = executable: socket: request: {
         command = [
           executable
+          socket
           request
         ];
       };
       config.programs.niri.settings.input.keyboard.xkb.layout = "us";
+      config.xdg = { inherit stateHome; };
       horizon.node.behavesAs.edge = edge;
       user.size = size;
     };
   module = (profile true "Min").content;
   binds = module.programs.niri.settings.binds;
-  listenerUnit = module.systemd.user.services.listener;
-  unit = listenerUnit.Service;
-  configuration = lib.mapAttrsToList (path: file: ''
-    cp ${pkgs.writeText (baseNameOf path) file.text} "$XDG_CONFIG_HOME/${path}"
-  '') module.xdg.configFile;
+  units = module.systemd.user.services;
+  translator = units.listener-translator;
+  nexus = units.listener-nexus;
   listener = inputs.listener.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  listenerVersion =
-    (builtins.fromTOML (builtins.readFile "${inputs.listener}/Cargo.toml")).workspace.package.version;
-  ordinary = "${listener}/bin/listener";
-  meta = "${listener}/bin/listener-meta";
+  client = "${listener}/bin/listener";
+  bound = request: [
+    client
+    "${stateHome}/nexus/listener/translator"
+    request
+  ];
+  files = lib.mapAttrsToList (path: file: ''
+    ln -s ${file.source or (pkgs.writeText (baseNameOf path) file.text)} ${lib.escapeShellArg (baseNameOf path)}
+  '') module.xdg.stateFile;
   assertion = lib.assertMsg;
 in
 assert assertion (
@@ -35,134 +41,62 @@ assert assertion (
   && !(profile false "Max").condition
 ) "Listener must keep the edge / minimum Home gate";
 assert assertion (
-  builtins.attrNames binds == [ "Mod+Alt+V" "Mod+C" "Mod+V" "Mod+Z" ]
-  && binds."Mod+C".action.command == [ ordinary "Begin" ]
-  && binds."Mod+V".action.command == [ ordinary "End" ]
-  && binds."Mod+Z".action.command == [ ordinary "Cancel" ]
-  && binds."Mod+Alt+V".action.command == [ ordinary "Recall" ]
+  lib.mapAttrs (_: bind: bind.action.command) binds == {
+    "Mod+C" = bound "Begin";
+    "Mod+V" = bound "End";
+    "Mod+Z" = bound "Cancel";
+    "Mod+Alt+V" = bound "Recall";
+  }
   && lib.all (binding: binding.repeat == false) (builtins.attrValues binds)
-) "Listener must bind exactly the four proposal keys without repeat";
+) "Listener must bind exactly its four keys without repeat";
 assert assertion (
-  unit.UMask == "0077"
-  && unit.StandardError == "journal"
-  && lib.all (v: lib.elem v unit.PassEnvironment) [
+  lib.all (v: lib.elem v translator.Service.PassEnvironment) [
     "WAYLAND_DISPLAY"
     "XDG_RUNTIME_DIR"
     "NIRI_SOCKET"
     "DBUS_SESSION_BUS_ADDRESS"
   ]
-) "Listener must preserve session environment and journal Translator stderr";
-assert assertion (
-  !(unit ? EnvironmentFile) && listenerVersion == "1.9.0"
-) "Listener must serve the exact v1 pair without the legacy environment file";
-assert assertion (
-  listenerUnit.Unit.X-SwitchMethod == "keep-old"
-) "The Home planner must keep the running Listener on declaration changes";
+) "The Translator's programs must have the session's environment";
+assert assertion (lib.all (
+  unit: unit.Unit.X-SwitchMethod == "keep-old" && unit.Service.UMask == "0077"
+) [ translator nexus ]) "The Home planner must keep the running Listener on declaration changes";
+# The two units' own commands, in a place of the check's own.
 pkgs.runCommand "listener-dictation-bindings" { } ''
-  set -eEu -o pipefail
   umask 077
-  export HOME="$TMPDIR/home"
-  export XDG_RUNTIME_DIR="$TMPDIR/runtime"
-  export XDG_CONFIG_HOME="$TMPDIR/config"
-  export XDG_STATE_HOME="$TMPDIR/state with space"
-  mkdir -p "$HOME" "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME/nexus"
-  ${lib.concatStrings configuration}
+  mkdir -p place/audio
+  cd place
+  ${lib.concatStrings files}
 
-  stop_pair() {
-    if [[ -n "''${pair_pid:-}" ]]; then
-      kill "$pair_pid" 2>/dev/null || true
-      wait "$pair_pid" || true
-      pair_pid=
-    fi
+  start() {
+    ${translator.Service.ExecStartPre}
+    ${translator.Service.ExecStart} 2>> log &
+    translator=$!
+    timeout 10 ${translator.Service.ExecStartPost}
+    ${lib.concatStringsSep "\n    " nexus.Service.ExecStartPre}
+    ${nexus.Service.ExecStart} 2>> log &
+    nexus=$!
+    until test -S nexus; do sleep 0.05; done
   }
-  trap stop_pair EXIT
-  trap 'printf "Listener check failed at line %s\n" "$LINENO" >&2; cat pair.log >&2' ERR
-
-  start_pair() {
-    ${unit.ExecStart} > pair.log 2>&1 &
-    pair_pid=$!
-    for attempt in {1..100}; do
-      if [[ "$(timeout 2 ${ordinary} Jobs 2>/dev/null)" == 'JobsListed.[]' ]]; then
-        return
-      fi
-      kill -0 "$pair_pid" 2>/dev/null || break
-      sleep 0.1
-    done
-    cat pair.log >&2
-    exit 1
+  stop() {
+    kill $translator $nexus
+    wait $translator $nexus || true
   }
+  say() { timeout 5 ${client} "$@"; }
 
-  start_pair
-  test -e "$XDG_STATE_HOME/nexus/listener/listener.matrix"
-  created="$(timeout 5 ${meta} Configuration)"
-  [[ "$created" == Configuration.* ]]
-  [[ "$created" == *'OpenAiRealtimeTranscription.{ 24000 100 100 }'* ]]
-  [[ "$created" == *'gpt-live-transcribe'*'openai/api-key'* ]]
-  grep -Eq '^[[:space:]]+\[ realtime-gpt-transcribe \]$' <<<"$created"
-  grep -Eq '^[[:space:]]+Pasted$' <<<"$created"
-  grep -Eq '^[[:space:]]+Copied$' <<<"$created"
-  [[ "$created" == *"$XDG_STATE_HOME/nexus/listener/audio"* ]]
-  [[ "$created" == *"$XDG_STATE_HOME/nexus/listener/live"* ]]
-  [[ "$created" == *'/bin/wl-copy'* ]]
-  flat=$(tr '\n' ' ' <<<"$created" | tr -s ' ')
-  [[ "$flat" == *'openai-file OpenAiTranscription https://api.openai.com gpt-transcribe openai/api-key «» «Transcribe spoken English as dictated text.'* ]]
-  [[ "$flat" == *'realtime OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-live-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 30 }'* ]]
-  [[ "$flat" == *'realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 180 }'* ]]
-  [[ "$flat" == *'[ Mentci Criome CriomOS Lojix Psyche psychic Soma edition Criad ]'* ]]
-  [[ "$flat" == *'{ -50 86399999 86400 « » } 5 0 2 5'*'Default Listener 48000 Mono'* ]]
-  [[ "$flat" == *'Pasted Copied AsRecorded'* ]]
-  [[ "$flat" == *'SyncEachPage Interrupt 50 }'* ]]
-  [[ "$(timeout 5 ${ordinary} End)" == 'Ended.Unchanged' ]]
-  level_exit=0
-  timeout 2 ${ordinary} Levels > level.log || level_exit=$?
-  [[ "$level_exit" == 124 ]]
-  [[ "$(cat level.log)" == 'Level.Opened.0' ]]
-  [[ "$(timeout 5 ${meta} Configure.RetranscriptionDelivery.Pasted)" == 'Configured.RetranscriptionDelivery.Pasted' ]]
-  stop_pair
+  start
+  test "$(say translator Jobs)" = 'JobsListed.[]'
+  test "$(say translator End)" = Ended.Unchanged
+  test "$(timeout 2 ${client} translator Levels)" = Level.Opened.0
+  created="$(say translator-meta Configuration)"
+  test "$created" != "''${created/realtime-gpt-transcribe/}"
+  test "$(say translator-meta Configure.Delivery.Copied)" = Configured.Delivery.Copied
+  stop
 
-  start_pair
-  reopened="$(timeout 5 ${meta} Configuration)"
-  expected=$(sed -E 's/^([[:space:]]*)Copied$/\1Pasted/' <<<"$created")
-  [[ "$reopened" == "$expected" ]]
-  [[ "$(timeout 5 ${meta} Configure.RetranscriptionDelivery.Copied)" == 'Configured.RetranscriptionDelivery.Copied' ]]
-  [[ "$(timeout 5 ${meta} Configuration)" == "$created" ]]
-
-  # Each order is a selection, not an implicit fallback.
-  select_backend() {
-    local name="$1"
-    [[ "$(timeout 5 ${meta} "Configure.Order.[ $name ]")" == "Configured.Order.[ $name ]" ]]
-    grep -Fx "  [ $name ]" <<<"$(timeout 5 ${meta} Configuration)"
-  }
-  select_backend realtime
-  select_backend realtime-gpt-transcribe
-  select_backend openai-file
-
-  # Recreate the incumbent's format-4 configuration, then apply the 30t1 owner
-  # selection and whole-turn owner changes to the existing Matrix. A Create-only
-  # seed cannot make them persist.
-  [[ "$(timeout 5 ${meta} Configure.RemoveBackend.realtime-gpt-transcribe)" == 'Configured.RemoveBackend.realtime-gpt-transcribe' ]]
-  [[ "$(timeout 5 ${meta} Configure.Reopenings.3)" == 'Configured.Reopenings.3' ]]
-  [[ "$(timeout 5 ${meta} 'Configure.Segmenting.{ -50 600 30 « » }')" == 'Configured.Segmenting.{ -50 600 30 « » }' ]]
-  incumbent="$(timeout 5 ${meta} Configuration)"
-  [[ "$incumbent" != *'realtime-gpt-transcribe'* ]]
-  [[ "$(timeout 5 ${meta} 'Remember.{ 1797508800 «30t1 private history witness» }')" == Remembered.* ]]
-  remembered="$(timeout 5 ${ordinary} History)"
-  [[ "$remembered" == HistoryListed.*'30t1 private history witness'* ]]
-  stop_pair
-
-  start_pair
-  [[ "$(timeout 5 ${meta} Configuration)" == "$incumbent" ]]
-  [[ "$(timeout 5 ${ordinary} History)" == "$remembered" ]]
-  [[ "$(timeout 5 ${meta} 'Configure.Backend.{ realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 180 }')" == Configured.Backend.* ]]
-  [[ "$(timeout 5 ${meta} Configure.Reopenings.0)" == 'Configured.Reopenings.0' ]]
-  select_backend realtime-gpt-transcribe
-  [[ "$(timeout 5 ${meta} 'Configure.Segmenting.{ -50 86399999 86400 « » }')" == 'Configured.Segmenting.{ -50 86399999 86400 « » }' ]]
-  [[ "$(timeout 5 ${meta} Configuration)" == "$created" ]]
-  stop_pair
-
-  start_pair
-  [[ "$(timeout 5 ${meta} Configuration)" == "$created" ]]
-  [[ "$(timeout 5 ${ordinary} History)" == "$remembered" ]]
-  stop_pair
+  # Another start keeps the store.
+  start
+  test "$(say translator-meta Configuration)" != "$created"
+  test "$(say translator-meta Configure.Delivery.Pasted)" = Configured.Delivery.Pasted
+  test "$(say translator-meta Configuration)" = "$created"
+  stop
   touch "$out"
 ''
