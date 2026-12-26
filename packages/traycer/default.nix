@@ -42,8 +42,8 @@ let
         asar extract "$appAsar" app-asar
         substituteInPlace "$mainBundle" \
           --replace-fail \
-            '    titleBarStyle: isMac ? "hiddenInset" : isWindows ? "hidden" : "default",' \
-            $'    titleBarStyle: isMac ? "hiddenInset" : isWindows ? "hidden" : "default",\n    autoHideMenuBar: true,' \
+            '    titleBarStyle: isMac ? "hiddenInset" : hasOverlayControls ? "hidden" : "default",' \
+            $'    titleBarStyle: isMac ? "hiddenInset" : hasOverlayControls ? "hidden" : "default",\n    autoHideMenuBar: true,' \
           --replace-fail \
             '        record2.window.setMenu(menu);' \
             $'        record2.window.setMenu(menu);\n        record2.window.setAutoHideMenuBar(true);'
