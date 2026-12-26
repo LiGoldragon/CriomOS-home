@@ -1,9 +1,7 @@
 # Include only in the approved matched Home cohort. These values are data, not module defaults.
-{ config, lib, pkgs, ... }:
+{ config, lib, ... }:
 let
   data = builtins.fromJSON (builtins.readFile ./orchestrate-production.json);
-  deployment = pkgs.writeText "orchestrate-v1-deployment.datom"
-    "{ ${toString data.seed.nodes} ${toString data.seed.depth} }\n";
   cfg = config.criomosHome.orchestrate;
   scopedClients = builtins.fromJSON (builtins.readFile ./orchestrate-scoped-clients.json);
 in {
@@ -16,6 +14,5 @@ in {
   ) scopedClients);
   criomosHome.orchestrate = {
     inherit (data) place stateDirectory launch restart;
-    deploymentFile = toString deployment;
   };
 }

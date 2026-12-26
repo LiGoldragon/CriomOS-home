@@ -4,7 +4,6 @@ let
   orch = cfg.criomosHome.orchestrate;
   unit = cfg.systemd.user.services.orchestrate-nexus;
   svc = unit.Service;
-  prep = pkgs.lib.toList svc.ExecStartPre;
   start = pkgs.lib.toList svc.ExecStart;
   client = "${orch.clients}/bin/orchestrate";
   meta = "${orch.clients}/bin/orchestrate-meta";
@@ -14,7 +13,7 @@ assert svc.StateDirectory == orch.stateDirectory;
 assert svc.RuntimeDirectory == "nexus/${orch.place}";
 assert svc.RuntimeDirectoryMode == "0700" && svc.StateDirectoryMode == "0700";
 assert svc.RuntimeDirectoryPreserve == "no" && svc.Restart == "on-failure";
-assert builtins.length prep == 1 && builtins.length start == 1;
+assert !(svc ? ExecStartPre) && builtins.length start == 1;
 assert unit.Install.WantedBy == [ "default.target" ];
 assert builtins.elem orch.clients cfg.home.packages;
 pkgs.runCommand "orchestrate-matched-service-path" { } ''
@@ -31,7 +30,6 @@ pkgs.runCommand "orchestrate-matched-service-path" { } ''
   export ORCHESTRATE_META_SOCKET="$TMPDIR/retired-meta.sock"
   mkdir -p "$RUNTIME_DIRECTORY" "$STATE_DIRECTORY" "$binding/nexus"
   install -m 0600 ${placeFile} "$binding/nexus/orchestrate.datom"
-  ${builtins.head prep}
   ${builtins.head start} >"$TMPDIR/pair.log" 2>&1 &
   pair=$!
   trap 'kill "$pair" 2>/dev/null || :; wait "$pair" 2>/dev/null || :' EXIT
@@ -43,18 +41,20 @@ pkgs.runCommand "orchestrate-matched-service-path" { } ''
     kill -0 "$pair" 2>/dev/null || { cat "$TMPDIR/pair.log" >&2; exit 1; }
     sleep .05
   done
-  ordinary() { timeout 2s ${client} "$1"; }
-  admin() { timeout 2s ${meta} "$1" | tr '\n' ' ' | xargs; }
+  # An answer comes as the translator wrote it, over several lines.
+  flat() { sed -z 's/\n */ /g; s/ $//'; }
+  ordinary() { timeout 2s ${client} "$1" | flat; }
+  admin() { timeout 2s ${meta} "$1" | flat; }
 
   test "$(ordinary Observe)" = 'Observed.[]'
-  test "$(admin Read)" = 'Current.{ 100000 64 }'
+  test "$(admin Read)" = 'Unset'
   for shell in herdr-v0670 nexus-v0810; do
     export XDG_CONFIG_HOME="$TMPDIR/$shell"
     export XDG_RUNTIME_DIR="$TMPDIR/$shell/runtime"
     mkdir -p "$XDG_CONFIG_HOME/nexus"
     printf '%s\n' '{ unrelated-place }' >"$XDG_CONFIG_HOME/nexus/orchestrate.datom"
     test "$(ordinary Observe)" = 'Observed.[]'
-    test "$(admin Read)" = 'Current.{ 100000 64 }'
+    test "$(admin Read)" = 'Unset'
     test "$(timeout 2s ${orch.lockSnapshot}/bin/orchestrate-locks)" = '[]'
   done
   test -s "$STATE_DIRECTORY/orchestrate.matrix"

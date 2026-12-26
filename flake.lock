@@ -4686,17 +4686,17 @@
         "base": "base_19"
       },
       "locked": {
-        "lastModified": 1798236849,
-        "narHash": "sha256-bgkw1KMms/H9xeRcC6CqpdK4SHiIVPVSo7qYmVo9DX8=",
+        "lastModified": 1798267930,
+        "narHash": "sha256-i+lH/TTDdRRato/qbIxFcyj1jVHxkc4fchBve4afpXQ=",
         "owner": "LiGoldragon",
         "repo": "orchestrate",
-        "rev": "bcab9848af797d07683011bfb9269a7e838e79cb",
+        "rev": "bcabf33a3224847ea3d0410272c8064963cc0af1",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "orchestrate",
-        "rev": "bcab9848af797d07683011bfb9269a7e838e79cb",
+        "rev": "bcabf33a3224847ea3d0410272c8064963cc0af1",
         "type": "github"
       }
     },

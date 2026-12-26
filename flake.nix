@@ -275,7 +275,7 @@
     # Orchestrate Nexus — per-user path-reservation Nexus. Its executable owns
     # the default fresh Sema store and its ordinary/meta XDG sockets; Home
     # supplies lifecycle and client socket bindings without a bootstrap frame.
-    orchestrate.url = "github:LiGoldragon/orchestrate/bcab9848af797d07683011bfb9269a7e838e79cb";
+    orchestrate.url = "github:LiGoldragon/orchestrate/bcabf33a3224847ea3d0410272c8064963cc0af1";
     orchestrate.inputs.nixpkgs.follows = "nixpkgs";
 
     # Message — its message-mcp-send is the send server each Flow Nexus

@@ -25,25 +25,14 @@ let
   snapshot = pkgs.writeShellScriptBin "orchestrate-locks" ''
     exec ${pkgs.python3}/bin/python3 ${./snapshot.py} ${profile}/bin/orchestrate
   '';
-  requireSeed = pkgs.writeShellScript "orchestrate-require-seed" ''
-    seed=${lib.escapeShellArg cfg.deploymentFile}
-    if ! test -f "$seed" || ! test -s "$seed"; then
-      printf '%s\n' "Orchestrate deployment seed is missing or empty: $seed" >&2
-      exit 1
-    fi
-  '';
-  translator = pkgs.writeShellScript "orchestrate-deployed-translator" ''
-    set -eu
-    seed="$(${pkgs.coreutils}/bin/cat -- ${lib.escapeShellArg cfg.deploymentFile})"
-    exec ${cfg.translatorPackage}/bin/orchestrate-translator "$seed"
-  '';
   start = pkgs.writeShellScript "orchestrate-start-pair" ''
     set -eu
     : "''${RUNTIME_DIRECTORY:?}" "''${STATE_DIRECTORY:?}"
     ${import ../../../../lib/datom-string-shell.nix}
     exec ${cfg.translatorPackage}/bin/orchestrate-pair \
       "{ ${cfg.place} $(datom_string "$RUNTIME_DIRECTORY") $(datom_string "$STATE_DIRECTORY") }" \
-      ${cfg.nexusPackage}/bin/orchestrate-nexus ${translator} \
+      ${cfg.nexusPackage}/bin/orchestrate-nexus \
+      ${cfg.translatorPackage}/bin/orchestrate-translator \
       ${toString cfg.launch.deadlineMilliseconds} \
       ${toString cfg.launch.frameCapacityBytes} \
       ${toString cfg.launch.retryMilliseconds} \
@@ -82,10 +71,6 @@ in
       type = lib.types.strMatching "[a-zA-Z0-9][a-zA-Z0-9_-]*(/[a-zA-Z0-9][a-zA-Z0-9_-]*)*";
       description = "A dedicated state directory relative to the user manager state root.";
     };
-    deploymentFile = lib.mkOption {
-      type = lib.types.strMatching "/.+";
-      description = "Absolute path to the declared first TextBudget datom; never an implicit default.";
-    };
     launch = {
       deadlineMilliseconds = lib.mkOption { type = positive; };
       frameCapacityBytes = lib.mkOption { type = positive; };
@@ -122,7 +107,6 @@ in
         RuntimeDirectory = "nexus/${cfg.place}";
         RuntimeDirectoryMode = "0700";
         RuntimeDirectoryPreserve = "no";
-        ExecStartPre = "${requireSeed}";
         ExecStart = "${start}";
         Restart = "on-failure";
         RestartSec = cfg.restart.delay;

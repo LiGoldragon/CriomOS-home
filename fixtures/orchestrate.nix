@@ -6,7 +6,6 @@ let
     place = "orchestrate-check";
     stateDirectory = "orchestrate-next/${place}";
     clientRuntimeDirectory = "/build/orchestrate-check-runtime";
-    deploymentFile = toString (pkgs.writeText "orchestrate-check-seed.datom" "{ 100000 64 }");
     nexusPackage = packages.orchestrate-nexus;
     translatorPackage = packages.orchestrate-translator;
     launch = {
