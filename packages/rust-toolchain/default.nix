@@ -1,6 +1,7 @@
 { inputs, pkgs, ... }:
 let
-  raw = (inputs.rust-overlay.lib.mkRustBin { } pkgs).stable."1.97.1".minimal.override {
+  release = builtins.fromJSON (builtins.readFile ./toolchain.json);
+  raw = (inputs.rust-overlay.lib.mkRustBin { } pkgs).stable.${release.version}.minimal.override {
     extensions = [
       "rust-src"
       "rust-analyzer"

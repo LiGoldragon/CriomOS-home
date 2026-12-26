@@ -22,7 +22,7 @@ let
   anthropicModels = lib.importJSON ../../../../lib/anthropic-models.json;
   pi = pkgs.callPackage ../../../../packages/pi { };
   pi-criomos = pkgs.callPackage ../../../../packages/pi-criomos { };
-  pi-linkup = pkgs.callPackage ../../../../packages/pi-linkup { inherit inputs; };
+  pi-linkup = pkgs.callPackage ../../../../packages/pi-linkup { };
   pi-subagents = pkgs.callPackage ../../../../packages/pi-subagents {
     inherit inputs;
   };

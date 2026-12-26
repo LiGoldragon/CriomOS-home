@@ -1,13 +1,13 @@
 {
-  "version": "1.4.318",
+  "version": "1.4.323",
   "targets": {
     "x86_64-linux": {
       "debArchitecture": "amd64",
-      "hash": "sha256-9LiYsm9c4b8WAlWhWFDskEX1wJvpRF6d5EDSaJ10TSk="
+      "hash": "sha256-6bnbND9VJd910k/CMmt+P3a30f8hfo51FCW2gbT2SWg="
     },
     "aarch64-linux": {
       "debArchitecture": "arm64",
-      "hash": "sha256-aM1DGVyPmlFnYdOGvVkXhCvKTPJcDfuKMc3je4b2LLI="
+      "hash": "sha256-TgNviTQrfEApwC+kA95GkvaaQe1uPwY8IyGqOQ+GZZg="
     }
   }
 }

@@ -6,16 +6,17 @@ let
     stdenv
     fetchurl
     ;
-  version = "0.27.12";
+  release = builtins.fromJSON (builtins.readFile ./release.json);
+  inherit (release) version;
   asset =
     {
       x86_64-linux = {
         name = "x64";
-        hash = "sha256-R5uicXyqLad+Lhiwo9YfQldHzl+mh7JBN4Qr1VV09m0=";
+        hash = release.hashes.x64;
       };
       aarch64-linux = {
         name = "arm64";
-        hash = "sha256-5gP6u+lFk4v06fwvAuwEEs9wZlhZ/+PKAUwiHIKqEBk=";
+        hash = release.hashes.arm64;
       };
     }
     .${stdenv.hostPlatform.system}

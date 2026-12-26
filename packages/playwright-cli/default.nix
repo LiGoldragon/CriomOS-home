@@ -1,12 +1,16 @@
 { pkgs, ... }:
 
+let
+  source = builtins.fromJSON (builtins.readFile ./package.json);
+  release = builtins.fromJSON (builtins.readFile ./release.json);
+in
 pkgs.buildNpmPackage {
   pname = "playwright-cli";
-  version = "0.1.13";
+  version = source.dependencies."@playwright/cli";
 
   src = ./.;
 
-  npmDepsHash = "sha256-xt6b4YEDBy2iygBDrF4nftuJW7+oOJy7T+KYVjpR9eo=";
+  inherit (release) npmDepsHash;
 
   PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
 

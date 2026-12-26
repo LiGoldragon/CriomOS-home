@@ -26,7 +26,7 @@ let
       ]);
   venv = pythonSet.mkVirtualEnv "criomos-llm-anthropic-environment" workspace.deps.default;
 in
-pkgs.runCommand "llm-anthropic-0.38-0.31" {
+pkgs.runCommand "llm-anthropic-${pythonSet.llm.version}-${pythonSet.llm-anthropic.version}" {
   meta.mainProgram = "llm";
 } (''
   mkdir -p "$out/bin"

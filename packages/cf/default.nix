@@ -5,13 +5,17 @@
 # unofficial tool. The wrapper reads CLOUDFLARE_API_TOKEN from gopass at
 # cloudflare.com/api-token when cf runs, unless the caller set it; the
 # token reaches cf's process alone, never the shell.
+let
+  source = builtins.fromJSON (builtins.readFile ./package.json);
+  release = builtins.fromJSON (builtins.readFile ./release.json);
+in
 pkgs.buildNpmPackage {
   pname = "cf";
-  version = "1.0.0-beta.28";
+  version = source.dependencies."cf";
 
   src = ./.;
 
-  npmDepsHash = "sha256-f/RkmoO1gpiDcgI75n6AuKFgSCnW2yVFSYVTN2rOP14=";
+  inherit (release) npmDepsHash;
 
   nodejs = pkgs.nodejs_24;
 

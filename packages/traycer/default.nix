@@ -4,11 +4,12 @@ let
   inherit (pkgs) lib;
 
   pname = "traycer";
-  version = "1.1.4";
+  release = builtins.fromJSON (builtins.readFile ./release.json);
+  inherit (release) version;
 
   src = pkgs.fetchurl {
     url = "https://github.com/traycerai/traycer/releases/download/desktop-v${version}/traycer-desktop-linux-x86_64.AppImage";
-    hash = "sha256-8vi/E3MYKh5vDRG9vh7AKKNfNI7VZHlqbqJO6jXP5Yc=";
+    inherit (release) hash;
   };
 
   rawAppimageContents = pkgs.appimageTools.extractType2 {

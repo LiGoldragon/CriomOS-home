@@ -5,7 +5,7 @@
     nixpkgs.url = "github:LiGoldragon/nixpkgs?ref=main";
 
     # Browser automation packages only; independent of the Home package set.
-    browser-tools-nixpkgs.url = "github:NixOS/nixpkgs/4d32be5ef474bfdd57d7074c70e61e1f029b62af";
+    browser-tools-nixpkgs.url = "github:NixOS/nixpkgs/cdaea047fcab9e534ffff5011e32872ec500665d";
 
     blueprint.url = "github:numtide/blueprint";
     blueprint.inputs.nixpkgs.follows = "nixpkgs";
@@ -15,7 +15,7 @@
     rust-overlay.url = "github:oxalica/rust-overlay";
     rust-overlay.inputs.nixpkgs.follows = "nixpkgs";
     # Buzz Desktop uses the release toolchain, independently of Buzz core.
-    buzz-desktop-rust.url = "github:oxalica/rust-overlay/f88aa8dea8f4136a0897fd7baddb3a07481f29f6";
+    buzz-desktop-rust.url = "github:oxalica/rust-overlay/cd348bd66904e06aa4b086710f02488146d47b65";
     buzz-desktop-rust.inputs.nixpkgs.follows = "nixpkgs";
 
     home-manager.url = "github:nix-community/home-manager";
@@ -96,7 +96,7 @@
     noctalia.inputs.nixpkgs.follows = "nixpkgs";
 
     # Styling.
-    stylix.url = "github:danth/stylix";
+    stylix.url = "github:nix-community/stylix";
     stylix.inputs.nixpkgs.follows = "nixpkgs";
 
     # `substack` CLI — its own flake, exposes packages.<system>.default.
@@ -232,7 +232,7 @@
     # v0.9.5: the plain Herdr client and candidate server share this pin.
     herdr.url = "github:herdrdev/herdr/2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01";
     # Upstream's first catalog and mandatory-thinking support for Claude 5.6.
-    hermes-agent.url = "github:NousResearch/hermes-agent/f586bcb245c065c38a43ff0b07d37b9b53a024ce";
+    hermes-agent.url = "github:NousResearch/hermes-agent/4f19896848cf7d09d934ec99c12f1c2e6c7de6ec";
     # The Herdr 0.8.2 the Flow v0670 place pins, with its own lock, and
     # patches for its own server and PATH (modules/home/profiles/min/flow-0670.nix).
     # The input keeps its herdr-0609 name: renaming it would move its lock node.
@@ -282,18 +282,8 @@
     # version is configured with (flow-nexus-place.nix).
     message.url = "github:LiGoldragon/message";
 
-    # Pi extension packages. Kept as flake inputs so source revisions and
-    # content hashes live in flake.lock, not in package Nix code.
-    pi-linkup-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/@aliou/pi-linkup/-/pi-linkup-0.11.0.tgz";
-      flake = false;
-    };
-    pi-utils-ui-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/@aliou/pi-utils-ui/-/pi-utils-ui-0.5.0.tgz";
-      flake = false;
-    };
+    # Pi extensions packaged directly from a single source. Extensions with
+    # dependency graphs use their own npm locks in packages/.
     # Maintained reliability fork. Its ledger records the retained local
     # acceptance behavior and validation witnesses.
     pi-subagents-src = {
@@ -307,7 +297,7 @@
     };
     pi-ultra-subagents-typebox-src = {
       type = "file";
-      url = "https://registry.npmjs.org/typebox/-/typebox-1.1.38.tgz";
+      url = "https://registry.npmjs.org/typebox/-/typebox-1.4.12.tgz";
       flake = false;
     };
     pi-continue-src = {
@@ -317,109 +307,9 @@
     };
     pi-session-namer.url = "github:LiGoldragon/pi-session-namer";
     pi-session-namer.inputs.nixpkgs.follows = "nixpkgs";
-    pi-web-access-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/pi-web-access/-/pi-web-access-0.13.0.tgz";
-      flake = false;
-    };
-    pi-web-access-mixmark-io-domino-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/@mixmark-io/domino/-/domino-2.2.0.tgz";
-      flake = false;
-    };
-    pi-web-access-mozilla-readability-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/@mozilla/readability/-/readability-0.6.0.tgz";
-      flake = false;
-    };
-    pi-web-access-boolbase-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/boolbase/-/boolbase-1.0.0.tgz";
-      flake = false;
-    };
-    pi-web-access-css-select-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/css-select/-/css-select-5.2.2.tgz";
-      flake = false;
-    };
-    pi-web-access-css-what-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/css-what/-/css-what-6.2.2.tgz";
-      flake = false;
-    };
-    pi-web-access-cssom-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/cssom/-/cssom-0.5.0.tgz";
-      flake = false;
-    };
-    pi-web-access-dom-serializer-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/dom-serializer/-/dom-serializer-2.0.0.tgz";
-      flake = false;
-    };
-    pi-web-access-domelementtype-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/domelementtype/-/domelementtype-2.3.0.tgz";
-      flake = false;
-    };
-    pi-web-access-domhandler-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/domhandler/-/domhandler-5.0.3.tgz";
-      flake = false;
-    };
-    pi-web-access-domutils-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/domutils/-/domutils-3.2.2.tgz";
-      flake = false;
-    };
-    pi-web-access-entities-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/entities/-/entities-4.5.0.tgz";
-      flake = false;
-    };
-    pi-web-access-html-escaper-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/html-escaper/-/html-escaper-3.0.3.tgz";
-      flake = false;
-    };
     pi-web-access-htmlparser2-src = {
       type = "file";
       url = "https://registry.npmjs.org/htmlparser2/-/htmlparser2-9.1.0.tgz";
-      flake = false;
-    };
-    pi-web-access-linkedom-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/linkedom/-/linkedom-0.16.11.tgz";
-      flake = false;
-    };
-    pi-web-access-nth-check-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/nth-check/-/nth-check-2.1.1.tgz";
-      flake = false;
-    };
-    pi-web-access-p-limit-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/p-limit/-/p-limit-6.2.0.tgz";
-      flake = false;
-    };
-    pi-web-access-turndown-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/turndown/-/turndown-7.2.4.tgz";
-      flake = false;
-    };
-    pi-web-access-uhyphen-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/uhyphen/-/uhyphen-0.2.0.tgz";
-      flake = false;
-    };
-    pi-web-access-unpdf-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/unpdf/-/unpdf-1.6.2.tgz";
-      flake = false;
-    };
-    pi-web-access-yocto-queue-src = {
-      type = "file";
-      url = "https://registry.npmjs.org/yocto-queue/-/yocto-queue-1.2.2.tgz";
       flake = false;
     };
 
