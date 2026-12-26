@@ -186,6 +186,13 @@
     # Home overrides none of its inputs.
     flow-nexus.url = "github:LiGoldragon/flow/3cdd797bad044c8e36a803391f512ca2024f05f1";
 
+    # Energy in a place of its own (modules/home/profiles/min/energy-nexus.nix).
+    # ethos-zero is its gate's alone.
+    energy = {
+      url = "github:LiGoldragon/energy-nexus/3b24f13eed1e1940bbf5d894b44a2caeb8436a59";
+      inputs.ethos-zero.follows = "";
+    };
+
     # The build base: its Rust toolchain is the real Cargo a host carries for
     # iteration (modules/home/profiles/min/rust-iteration.nix), the one the
     # Nix builds compile with. Home overrides none of its inputs.

@@ -1,41 +1,9 @@
-# The Energy Nexus at its place (vision:nexus-v1, "A Nexus starts in its
-# place"; vision:energy-nexus-v1). Its two processes are two units, each
-# started with the place's name and its two directories:
-# - energy-nexus, the daemon: energy.sock and energy-meta.sock in
-#   $XDG_RUNTIME_DIR/nexus/<place>/, its memory energy.rkyv in
-#   $XDG_STATE_HOME/nexus/<place>/.
-# - energy-translator, the translator, its own process: energy-translator.sock,
-#   energy-meta-translator.sock and energy-emission.sock. It keeps no Memory;
-#   the daemon supplies the provider settings on each emission.
-# Each process sends READY=1 once its sockets listen, so each unit is
-# Type=notify. Energy reads a provider on events, never on an interval; one
-# of them is a turn ending, from the Flow Nexus at the same place, which the
-# daemon subscribes to through the translator. So the order is Flow, then
-# the translator, then the daemon:
-# - the translator wants Flow's unit and is ordered after it, and is not
-#   bound to it: Energy keeps running when Flow stops, and the translator
-#   subscribes again when Flow's socket is moved to its name at the place
-#   (inotify IN_MOVED_TO, which Flow does only once the socket listens;
-#   never a timer), as Curriculum is wanted by Flow and reconnected to when
-#   it returns;
-# - the daemon is ordered after the translator, bound to it and wanted by
-#   it: it starts once the translator serves, and holds Flow's turn ends
-#   open through it across Flow going and coming back. The first opening
-#   is the daemon's first reading.
-#
-# The place is shared with every other Nexus at it and declared by
-# nexus-places.nix, so neither unit names a RuntimeDirectory or
-# StateDirectory, and both are ordered after the unit that makes the place.
-# The Energy processes never make the place: one whose place is absent does
-# not start. Stopped, each removes its own sockets and nothing else.
-#
-# The clients are on PATH: energy-nexus, energy-nexus-meta and energy-pace,
-# each taking the datom and nothing else (vision:nexus-v1): `energy-nexus
-# '<query>'`, `energy-pace [Claude|Codex]`. Their place is read from
-# ~/.config/nexus/energy-nexus.datom, `{ <place> }`, declared here; no place
-# is typed. Energy's configuration (thresholds, Codex executable, Claude
-# credentials, reminders and targets) is kept in the daemon's Memory and set
-# through energy-nexus-meta.
+# The Energy Nexus and its translator: two units in one place, the directory
+# where each program finds everything by its name (the energy-nexus README).
+# Neither takes an argument. The two first files, the settings and the programs
+# the translator calls, are declared here; `energy-compile`, run once in the
+# place, makes from them what the two programs read. A person speaks to it with
+# `say <socket> <datom>`.
 {
   config,
   inputs,
@@ -46,24 +14,22 @@
 }:
 let
   cfg = config.criomosHome.energyNexus;
-  places = config.criomosHome.nexusPlaces;
-  flow = lib.optional (cfg.flowUnit != null) "${cfg.flowUnit}.service";
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
-  package = inputs.energy-nexus.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  # The place's name and its two directories, as each process takes them.
-  placeArguments = "${cfg.place} %t/nexus/${cfg.place} %S/nexus/${cfg.place}";
-  # The commands a person runs; the daemon and the translator run only as
-  # the units below.
-  clients = pkgs.runCommand "energy-nexus-clients" { } ''
+  package = inputs.energy.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # Where another program brings the same `say` with it, that one is taken.
+  say = lib.lowPrio (pkgs.callPackage ../../../../packages/say { });
+  tools = pkgs.runCommand "energy-nexus-tools" { } ''
     mkdir -p $out/bin
-    for client in energy-nexus energy-nexus-meta energy-pace; do
-      ln -s ${package}/bin/$client $out/bin/$client
-    done
+    ln -s ${package}/bin/energy-pace ${package}/bin/energy-compile $out/bin/
   '';
-  service = binary: {
-    Type = "notify";
+  service = binary: sockets: {
+    Type = "exec";
     UMask = "0077";
-    ExecStart = "${package}/bin/${binary} ${placeArguments}";
+    StateDirectory = "nexus/${cfg.place}";
+    StateDirectoryMode = "0700";
+    WorkingDirectory = "%S/nexus/${cfg.place}";
+    ExecStartPre = "${pkgs.coreutils}/bin/rm -f ${sockets}";
+    ExecStart = "${package}/bin/${binary}";
     Restart = "on-failure";
     RestartSec = "2s";
   };
@@ -76,75 +42,54 @@ in
     };
     place = lib.mkOption {
       type = lib.types.str;
-      default = "main";
-      description = "The place the Energy Nexus runs at; one of criomosHome.nexusPlaces.places.";
+      default = "energy";
+      description = "The name of its directory in $XDG_STATE_HOME/nexus.";
     };
     unit = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
       default = "energy-nexus";
-      description = "The daemon's unit.";
+      description = "The unit of the Nexus.";
     };
     translatorUnit = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
       default = "energy-translator";
-      description = "The translator's unit; the daemon's is bound to it.";
-    };
-    flowUnit = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      # No Flow runs at main since 0.60.7 was retired (oxlu, hz1u).
-      default = null;
-      description = "The unit of the Flow Nexus at this place, whose turn ends Energy reads on: the translator wants it and is ordered after it, and keeps running when it stops. Null when no Flow runs at the place.";
+      description = "The unit of the translator.";
     };
     package = lib.mkOption {
       type = lib.types.package;
       readOnly = true;
       default = package;
     };
-    clients = lib.mkOption {
-      type = lib.types.package;
-      readOnly = true;
-      default = clients;
-      description = "energy-nexus, energy-nexus-meta and energy-pace, on PATH.";
-    };
   };
 
   config = lib.mkIf (sizeAtLeast "Min" && cfg.enable) {
-    assertions = [
-      {
-        assertion = builtins.elem cfg.place places.places;
-        message = "criomosHome.energyNexus.place ${cfg.place} is not one of criomosHome.nexusPlaces.places.";
-      }
+    home.packages = [
+      say
+      tools
     ];
-    home.packages = [ clients ];
-    # The clients' configuration: the place they reach.
-    xdg.configFile."nexus/energy-nexus.datom".text = ''
-      { ${cfg.place} }
+    xdg.stateFile."nexus/${cfg.place}/matrix.datom".source = ./energy-matrix.datom;
+    # Codex, where Claude is asked and its credentials, Flow's socket, and how
+    # long a call waits.
+    xdg.stateFile."nexus/${cfg.place}/programs.datom".text = ''
+      { { ${config.home.profileDirectory}/bin/codex [ app-server ] }
+        { https://api.anthropic.com/api/oauth/usage ${config.home.homeDirectory}/.claude/.credentials.json }
+        ${config.xdg.stateHome}/nexus/next/flow/nexus
+        30000 }
     '';
     systemd.user.services.${cfg.translatorUnit} = {
-      Unit = {
-        Description = "Energy Nexus translator at ${cfg.place}";
-        After = [ places.unit ] ++ flow;
-        Wants = flow;
-      };
-      Service = service "energy-translator";
+      Unit.Description = "The translator of the Energy Nexus";
+      Service = service "energy-translator" "translator translator-meta tuning";
       Install.WantedBy = [ "default.target" ];
     };
     systemd.user.services.${cfg.unit} = {
       Unit = {
-        Description = "Energy Nexus daemon at ${cfg.place}";
-        After = [
-          places.unit
-          "${cfg.translatorUnit}.service"
-        ];
-        BindsTo = [ "${cfg.translatorUnit}.service" ];
+        Description = "The Energy Nexus";
+        After = [ "${cfg.translatorUnit}.service" ];
       };
-      Service = service "energy-nexus-daemon";
-      Install.WantedBy = [
-        "default.target"
-        "${cfg.translatorUnit}.service"
-      ];
+      Service = service "energy-nexus-daemon" "nexus nexus-meta";
+      Install.WantedBy = [ "default.target" ];
     };
   };
 }

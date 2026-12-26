@@ -1795,6 +1795,69 @@
         "type": "github"
       }
     },
+    "energy": {
+      "inputs": {
+        "base": "energy-base",
+        "ethos-zero": []
+      },
+      "locked": {
+        "lastModified": 1798271915,
+        "narHash": "sha256-exGNdThR7fX2oUBObBHYHSP0UjtqpNHDkml8LsLNYCI=",
+        "owner": "LiGoldragon",
+        "repo": "energy-nexus",
+        "rev": "3b24f13eed1e1940bbf5d894b44a2caeb8436a59",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LiGoldragon",
+        "repo": "energy-nexus",
+        "rev": "3b24f13eed1e1940bbf5d894b44a2caeb8436a59",
+        "type": "github"
+      }
+    },
+    "energy-base": {
+      "inputs": {
+        "fenix": "energy-fenix",
+        "nixpkgs": "energy-nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1796575197,
+        "narHash": "sha256-d84SgLtQrdfTATod8y3PWR0qA+ed9/qyfQmW3g+8XVM=",
+        "owner": "LiGoldragon",
+        "repo": "build-base",
+        "rev": "a019d3d7daedec5f799fbd11ec85b432a36eb15a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LiGoldragon",
+        "repo": "build-base",
+        "rev": "a019d3d7daedec5f799fbd11ec85b432a36eb15a",
+        "type": "github"
+      }
+    },
+    "energy-fenix": {
+      "inputs": {
+        "nixpkgs": [
+          "energy",
+          "base",
+          "nixpkgs"
+        ],
+        "rust-analyzer-src": "energy-rust-analyzer-src"
+      },
+      "locked": {
+        "lastModified": 1794142885,
+        "narHash": "sha256-xWFSr7q8IerDAVRk4W7/CgTmi05hMy2qjZ0z3VYpOVk=",
+        "owner": "nix-community",
+        "repo": "fenix",
+        "rev": "f7d416b5073152c7f2e4de1a28d1a4330dd30a26",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "fenix",
+        "type": "github"
+      }
+    },
     "energy-nexus": {
       "inputs": {
         "base": "base_8"
@@ -1811,6 +1874,38 @@
         "owner": "LiGoldragon",
         "repo": "energy-nexus",
         "rev": "8a358e1cb17cbdeb0dc26d776568e552542735bc",
+        "type": "github"
+      }
+    },
+    "energy-nixpkgs": {
+      "locked": {
+        "lastModified": 1786599213,
+        "narHash": "sha256-yNJd40f11EzXBjSByCB7IPpeFFAdeoSKKM67dGkfFoU=",
+        "owner": "LiGoldragon",
+        "repo": "nixpkgs",
+        "rev": "0e251e24a4f24e036a084b6b4b2d2491af4167f4",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LiGoldragon",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "energy-rust-analyzer-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794096810,
+        "narHash": "sha256-dWC+YtMX+cwH3e9ndiFB77ijTsKtO5I2OxfcvUY4j3k=",
+        "owner": "rust-lang",
+        "repo": "rust-analyzer",
+        "rev": "03ae6be57aa063bb373f69eead3b8e15168a45d2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "rust-lang",
+        "ref": "nightly",
+        "repo": "rust-analyzer",
         "type": "github"
       }
     },
@@ -5191,6 +5286,7 @@
         "curriculum-0670-psyche": "curriculum-0670-psyche",
         "curriculum-main": "curriculum-main",
         "curriculum-source": "curriculum-source",
+        "energy": "energy",
         "energy-nexus": "energy-nexus",
         "field-clj": "field-clj",
         "field-luna-research-source": "field-luna-research-source",
