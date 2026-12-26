@@ -108,7 +108,7 @@ assert lib.hasSuffix "${data.curriculum.selector}" curriculum.environment.CURRIC
 assert curriculum.environment.CURRICULUM_B_REFRESH_SHA == data.curriculum.selectorSha256;
 assert data.curriculum.trackMain;
 assert curriculum.environment.CURRICULUM_B_TRACK_MAIN == builtins.toJSON data.curriculum.trackMain;
-assert builtins.head curriculum.command == "${curriculum.package}/bin/curriculum-pair";
+assert lib.hasSuffix "-launch-curriculum-main-pair" (builtins.head curriculum.command);
 assert lib.elem "${curriculum.package}/bin/curriculum-translator" curriculum.command;
 assert curriculum.contextEnvironment == {
   CURRICULUM_CONTEXT_LAYOUT = toString data.curriculum.pair.contextLayout;

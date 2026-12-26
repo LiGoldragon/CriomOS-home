@@ -1,6 +1,6 @@
 {
-  "unit": "codex-harness-pair-070",
-  "version": "0.7.0",
+  "unit": "codex-harness-pair-080",
+  "version": "0.8.0",
   "component": "codex-harness",
   "launcher": "codex-harness-pair",
   "metaClient": "codex-harness-meta",

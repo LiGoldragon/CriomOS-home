@@ -45,11 +45,13 @@
       "text"
     ],
     "pair": {
-      "stateSubdirectory": "curriculum-0.4.5",
+      "stateSubdirectory": "curriculum-0.7.0",
       "matrixFile": "curriculum.matrix",
       "deploymentFile": "curriculum.deployment",
       "deploymentCompiler": "curriculum-compile-deployment",
       "authoredFrontMatter": "reference/front-matter.datom",
+      "authoredKinds": "reference/kinds.datom",
+      "authoredLegacyHarnessVisibility": "reference/legacy-harness-visibility.datom",
       "frontMatterFile": "curriculum-front-matter.datom",
       "contextLayout": 2,
       "frameDeadlineMilliseconds": 10000,
@@ -58,7 +60,7 @@
       "textNodeLimit": 1048576,
       "textDepthLimit": 64
     },
-    "rolesInput": "curriculum-0670",
+    "rolesInput": "curriculum-main",
     "rolesFile": "roles.datom",
     "executionHome": "home",
     "contextDirectory": "context",

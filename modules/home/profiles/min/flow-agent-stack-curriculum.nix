@@ -27,19 +27,30 @@ let
     "#!${pkgs.python3.interpreter} -I\n" + builtins.readFile ./flow-agent-stack-curriculum-refresh.py
   );
   authoredFrontMatter = source.outPath + "/${pair.authoredFrontMatter}";
-  settings = pkgs.writeText "curriculum-main-settings.datom" ''
-    [
-      PsycheRepository.«${instance.psychesRepository}»
-      MindContext.«${instance.mindContext}»
-      FieldContext.«${instance.fieldContext}»
-      RefreshProgram.«${instance.refreshProgram}»
-      RecordsDirectory.«${instance.recordsDirectory}»
-      RolesFile.Some.«${instance.rolesFile}»
-      ${builtins.readFile authoredFrontMatter}
-    ]
+  authoredKinds = source.outPath + "/${pair.authoredKinds}";
+  authoredLegacyHarnessVisibility = source.outPath + "/${pair.authoredLegacyHarnessVisibility}";
+  datomString = import ../../../../lib/datom-string-shell.nix;
+  launch = pkgs.writeShellScript "launch-curriculum-main-pair" ''
+    set -eu
+    ${datomString}
+    runtime=$1
+    state=$2
+    shift 2
+    exec ${package}/bin/curriculum-pair "{ ${data.place} $(datom_string "$runtime") $(datom_string "$state") }" "$@"
   '';
   deployment = pkgs.runCommand pair.deploymentFile { } ''
-    ${lib.getExe' package pair.deploymentCompiler} < ${settings} > "$out"
+    ${datomString}
+    {
+      printf '[\n'
+      printf 'PsycheRepository.%s\n' "$(datom_string ${q instance.psychesRepository})"
+      printf 'MindContext.%s\n' "$(datom_string ${q instance.mindContext})"
+      printf 'FieldContext.%s\n' "$(datom_string ${q instance.fieldContext})"
+      printf 'RefreshProgram.%s\n' "$(datom_string ${q instance.refreshProgram})"
+      printf 'RecordsDirectory.%s\n' "$(datom_string ${q instance.recordsDirectory})"
+      printf 'RolesFile.Some.%s\n' "$(datom_string ${q instance.rolesFile})"
+      ${core}/cat ${authoredFrontMatter} ${authoredKinds} ${authoredLegacyHarnessVisibility}
+      printf '\n]\n'
+    } | ${lib.getExe' package pair.deploymentCompiler} > "$out"
   '';
   core = "${pkgs.coreutils}/bin";
   q = lib.escapeShellArg;
@@ -69,8 +80,9 @@ let
   instance = {
     inherit package;
     command = [
-      "${package}/bin/curriculum-pair"
-      (builtins.toJSON "{ ${data.place} ${pairRuntime} ${pairState} }")
+      "${launch}"
+      (builtins.toJSON pairRuntime)
+      (builtins.toJSON pairState)
       "${package}/bin/curriculum-nexus"
       "${package}/bin/curriculum-translator"
       (toString pair.frameDeadlineMilliseconds)

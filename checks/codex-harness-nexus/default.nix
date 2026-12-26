@@ -55,10 +55,11 @@ let
     };
     criomosHome.codexPlain.enable = false;
   };
-  unit = "codex-harness-pair-070";
+  unit = "codex-harness-pair-080";
   legacyUnits = [
     "codex-harness-nexus-040"
     "codex-harness-translator-040"
+    "codex-harness-pair-070"
     "codex-reviewed-hook-approval"
   ];
   legacyActivations = [
@@ -73,6 +74,7 @@ let
   starts = lib.toList service.Service.ExecStart;
   postStarts = lib.toList service.Service.ExecStartPost;
   configure = lib.head (lib.splitString " " (lib.head postStarts));
+  launch = lib.head (lib.splitString " " (lib.head starts));
   cliPath = "${cli}/bin";
 in
 assert !(disabled.systemd.user.services ? ${unit});
@@ -90,7 +92,6 @@ assert service.Service.UMask == "0077";
 assert service.Service.Restart == "on-failure";
 assert lib.length starts == 1;
 assert lib.length postStarts == 1;
-assert lib.hasPrefix "${pair}/bin/codex-harness-pair " (lib.head starts);
 assert custom.systemd.user.services.${unit}.Service.RestartSec == "4s";
 assert custom.systemd.user.services.${unit}.Service.TimeoutStartSec == "15s";
 assert custom.xdg.configFile."nexus/codex-harness.datom".text == "{ trial }\n";
@@ -102,6 +103,9 @@ pkgs.runCommand "codex-harness-pair-deployment-contract" { } ''
     test -x ${cliPath}/"$executable"
   done
   test -x ${configure}
+  test -x ${launch}
+  grep -F 'exec ${pair}/bin/codex-harness-pair' ${launch}
+  grep -F 'datom_string "$1"' ${launch}
   grep -F '${cliPath}/codex-harness-meta' ${configure}
   grep -F 'codex-harness-meta-translator.sock' ${configure}
   grep -F 'codex-harness-translator.sock' ${configure}

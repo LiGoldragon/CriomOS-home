@@ -59,7 +59,7 @@
     curriculum-source.url = "github:LiGoldragon/Curriculum";
 
     # Stable Flow's private Curriculum; pinned independently of the shared service.
-    curriculum-main.url = "github:LiGoldragon/Curriculum/8ba1f1eeef5e08457bcac579ee9caa02c703def8";
+    curriculum-main.url = "github:LiGoldragon/Curriculum/a19fc517a444637493416b4d580645b274e9ddcb";
 
     # Field monitoring script sources (modules/home/profiles/min/field-monitoring.nix).
     # core-checkup is pinned to the revision the hand-made unit ran; the Field
@@ -122,7 +122,7 @@
     harness.url = "github:LiGoldragon/harness";
     harness.inputs.nixpkgs.follows = "nixpkgs";
 
-    codex-harness-nexus.url = "github:LiGoldragon/codex-harness-nexus";
+    codex-harness-nexus.url = "github:LiGoldragon/codex-harness-nexus/27962cd4114514a8271a48d54f88b83b9cedc010";
 
     # The book commands (modules/home/profiles/min/book-tools.nix), from
     # makeshift-tools main. It follows no Home input: its commands run on
@@ -184,7 +184,7 @@
     # The Flow Nexus through the translator, at next
     # (modules/home/profiles/min/flow-nexus.nix). It builds with its own pins:
     # Home overrides none of its inputs.
-    flow-nexus.url = "github:LiGoldragon/flow/cc29e6e589af894f566698e80c062272e72f951c";
+    flow-nexus.url = "github:LiGoldragon/flow/48944f961f1b86a431124c78fe308f2459540f24";
 
     # The build base: its Rust toolchain is the real Cargo a host carries for
     # iteration (modules/home/profiles/min/rust-iteration.nix), the one the

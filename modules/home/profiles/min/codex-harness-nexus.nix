@@ -19,23 +19,30 @@ let
   meta = lib.getExe' cli data.metaClient;
   runtime = "%t/nexus/${cfg.place}";
   state = "%S/nexus/${cfg.place}";
-  text = value: "«${value}»";
-  paths = values: "[ ${lib.concatMapStringsSep " " text values} ]";
-  place = lib.escapeShellArg "{ ${text cfg.place} ${text runtime} ${text state} }";
+  datomString = import ../../../../lib/datom-string-shell.nix;
+  launch = pkgs.writeShellScript "launch-codex-harness-pair" ''
+    set -eu
+    ${datomString}
+    exec ${launcher} "{ ${cfg.place} $(datom_string "$1") $(datom_string "$2") }"
+  '';
   socket = suffix: "${data.component}${suffix}.sock";
   publicSocket = socket "";
   configurationSockets = map socket data.configurationSocketSuffixes;
   sockets = configurationSockets ++ [ publicSocket ];
   readiness = "${lib.getExe pkgs.python3} ${../../../../lib/codex-harness-deployment/socket-readiness.py}";
-  settings = [
-    "Configure.FlowsRoot.${text cfg.flowsRoot}"
-    "Configure.IdentityProducer.${text cfg.identityProducer}"
-    "Configure.SessionsDirectories.${paths cfg.sessionsDirectories}"
-    "Configure.ThreadDatabases.${paths cfg.threadDatabases}"
-    "Configure.SubscriberCapacity.${toString cfg.subscriberCapacity}"
-  ];
   configure = pkgs.writeShellScript "configure-codex-harness-pair" ''
     set -eu
+    ${datomString}
+    datom_paths() {
+      printf '['
+      if [ "$#" -gt 0 ]; then
+        for value; do
+          printf ' %s' "$(datom_string "$value")"
+        done
+        printf ' '
+      fi
+      printf ']'
+    }
     for socket in ${lib.escapeShellArgs configurationSockets}; do
       ${readiness} wait "$1/$socket"
     done
@@ -46,7 +53,11 @@ let
         *) printf '%s\n' "$1: $answer" >&2; exit 1 ;;
       esac
     }
-    ${lib.concatMapStringsSep "\n" (setting: "apply ${lib.escapeShellArg setting}") settings}
+    apply "Configure.FlowsRoot.$(datom_string ${lib.escapeShellArg cfg.flowsRoot})"
+    apply "Configure.IdentityProducer.$(datom_string ${lib.escapeShellArg cfg.identityProducer})"
+    apply "Configure.SessionsDirectories.$(datom_paths ${lib.escapeShellArgs cfg.sessionsDirectories})"
+    apply "Configure.ThreadDatabases.$(datom_paths ${lib.escapeShellArgs cfg.threadDatabases})"
+    apply "Configure.SubscriberCapacity.${toString cfg.subscriberCapacity}"
     ${readiness} wait "$1/${publicSocket}"
   '';
   absolutePath = lib.types.strMatching "/[^«»\n\r]*";
@@ -133,7 +144,7 @@ in
         ExecStartPre = "${readiness} clear ${
           lib.concatMapStringsSep " " (name: "${runtime}/${name}") sockets
         }";
-        ExecStart = "${launcher} ${place}";
+        ExecStart = "${launch} ${lib.escapeShellArgs [ runtime state ]}";
         ExecStartPost = "${configure} ${runtime}";
       };
       Install.WantedBy = [ "default.target" ];
