@@ -8,6 +8,7 @@ pkgs.runCommand "plannotator-cli-contract"
       plannotator
       pkgs.curl
       pkgs.gnugrep
+      pkgs.jq
     ];
   }
   ''
@@ -42,9 +43,15 @@ pkgs.runCommand "plannotator-cli-contract"
     status=$?
     set -e
     test "$status" -eq 1
-    expected='{"decision":"annotated","feedback":"Needs a CLI roundtrip"}'
-    test "$(cat "$TMPDIR/stdout")" = "$expected"
-    test "$(cat "$result")" = "$expected"
+    jq --exit-status --slurp --arg target "$document" --slurpfile saved "$result" '
+      length == 1 and . == $saved and
+      .[0] == {
+        decision: "annotated",
+        feedback: "Needs a CLI roundtrip",
+        annotationCount: 0,
+        target: $target
+      }
+    ' "$TMPDIR/stdout" >/dev/null
 
     plannotator --version >/dev/null
     plannotator annotate --help > "$TMPDIR/annotate-help"
