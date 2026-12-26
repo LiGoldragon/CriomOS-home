@@ -2,5 +2,6 @@
   "version": "1.0.205",
   "sha256": "54a486ed16a3f2a053fe7f5b98db4c1a59846a23e8cb9e49f9d1bd48830d51a2",
   "pname": "cxxbridge-cmd",
-  "url": "https://static.crates.io/crates/cxxbridge-cmd/cxxbridge-cmd-1.0.205.crate"
+  "url": "https://static.crates.io/crates/cxxbridge-cmd/cxxbridge-cmd-1.0.205.crate",
+  "installCheckParallelism": 1
 }

@@ -17,5 +17,10 @@ in
     cmakeFlags = (old.cmakeFlags or [ ]) ++ [
       (final.lib.cmakeFeature "INSTALLED_CXXBRIDGE" "${cxxbridge}/bin/cxxbridge")
     ];
+
+    # Keep every case and the suite's existing per-command deadlines.
+    preInstallCheck = (old.preInstallCheck or "") + ''
+      export CTEST_PARALLEL_LEVEL=${toString source.installCheckParallelism}
+    '';
   });
 }
