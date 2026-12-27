@@ -1,0 +1,16 @@
+--- a/src/shell/control_center/tabs/network_tab.cpp
++++ b/src/shell/control_center/tabs/network_tab.cpp
+@@ -414,7 +414,12 @@
+   if (m_secrets != nullptr) {
+     m_secrets->setRequestCallback([this](const NetworkSecretAgent::SecretRequest& request) {
+       showPasswordPrompt(request);
+-      PanelManager::instance().refresh();
++      auto& panels = PanelManager::instance();
++      if (panels.isOpenPanel("control-center")) {
++        panels.refresh();
++      } else {
++        panels.openPanel("control-center", PanelOpenRequest{.context = "network"});
++      }
+     });
+   }
+ }
