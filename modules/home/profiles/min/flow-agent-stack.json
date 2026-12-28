@@ -49,7 +49,7 @@
       "matrixFile": "curriculum.matrix",
       "deploymentFile": "curriculum.deployment",
       "deploymentCompiler": "curriculum-compile-deployment",
-      "authoredFrontMatter": "reference/front-matter.datom",
+      "authoredFrontMatter": "flow-agent-stack-curriculum-front-matter.datom",
       "frontMatterFile": "curriculum-front-matter.datom",
       "contextLayout": 2,
       "frameDeadlineMilliseconds": 10000,

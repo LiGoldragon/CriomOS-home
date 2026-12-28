@@ -26,7 +26,7 @@ let
   refresh = pkgs.writeScript "curriculum-pinned-refresh" (
     "#!${pkgs.python3.interpreter} -I\n" + builtins.readFile ./flow-agent-stack-curriculum-refresh.py
   );
-  authoredFrontMatter = source.outPath + "/${pair.authoredFrontMatter}";
+  authoredFrontMatter = ./. + "/${pair.authoredFrontMatter}";
   settings = pkgs.writeText "curriculum-main-settings.datom" ''
     [
       PsycheRepository.«${instance.psychesRepository}»

@@ -1,0 +1,23 @@
+FrontMatter.[
+  { description Continued AnyValue }
+  { domain SingleLine AnyValue }
+  { dependencies Continued AnyValue }
+  { exists SingleLine AnyValue }
+  { module SingleLine AnyValue }
+  { role SingleLine AnyValue }
+  { loadedBy SingleLine AnyValue }
+  { readFrom SingleLine AnyValue }
+  { visibility SingleLine OneOf.[ start skill ] }
+  { placement SingleLine OneOf.[ system user on-demand ] }
+  { user-only SingleLine OneOf.[ true false ] }
+  { disable-model-invocation SingleLine OneOf.[ true false ] }
+  { user-invocable SingleLine OneOf.[ true ] }
+  { type SingleLine AnyValue }
+  { name SingleLine AnyValue }
+  { edition SingleLine AnyValue }
+  { version SingleLine AnyValue }
+  { roles Continued AnyValue }
+  { status SingleLine AnyValue }
+  { domain-branch SingleLine AnyValue }
+  { except Continued AnyValue }
+]
