@@ -126,7 +126,7 @@
 
     # The book commands (modules/home/profiles/min/book-tools.nix), from
     # makeshift-tools main. It follows no Home input: its commands run on
-    # the babashka, Chromium and ethos-zero its own lock pins and its tests
+    # the babashka, Chromium and logos-zero its own lock pins and its tests
     # run against.
     makeshift-tools.url = "github:LiGoldragon/makeshift-tools";
 
@@ -558,7 +558,7 @@
           flow-heartbeat = checkPkgs.callPackage ./checks/flow-heartbeat { inherit inputs; };
           flow-agent-stack = checkPkgs.callPackage ./checks/flow-agent-stack { inherit inputs; };
           book-tools = checkPkgs.callPackage ./checks/book-tools { inherit inputs; };
-          ethos-zero-budget = checkPkgs.callPackage ./checks/ethos-zero-budget { inherit inputs; };
+          logos-zero-budget = checkPkgs.callPackage ./checks/logos-zero-budget { inherit inputs; };
           gws = checkPkgs.callPackage ./checks/gws { inherit inputs; };
           playwright-cli = checkPkgs.callPackage ./checks/playwright-cli { };
           plannotator = checkPkgs.callPackage ./checks/plannotator { };

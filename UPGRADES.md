@@ -1,5 +1,17 @@
 # Upgrades
 
+## Book tools 0.2.1, and Logos Zero's budget file
+
+The language Ethos is renamed Logos. The `makeshift-tools` input moves to
+edb37af (book tools 0.2.1), which reads the fence tag `logos`: a page that
+still says `ethos` is changed to `logos` before it is built again.
+
+`logos-zero-budget.nix` takes the place of `ethos-zero-budget.nix`: it writes
+`~/.config/nexus/logos-zero.datom` for Logos Zero 55.0.0, with the same three
+limits, and its options are `criomosHome.logosZero`.
+`~/.config/nexus/ethos-zero.datom` is written no more; the former generators,
+which read it, are run by nothing here.
+
 ## Listener 1.8.0
 
 The `listener` input moves from 1.6.0 (752e60e8) to 1.8.0 (7f8a5001). The

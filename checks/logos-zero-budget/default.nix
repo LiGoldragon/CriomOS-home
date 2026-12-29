@@ -1,4 +1,4 @@
-# Ethos Zero's budget file, ~/.config/nexus/ethos-zero.datom: `{ 4096 4096 4096 }`
+# Logos Zero's budget file, ~/.config/nexus/logos-zero.datom: `{ 4096 4096 4096 }`
 # from the JSON data, for an AgentStack user only; the limits are options with
 # no default, so other values are only data.
 { inputs, pkgs, ... }:
@@ -18,7 +18,7 @@ let
       };
       modules = [
         ../../modules/home/profiles/min/flow-agent-stack-enable.nix
-        ../../modules/home/profiles/min/ethos-zero-budget.nix
+        ../../modules/home/profiles/min/logos-zero-budget.nix
         {
           home = {
             username = "fixture";
@@ -29,23 +29,23 @@ let
       ]
       ++ extra;
     }).config;
-  production = [ ../../modules/home/profiles/min/ethos-zero-budget-production.nix ];
+  production = [ ../../modules/home/profiles/min/logos-zero-budget-production.nix ];
   stack = mkHome true production;
   basic = mkHome false production;
   other = mkHome true [
     {
-      criomosHome.ethosZero = {
+      criomosHome.logosZero = {
         requestNodes = 10;
         readerNodes = 20;
         maximumDepth = 3;
       };
     }
   ];
-  file = "nexus/ethos-zero.datom";
+  file = "nexus/logos-zero.datom";
 in
 assert stack.xdg.configFile.${file}.text == "{ 4096 4096 4096 }\n";
 assert other.xdg.configFile.${file}.text == "{ 10 20 3 }\n";
 assert !(basic.xdg.configFile ? ${file});
-pkgs.runCommand "ethos-zero-budget" { } ''
+pkgs.runCommand "logos-zero-budget" { } ''
   touch "$out"
 ''

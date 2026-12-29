@@ -2,7 +2,7 @@
 # ~/.local/bin, the one stable place a PATH holds to reach the bare names
 # (flow-current.nix), to the package makeshift-tools main builds, each
 # command running its packaged script with that flake's pinned babashka,
-# Chromium, tree-sitter, ethos-zero and grammars. They take the place of
+# Chromium, tree-sitter, logos-zero and grammars. They take the place of
 # the wrappers install-book-tools wrote there by hand, which activation
 # overwrites (62ae).
 {

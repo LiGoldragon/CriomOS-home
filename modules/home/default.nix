@@ -110,9 +110,9 @@ in
     ./profiles/min/flow-nexus.nix
     # The book commands from makeshift-tools main, in ~/.local/bin.
     ./profiles/min/book-tools.nix
-    # Ethos Zero's input limits, ~/.config/nexus/ethos-zero.datom (35.0.0 on).
-    ./profiles/min/ethos-zero-budget.nix
-    ./profiles/min/ethos-zero-budget-production.nix
+    # Logos Zero's input limits, ~/.config/nexus/logos-zero.datom (55.0.0 on).
+    ./profiles/min/logos-zero-budget.nix
+    ./profiles/min/logos-zero-budget-production.nix
     # Next Flow and next Message beside the stable pair, on their own
     # sockets and stores (the stable/next pattern, lib/stable-next-service.nix).
     ./profiles/min/flow-message-next.nix

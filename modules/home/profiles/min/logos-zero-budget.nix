@@ -1,9 +1,9 @@
-# Ethos Zero's input limits (from Ethos Zero 35.0.0): the ethos-zero CLI reads
-# its three limits at each run from ~/.config/nexus/ethos-zero.datom,
+# Logos Zero's input limits (from Logos Zero 55.0.0): the logos-zero CLI reads
+# its three limits at each run from ~/.config/nexus/logos-zero.datom,
 # `{ <request nodes> <reader nodes> <maximum depth> }`, and refuses without it.
 # Home seeds the file. The values are data, with no default here: they are
-# set in ethos-zero-budget-production.json (read by
-# ethos-zero-budget-production.nix), as Orchestrate's are.
+# set in logos-zero-budget-production.json (read by
+# logos-zero-budget-production.nix), as Orchestrate's are.
 {
   config,
   lib,
@@ -11,16 +11,16 @@
   ...
 }:
 let
-  cfg = config.criomosHome.ethosZero;
+  cfg = config.criomosHome.logosZero;
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   count = lib.types.ints.unsigned;
 in
 {
-  options.criomosHome.ethosZero = {
+  options.criomosHome.logosZero = {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = config.criomosHome.flowAgentStack.enable;
-      description = "Seed Ethos Zero's budget file for this user.";
+      description = "Seed Logos Zero's budget file for this user.";
     };
     requestNodes = lib.mkOption {
       type = count;
@@ -37,7 +37,7 @@ in
   };
 
   config = lib.mkIf (sizeAtLeast "Min" && cfg.enable) {
-    xdg.configFile."nexus/ethos-zero.datom".text = ''
+    xdg.configFile."nexus/logos-zero.datom".text = ''
       { ${toString cfg.requestNodes} ${toString cfg.readerNodes} ${toString cfg.maximumDepth} }
     '';
   };
