@@ -13,12 +13,7 @@ let
   noctaliaShell = pkgs.callPackage ../../../../packages/noctalia-audio-reconnect { inherit inputs; };
   listener = inputs.listener.packages.${pkgs.stdenv.hostPlatform.system}.default;
   presentation = builtins.fromJSON (builtins.readFile ./listener-presentation.json);
-  # What one account alone has in Noctalia's settings, by the account's name.
-  account =
-    (builtins.fromJSON (builtins.readFile ./noctalia-accounts.json)).${config.home.username} or {
-      declared = { };
-      modes = { };
-    };
+  lockscreen = builtins.fromJSON (builtins.readFile ./noctalia-lockscreen.json);
   listenerStream = request: pkgs.writeShellScript "listener-${lib.toLower request}-stream" ''
     while :; do
       ${listener}/bin/listener ${lib.escapeShellArg request} 2>/dev/null
@@ -42,6 +37,7 @@ lib.mkIf behavesAs.edge {
     package = noctaliaShell;
     systemd.enable = false;
     settings = {
+      inherit lockscreen;
       theme = {
         # Chroma is the sole light/dark authority.  Noctalia consumes its
         # portal-published external mode, retaining its wallpaper palette
@@ -112,12 +108,13 @@ lib.mkIf behavesAs.edge {
 
   # Noctalia overlays this mutable state file after the declarative config and
   # uses its enabled-plugin list while constructing the startup registry.
-  # Reconcile only those two authority boundaries, and what the account has of
-  # its own; wallpaper, palette, and other user state remain untouched.
+  # Keep the declared lock-screen policy authoritative in that overlay too;
+  # individual output layouts, wallpaper, and palette remain user state.
   home.activation.reconcileNoctaliaSettings = inputs.hexis.lib.mkManagedConfig {
     inherit lib pkgs hexis;
     file = "$HOME/.local/state/noctalia/settings.toml";
-    declared = lib.recursiveUpdate {
+    declared = {
+      inherit lockscreen;
       theme.mode = "external";
       notification = config.programs.noctalia.settings.notification;
       battery = config.programs.noctalia.settings.battery;
@@ -126,15 +123,16 @@ lib.mkIf behavesAs.edge {
         "criomos/solar-time"
         "criomos/active-network"
       ];
-    } account.declared;
+    };
     modes = {
+      "/lockscreen/show_session_buttons" = "always";
       "/theme/mode" = "always";
       "/notification/enable_daemon" = "always";
       "/notification/filter" = "always";
       "/battery/warning_threshold" = "always";
       "/battery/device" = "always";
       "/plugins/enabled" = "always";
-    } // account.modes;
+    };
   };
 
   home.activation.mergeNoctaliaPlugins = inputs.hexis.lib.mkManagedConfig {

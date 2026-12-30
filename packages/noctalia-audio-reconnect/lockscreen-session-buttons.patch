@@ -1,0 +1,42 @@
+--- a/src/config/config_types.h
++++ b/src/config/config_types.h
+@@ -534,6 +534,7 @@
+   bool fingerprint = true;
+   bool allowEmptyPassword = false;
+   bool blurredDesktop = false;
++  bool showSessionButtons = true;
+   float blurIntensity = 0.5F;
+   float tintIntensity = 0.3F;
+   std::string wallpaper;
+--- a/src/config/schema/config_schema.cpp
++++ b/src/config/schema/config_schema.cpp
+@@ -94,6 +94,7 @@
+         field(&LockscreenConfig::fingerprint, "fingerprint"),
+         field(&LockscreenConfig::allowEmptyPassword, "allow_empty_password"),
+         field(&LockscreenConfig::blurredDesktop, "blurred_desktop"),
++        field(&LockscreenConfig::showSessionButtons, "show_session_buttons"),
+         field(&LockscreenConfig::blurIntensity, "blur_intensity", kUnitRange),
+         field(&LockscreenConfig::tintIntensity, "tint_intensity", kUnitRange),
+         pathStringField(&LockscreenConfig::wallpaper, "wallpaper"),
+--- a/src/shell/lockscreen/lock_surface.cpp
++++ b/src/shell/lockscreen/lock_surface.cpp
+@@ -1574,12 +1574,15 @@
+   if (m_config == nullptr) {
+     return lockscreen_login_box::LoginBoxStyle{};
+   }
++  const auto& config = m_config->config();
++  lockscreen_login_box::LoginBoxStyle style;
+   if (const DesktopWidgetState* loginBox =
+-          lockscreen_login_box::findForOutput(m_config->config().lockscreenWidgets.widgets, m_outputKey);
++          lockscreen_login_box::findForOutput(config.lockscreenWidgets.widgets, m_outputKey);
+       loginBox != nullptr) {
+-    return lockscreen_login_box::resolveStyle(loginBox->settings);
+-  }
+-  return lockscreen_login_box::LoginBoxStyle{};
++    style = lockscreen_login_box::resolveStyle(loginBox->settings);
++  }
++  style.showSessionButtons = config.lockscreen.showSessionButtons && style.showSessionButtons;
++  return style;
+ }
+ 
+ bool LockSurface::isLoginBoxEnabled() const {

@@ -2,7 +2,6 @@
 let
   system = pkgs.stdenv.hostPlatform.system;
   hexisPackage = inputs.hexis.packages.${system}.default;
-  accounts = builtins.fromJSON (builtins.readFile ../../modules/home/profiles/min/noctalia-accounts.json);
   homeOf = username: inputs.home-manager.lib.homeManagerConfiguration {
     inherit pkgs;
     extraSpecialArgs = {
@@ -38,7 +37,8 @@ let
       }
     ];
   };
-  homeConfiguration = homeOf "noctalia-check";
+  accountNames = [ "noctalia-check" "noctalia-second-guest" ];
+  homeConfiguration = homeOf (builtins.head accountNames);
   reconcileOf = username:
     pkgs.writeShellScript "reconcile-noctalia-settings-${username}"
       (homeOf username).config.home.activation.reconcileNoctaliaSettings.data;
@@ -50,14 +50,13 @@ let
   noctaliaShell = homeConfiguration.config.programs.noctalia.package;
   noctaliaExecutable = pkgs.lib.getExe' noctaliaShell "noctalia";
   generatedConfig = pkgs.writeText "noctalia-settings-composition.toml" configToml;
-  activation = homeConfiguration.config.home.activation;
-  reconcileNoctaliaSettings =
-    if activation ? reconcileNoctaliaSettings then
-      activation.reconcileNoctaliaSettings.data
-    else
-      activation.reconcileNoctaliaThemeMode.data;
-  reconcileNoctaliaSettingsScript = pkgs.writeShellScript "reconcile-noctalia-settings" reconcileNoctaliaSettings;
 in
+assert pkgs.lib.assertMsg (
+  builtins.all (username: (homeOf username).config.programs.noctalia.settings.lockscreen.show_session_buttons == false)
+    accountNames
+  && parsedConfigToml.lockscreen.show_session_buttons == false
+  && !(parsedConfigToml ? lockscreen_widgets)
+) "every Home must declare the global lock-screen policy without naming an output";
 assert pkgs.lib.assertMsg (
   settings.theme.mode == "external"
 ) "Noctalia must consume Chroma's external light/dark mode";
@@ -133,7 +132,7 @@ pkgs.runCommand "noctalia-settings-composition" { nativeBuildInputs = [ noctalia
     state_home="$TMPDIR/noctalia-state-home"
     state_file="$state_home/.local/state/noctalia/settings.toml"
     mkdir -p "$(dirname "$state_file")"
-    cat >"$state_file" <<'EOF'
+    cat >"$TMPDIR/existing-outputs.toml" <<'EOF'
   [theme]
   mode = "auto"
 
@@ -143,63 +142,57 @@ pkgs.runCommand "noctalia-settings-composition" { nativeBuildInputs = [ noctalia
   [preserved]
   value = "user-state"
 
+  [lockscreen]
+  show_session_buttons = true
+  fingerprint = true
+
   [lockscreen_widgets.widget."lockscreen-login-box@eDP-1"]
   type = "login_box"
 
   [lockscreen_widgets.widget."lockscreen-login-box@eDP-1".settings]
   show_session_buttons = true
   show_weather = true
-  EOF
 
+  [lockscreen_widgets.widget."lockscreen-login-box@HDMI-A-2"]
+  type = "login_box"
+
+  [lockscreen_widgets.widget."lockscreen-login-box@HDMI-A-2".settings]
+  show_session_buttons = true
+  show_media = false
+  EOF
+    printf '[preserved]\nvalue = "user-state"\n' >"$TMPDIR/no-outputs.toml"
     export HOME="$state_home"
     export DRY_RUN_CMD=
     export VERBOSE_ARG=
-    ${reconcileNoctaliaSettingsScript}
 
-    ${pkgs.python3}/bin/python - "$state_file" <<'PY'
-  import pathlib
-  import sys
-  import tomllib
-
-  settings = tomllib.loads(pathlib.Path(sys.argv[1]).read_text())
-  assert settings["theme"]["mode"] == "external"
-  assert settings["plugins"]["enabled"] == [
-      "criomos/listener-level",
-      "criomos/solar-time",
-      "criomos/active-network",
-  ]
-  assert settings["preserved"]["value"] == "user-state"
-  login_box = settings["lockscreen_widgets"]["widget"]["lockscreen-login-box@eDP-1"]["settings"]
-  assert login_box == {"show_session_buttons": True, "show_weather": True}
-  PY
-
-    # An account's own settings reach its file, and nothing beside them changes.
     ${pkgs.lib.concatMapStringsSep "\n" (username: ''
-      cp "$state_file" "$TMPDIR/before.toml"
-      ${reconcileOf username}
-      ${pkgs.python3}/bin/python - "$TMPDIR/before.toml" "$state_file" ${pkgs.writeText "declared-${username}.json" (builtins.toJSON accounts.${username}.declared)} <<'PY'
-      import json
+      for before in "$TMPDIR"/{existing-outputs,no-outputs}.toml; do
+        cp "$before" "$state_file"
+        ${reconcileOf username}
+        ${pkgs.python3}/bin/python - "$before" "$state_file" <<'PY'
       import pathlib
       import sys
       import tomllib
 
       before, after = (tomllib.loads(pathlib.Path(path).read_text()) for path in sys.argv[1:3])
-
-      def merged(base, own):
-          if not isinstance(own, dict):
-              return own
-          return base | {key: merged(base.get(key, {}), value) for key, value in own.items()}
-
-      assert after == merged(before, json.loads(pathlib.Path(sys.argv[3]).read_text()))
+      assert after["lockscreen"] == before.get("lockscreen", {}) | {"show_session_buttons": False}
+      assert after.get("lockscreen_widgets") == before.get("lockscreen_widgets")
+      assert after["theme"]["mode"] == "external"
+      assert after["plugins"]["enabled"] == [
+          "criomos/listener-level",
+          "criomos/solar-time",
+          "criomos/active-network",
+      ]
+      assert after["preserved"] == before["preserved"]
       PY
-      cp "$TMPDIR/before.toml" "$state_file"
-    '') (builtins.attrNames accounts)}
+      done
+    '') accountNames}
 
     validation_output="$TMPDIR/noctalia-config-validation"
     ${noctaliaExecutable} config validate ${generatedConfig} >"$validation_output" 2>&1
     ${pkgs.coreutils}/bin/cat "$validation_output"
-    if ${pkgs.gnugrep}/bin/grep -E ':[[:space:]](idle\.|bar\.(widgets|main)\.|widget\.)[^:]*:[[:space:]]unknown setting' "$validation_output"; then
-      echo 'Noctalia validator reported an obsolete setting' >&2
+    if ${pkgs.gnugrep}/bin/grep -E ':[[:space:]](idle\.|bar\.(widgets|main)\.|widget\.|lockscreen\.)[^:]*:[[:space:]]unknown setting' "$validation_output"; then
+      echo 'Noctalia validator reported an unrecognized managed setting' >&2
       exit 1
     fi
     touch "$out"
