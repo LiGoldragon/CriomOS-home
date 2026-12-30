@@ -809,22 +809,6 @@
         "type": "github"
       }
     },
-    "core-checkup-source": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1797365470,
-        "narHash": "sha256-ewGU4LCKCLnuRA5qaZfEgmNosCvF2EKA1YwTJiyQEeM=",
-        "owner": "LiGoldragon",
-        "repo": "primary",
-        "rev": "db0268db783b85534aaec167cf7921d776a39b53",
-        "type": "github"
-      },
-      "original": {
-        "owner": "LiGoldragon",
-        "repo": "primary",
-        "type": "github"
-      }
-    },
     "crane": {
       "locked": {
         "lastModified": 1780532242,
@@ -2893,22 +2877,6 @@
       "original": {
         "owner": "LiGoldragon",
         "repo": "field",
-        "type": "github"
-      }
-    },
-    "field-monitoring-source": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1797365470,
-        "narHash": "sha256-ewGU4LCKCLnuRA5qaZfEgmNosCvF2EKA1YwTJiyQEeM=",
-        "owner": "LiGoldragon",
-        "repo": "primary",
-        "rev": "db0268db783b85534aaec167cf7921d776a39b53",
-        "type": "github"
-      },
-      "original": {
-        "owner": "LiGoldragon",
-        "repo": "primary",
         "type": "github"
       }
     },
@@ -5150,7 +5118,6 @@
         "claude-answers": "claude-answers",
         "codex-harness-nexus": "codex-harness-nexus",
         "communication-nexus": "communication-nexus",
-        "core-checkup-source": "core-checkup-source",
         "crane": "crane_3",
         "criomos-lib": "criomos-lib",
         "curriculum-0670": "curriculum-0670",
@@ -5162,7 +5129,6 @@
         "energy-nexus": "energy-nexus",
         "field-clj": "field-clj",
         "field-luna-research-source": "field-luna-research-source",
-        "field-monitoring-source": "field-monitoring-source",
         "flow-01042": "flow-01042",
         "flow-0607": "flow-0607",
         "flow-0670": "flow-0670",

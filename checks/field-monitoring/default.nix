@@ -1,6 +1,6 @@
 { inputs, pkgs, ... }:
-# The Field monitors evaluate to no services by default and to callable
-# services, without schedules, when enabled.
+# A Field monitor evaluates to no service by default and to a callable
+# service, without a schedule, when enabled.
 let
   inherit (pkgs) lib;
   lockSnapshot = pkgs.writeShellScriptBin "orchestrate-locks" "exit 1";
@@ -10,7 +10,6 @@ let
   hasSuffix = suffix: text: lib.hasSuffix (plain suffix) (plain text);
   # Home Manager stores unit values as lists; read single values as text.
   text = value: if builtins.isList value then lib.concatStringsSep " " (map toString value) else toString value;
-  has = entry: value: lib.elem entry (lib.toList value);
   homeDirectory = "/home/field-monitoring-check";
   mkHome =
     extraModule:
@@ -60,35 +59,18 @@ let
     };
 
   monitors = [
-    "core-checkup"
-    "field-census"
-    "field-checkup-shadow"
     "field-luna-research"
   ];
 
   off = (mkHome { }).config;
   on =
     (mkHome {
-      criomosHome.fieldMonitoring = {
-        coreCheckup = {
-          enable = true;
-          roster = {
-            allowRestart = false;
-            endpoints = [ ];
-            units = [ ];
-          };
-        };
-        fieldCensus.enable = true;
-        fieldCheckupShadow.enable = true;
-        fieldLunaResearch.enable = true;
-      };
+      criomosHome.fieldMonitoring.fieldLunaResearch.enable = true;
     }).config;
 
   services = on.systemd.user.services;
   timers = on.systemd.user.timers;
   primaryRoot = "${homeDirectory}/primary";
-  stateHome = "${homeDirectory}/.local/state";
-  configHome = "${homeDirectory}/.config";
   lunaRunner = lib.head (lib.splitString " " (text services.field-luna-research.Service.ExecStart));
 
   checks = [
@@ -105,35 +87,6 @@ let
       ok = lib.all (name: services ? ${name} && !(timers ? ${name})) monitors;
       msg = "an enabled monitor is missing its callable service or still has a timer";
     }
-    # core-checkup
-    {
-      ok =
-        (text services.core-checkup.Service.StateDirectory) == "core-checkup"
-        && (text services.core-checkup.Service.RuntimeMaxSec) == "120s"
-        && (text services.core-checkup.Service.MemoryMax) == "256M"
-        && hasInfix "${inputs.core-checkup-source}/tools/core-checkup.mjs " (text services.core-checkup.Service.ExecStart)
-        && hasSuffix " ${configHome}/core-checkup/policy.json %S/core-checkup/events.ndjson %S/core-checkup/state.json" (text services.core-checkup.Service.ExecStart);
-      msg = "core-checkup callable service contents differ";
-    }
-    # field-census
-    {
-      ok =
-        (text services.field-census.Service.ExecStart) == "${pkgs.nodejs}/bin/node ${inputs.field-monitoring-source}/tools/field-census-cycle.mjs --observe-only"
-        && (text services.field-census.Service.WorkingDirectory) == primaryRoot
-        && has "FIELD_CENSUS_STATE=${stateHome}/field-census" services.field-census.Service.Environment
-        && has "FIELD_CENSUS_CONFIG=${configHome}/field-census/recipients.json" services.field-census.Service.Environment
-        && hasInfix "${lockSnapshot}/bin" (text services.field-census.Service.Environment)
-        && (text services.field-census.Service.UMask) == "0077";
-      msg = "field-census callable service contents differ";
-    }
-    # field-checkup-shadow
-    {
-      ok =
-        (text services.field-checkup-shadow.Service.ExecStart) == "${pkgs.nodejs}/bin/node ${inputs.field-monitoring-source}/tools/field-checkup-shadow-cycle.mjs"
-        && (text services.field-checkup-shadow.Unit.After) == "field-census.service"
-        && has "FIELD_CHECKUP_ROSTER=${configHome}/field-checkup-shadow/roster.json" services.field-checkup-shadow.Service.Environment;
-      msg = "field-checkup-shadow callable service contents differ";
-    }
     # field-luna-research
     {
       ok =
@@ -143,7 +96,7 @@ let
       msg = "field-luna-research callable service contents differ";
     }
     {
-      ok = on.home.activation ? fieldMonitoringHandMadeUnits && hasInfix "field-census.timer" on.home.activation.fieldMonitoringHandMadeUnits.data;
+      ok = on.home.activation ? fieldMonitoringHandMadeUnits && hasInfix "field-luna-research.timer" on.home.activation.fieldMonitoringHandMadeUnits.data;
       msg = "hand-made-unit warning missing while monitors are enabled";
     }
   ];
@@ -154,13 +107,7 @@ if failures != [ ] then
 else
   pkgs.runCommand "field-monitoring" { } ''
     set -eu
-    # The pinned sources carry every script the units run.
-    test -f ${inputs.core-checkup-source}/tools/core-checkup.mjs
-    test -f ${inputs.core-checkup-source}/tools/harness-facts.mjs
-    test -f ${inputs.field-monitoring-source}/tools/field-census-cycle.mjs
-    test -f ${inputs.field-monitoring-source}/tools/field-census.mjs
-    test -f ${inputs.field-monitoring-source}/tools/field-checkup-shadow-cycle.mjs
-    test -f ${inputs.field-monitoring-source}/tools/field-structure.mjs
+    # The pinned source carries the script the unit runs.
     test -f ${inputs.field-luna-research-source}/bin/field-luna-research.mjs
     # The Luna runner keeps the flock guard and runs the pinned script.
     grep -q "flock -n 9" ${lunaRunner}

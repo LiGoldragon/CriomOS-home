@@ -61,17 +61,7 @@
     # Stable Flow's private Curriculum; pinned independently of the shared service.
     curriculum-main.url = "github:LiGoldragon/Curriculum/8ba1f1eeef5e08457bcac579ee9caa02c703def8";
 
-    # Field monitoring script sources (modules/home/profiles/min/field-monitoring.nix).
-    # core-checkup is pinned to the revision the hand-made unit ran; the Field
-    # census, checkup, and 98eb43 monitor to primary main; Luna research to field main.
-    core-checkup-source = {
-      url = "github:LiGoldragon/primary";
-      flake = false;
-    };
-    field-monitoring-source = {
-      url = "github:LiGoldragon/primary";
-      flake = false;
-    };
+    # Field monitoring script source (modules/home/profiles/min/field-monitoring.nix).
     field-luna-research-source = {
       url = "github:LiGoldragon/field";
       flake = false;
