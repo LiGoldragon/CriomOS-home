@@ -38,6 +38,14 @@
   (boolean (some #(= "user-only: true" (str/trim %))
                  (some-> (header body) str/split-lines))))
 
+(defn described
+  "A module may carry no description, and a harness leaves out a skill that has
+  none; the module's own name then stands for it."
+  [{:keys [name body] :as module}]
+  (if (some #(str/starts-with? % "description:") (some-> (header body) str/split-lines))
+    module
+    (assoc module :body (str "---\ndescription: " name "\n" (subs body 4)))))
+
 (defn render-body
   "Keeps the lines selected for one harness; directive lines are dropped."
   [harness body]
@@ -175,7 +183,7 @@
 
 (let [[out & sources] *command-line-args*
       all (mapcat #(apply modules (str/split % #"=" 2)) sources)
-      skills (filterv visible-skill? all)
+      skills (mapv described (filter visible-skill? all))
       duplicates (->> all
                       (group-by :identity)
                       vals

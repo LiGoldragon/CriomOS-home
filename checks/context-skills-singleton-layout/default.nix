@@ -1,7 +1,7 @@
 { pkgs, ... }:
 
 pkgs.runCommand "context-skills-singleton-layout" {
-  nativeBuildInputs = [ pkgs.babashka pkgs.coreutils pkgs.diffutils pkgs.gnugrep ];
+  nativeBuildInputs = [ pkgs.babashka pkgs.coreutils pkgs.diffutils pkgs.gnugrep pkgs.gnused ];
 } ''
   set -eu
   generator=${../../packages/context-skills/generate.clj}
@@ -70,6 +70,16 @@ EXPECTED
     grep -Fx 'legacy harness body' "$TMPDIR/out/$harness/skills/knowledge:compat:1.0.0/SKILL.md"
     test ! -e "$TMPDIR/out/$harness/skills/intent:compat:1.0.0"
   done
+  # A harness leaves out a skill without a description: every projected skill
+  # has exactly one, its own where the module gives one.
+  for skill in "$TMPDIR/out"/.*/skills/*/SKILL.md; do
+    test "$(sed -n '2,/^---$/p' "$skill" | grep -c '^description: .')" = 1 || {
+      echo "no single description: $skill" >&2
+      exit 1
+    }
+  done
+  grep -Fx 'description: First Nexus account' "$TMPDIR/out/.agents/skills/vision:nexus:0/SKILL.md"
+  grep -Fx 'description: vision:nexus:0-1' "$TMPDIR/out/.agents/skills/vision:nexus:0-1/SKILL.md"
   grep -Fx 'legacy role body' "$TMPDIR/out/.agents/skills/role:book-reader/SKILL.md"
   grep -Fx 'versioned role body' "$TMPDIR/out/.agents/skills/role:book-reader:1/SKILL.md"
 
