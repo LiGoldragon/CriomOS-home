@@ -26,7 +26,7 @@ let
   matrixStoreRoots = import ../../lib/matrix-store-roots.nix { inherit lib pkgs; };
   frontMatterFile = "nexus/${data.place}/${data.curriculum.pair.frontMatterFile}";
   frontMatter = stack.xdg.configFile.${frontMatterFile}.source;
-  curriculumSource = inputs.${data.curriculum.packageInput};
+  authoredFrontMatter = profile + "/${data.curriculum.pair.authoredFrontMatter}";
   resolver = pkgs.callPackage ../../packages/curriculum-resolver-deployment { inherit inputs; };
   client = stack.criomosHome.curriculum.client;
   hasResolver = packages: lib.any (package: package.outPath == resolver.outPath) packages;
@@ -153,7 +153,15 @@ pkgs.runCommand "flow-agent-stack" { } ''
     test -x "${curriculum.package}/bin/$binary"
   done
   test -x "${lib.head curriculumPre}"
-  cmp ${frontMatter} ${curriculumSource.outPath}/${data.curriculum.pair.authoredFrontMatter}
+  # The Home authors the front matter its Curriculum admits, and the seed that
+  # Curriculum starts from names every key of it.
+  cmp ${frontMatter} ${authoredFrontMatter}
+  seed=$(grep -om1 '/nix/store/[^ ]*-${data.curriculum.pair.deploymentFile}' ${lib.head curriculumPre} | head -1)
+  keys=$(sed -n 's/^ *{ \([^ ]*\) .*/\1/p' ${authoredFrontMatter})
+  test -n "$keys"
+  for key in $keys; do
+    grep -aqF -- "$key" "$seed" || { echo "the seed does not name $key"; exit 1; }
+  done
   test -x "${client}/bin/curriculum"
   test "$(readlink "${client}/bin/curriculum")" = "${curriculum.package}/bin/curriculum"
   grep -F -- 'exec ${state}/${data.place}/current/bin/flow "$@"' "${stack.criomosHome.flowCurrent.directory}/flow"
