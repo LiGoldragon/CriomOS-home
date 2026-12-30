@@ -229,7 +229,10 @@ let
           ln -s "$request" "$local_work/request.json" || return
           ln -s "$source_repository" "$local_work/source.git" || return
           bounded ${remoteIndexer}/bin/zoekt-index-snapshot "$local_work" || return
-          install_shards "$local_work/index" || return
+          # As a process of its own: inside `|| return` bash would pass over
+          # every error of the function, and a request whose shards could not
+          # be written, as on a full disk, would be dropped as done.
+          "$0" install-shards "$local_work/index" || return
           rm -rf -- "$request_directory"
           return
         fi
@@ -264,7 +267,7 @@ let
           "$index_host:$remote_work/index/" "$local_work/result/" || return
         find "$local_work/result" -maxdepth 1 -type f -name '*.zoekt' -print -quit | grep -q . || return
 
-        install_shards "$local_work/result" || return
+        "$0" install-shards "$local_work/result" || return
         bounded ssh -n "''${ssh_options[@]}" "$index_host" rm -rf -- "$remote_work" || return
         remote_cleanup_needed=
         rm -rf -- "$request_directory"

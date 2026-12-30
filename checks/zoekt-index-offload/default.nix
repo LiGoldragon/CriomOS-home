@@ -436,8 +436,26 @@ PY
     export XDG_RUNTIME_DIR="$TMPDIR/self-runtime"
     ${lib.getExe selfIndexing} enqueue "$repository"
     test "$(find "$XDG_STATE_HOME/zoekt-index/requests" -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 1
+
+    # An index that cannot be written keeps its request.
+    mkdir -p "$XDG_DATA_HOME/zoekt/index"
+    chmod a-w "$XDG_DATA_HOME/zoekt/index"
     setsid ${lib.getExe selfIndexing} drain > "$TMPDIR/self-log" 2>&1 &
     drainer=$!
+    for _ in $(seq 200); do
+      if grep -q 'Permission denied' "$TMPDIR/self-log"; then break; fi
+      kill -0 "$drainer"
+      sleep .05
+    done
+    grep -q 'Permission denied' "$TMPDIR/self-log"
+    sleep .5
+    if [ "$(find "$XDG_STATE_HOME/zoekt-index/requests" -mindepth 1 -maxdepth 1 -type d | wc -l)" -ne 1 ]; then
+      echo 'a request whose index could not be written was dropped:' >&2
+      cat "$TMPDIR/self-log" >&2
+      exit 1
+    fi
+    chmod u+w "$XDG_DATA_HOME/zoekt/index"
+    touch "$XDG_RUNTIME_DIR/zoekt-index/network-event"
     for _ in $(seq 200); do
       if [ -z "$(find "$XDG_STATE_HOME/zoekt-index/requests" -mindepth 1 -maxdepth 1)" ]; then break; fi
       kill -0 "$drainer"
