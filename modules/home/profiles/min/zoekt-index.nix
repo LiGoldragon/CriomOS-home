@@ -216,14 +216,28 @@ let
         revision=$(jq -er .revision "$request") || return
         test "$(git_in_repository "$source_repository" rev-parse HEAD)" = "$revision" || return
 
-        connection_timeout=${toString cfg.connectionTimeoutSeconds}
         operation_timeout=${toString cfg.operationTimeoutSeconds}
-        ssh_options=(-o BatchMode=yes -o "ConnectTimeout=$connection_timeout")
-        nix_ssh_options="-o BatchMode=yes -o ConnectTimeout=$connection_timeout"
-        remote_shell="ssh $nix_ssh_options"
         bounded() {
           timeout --foreground --signal=TERM "''${operation_timeout}s" "$@"
         }
+
+        # On the indexing host itself the request is indexed where it lies: a
+        # machine need not hold a login to itself.
+        if [ "$index_host" = ${lib.escapeShellArg horizon.node.name} ]; then
+          local_work=$(mktemp -d "$state_directory/.work.XXXXXX") || return
+          trap 'rm -rf "$local_work"' EXIT INT TERM
+          ln -s "$request" "$local_work/request.json" || return
+          ln -s "$source_repository" "$local_work/source.git" || return
+          bounded ${remoteIndexer}/bin/zoekt-index-snapshot "$local_work" || return
+          install_shards "$local_work/index" || return
+          rm -rf -- "$request_directory"
+          return
+        fi
+
+        connection_timeout=${toString cfg.connectionTimeoutSeconds}
+        ssh_options=(-o BatchMode=yes -o "ConnectTimeout=$connection_timeout")
+        nix_ssh_options="-o BatchMode=yes -o ConnectTimeout=$connection_timeout"
+        remote_shell="ssh $nix_ssh_options"
 
         local_work=$(mktemp -d "$state_directory/.work.XXXXXX") || return
         # shellcheck disable=SC2329 # invoked by the EXIT/INT/TERM trap
@@ -348,7 +362,7 @@ in
   options.criomosHome.zoektIndex.indexingHost = lib.mkOption {
     type = lib.types.str;
     default = "prometheus";
-    description = "SSH host that turns immutable repository snapshots into local zoekt shards.";
+    description = "Host that turns immutable repository snapshots into local zoekt shards; reached over SSH from every other machine.";
   };
   options.criomosHome.zoektIndex.connectionTimeoutSeconds = lib.mkOption {
     type = lib.types.ints.positive;

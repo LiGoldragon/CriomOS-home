@@ -42,6 +42,9 @@ let
   packageNamed =
     home: name: lib.findFirst (package: (package.pname or package.name) == name) null home.home.packages;
   offload = packageNamed cfg "zoekt-index-offload";
+  selfIndexing = packageNamed (configuration "index-builder.example" [
+    (synchronization // { replica = "index-builder.example"; })
+  ]).config "zoekt-index-offload";
   masterHook =
     packageNamed (configuration "master" [ synchronization ]).config "zoekt-index-repository";
   absentHook =
@@ -423,5 +426,29 @@ PY
     test -d "$requests/05-unreadable"
     test -d "$requests/.06-unpublished"
     test -L "$requests/07-link"
+    kill -- "-$drainer"
+    wait "$drainer" || true
+
+    # The indexing host's own requests become shards with no login to itself:
+    # this sandbox has no network and no key.
+    export XDG_STATE_HOME="$TMPDIR/self-state"
+    export XDG_DATA_HOME="$TMPDIR/self-data"
+    export XDG_RUNTIME_DIR="$TMPDIR/self-runtime"
+    ${lib.getExe selfIndexing} enqueue "$repository"
+    test "$(find "$XDG_STATE_HOME/zoekt-index/requests" -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 1
+    setsid ${lib.getExe selfIndexing} drain > "$TMPDIR/self-log" 2>&1 &
+    drainer=$!
+    for _ in $(seq 200); do
+      if [ -z "$(find "$XDG_STATE_HOME/zoekt-index/requests" -mindepth 1 -maxdepth 1)" ]; then break; fi
+      kill -0 "$drainer"
+      sleep .05
+    done
+    if [ -n "$(find "$XDG_STATE_HOME/zoekt-index/requests" -mindepth 1 -maxdepth 1)" ]; then
+      echo 'the indexing host left its own request unindexed:' >&2
+      cat "$TMPDIR/self-log" >&2
+      exit 1
+    fi
+    zoekt -index_dir "$XDG_DATA_HOME/zoekt/index" third | grep -F third
+    test -z "$(find "$XDG_STATE_HOME/zoekt-index" -maxdepth 1 -name '.work.*')"
     touch "$out"
   ''
