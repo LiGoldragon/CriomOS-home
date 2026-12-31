@@ -115,5 +115,15 @@ in
       declared.idleCompaction = false;
       modes."/idleCompaction" = "always";
     };
+
+    # A message of Flow, typed while Claude shows its list of agents, begins a
+    # new session there, outside Flow.
+    home.activation.claudeShowsNoAgentList = inputs.hexis.lib.mkManagedConfig {
+      inherit lib pkgs;
+      hexis = inputs.hexis.packages.${system}.default;
+      file = "$HOME/.claude/settings.json";
+      declared.disableAgentView = true;
+      modes."/disableAgentView" = "always";
+    };
   };
 }
