@@ -33,6 +33,7 @@ let
         darkThemeSwitchTiming = "Early";
         lightBase16Scheme = { };
         lightThemeSwitchTiming = "OnTime";
+        warmthSchedule = inputs.self.lib.chromaWarmthSchedule;
       };
       lib.stylix.colors.withHashtag = colors;
       stylix.base16.mkSchemeAttrs = _scheme: { withHashtag = colors; };

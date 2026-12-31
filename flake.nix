@@ -657,6 +657,9 @@
 
       homeConfigurations = (builtins.mapAttrs mkHomeConfiguration homeUsers) // guardedHomeConfigurations;
 
+      # The same Chroma warmth data is consumed by desktop Homes and kiosks.
+      lib.chromaWarmthSchedule = builtins.readFile ./data/chroma/warmth-schedule.datom;
+
       # Wrap blueprint's auto-discovered homeModules.default so that:
       # (1) upstream homeModules from CriomOS-home's own flake inputs
       #     (stylix, niri-flake, noctalia) are imported, exposing their

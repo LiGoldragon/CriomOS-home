@@ -19,6 +19,12 @@ let
 in
 {
   options.criomosHome.visualTheme = {
+    warmthSchedule = lib.mkOption {
+      type = lib.types.lines;
+      default = builtins.readFile ../../data/chroma/warmth-schedule.datom;
+      description = "The Chroma WarmthSchedule Datom for this user's display.";
+    };
+
     darkBase16Scheme = lib.mkOption {
       type = schemeType;
       default = ./ignis.yaml;

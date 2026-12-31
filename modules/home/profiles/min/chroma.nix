@@ -15,7 +15,7 @@ let
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   inherit (textScale) fontPt;
   inherit (config.criomosHome) visualTheme;
-  inherit (visualTheme) darkThemeSwitchTiming lightThemeSwitchTiming;
+  inherit (visualTheme) darkThemeSwitchTiming lightThemeSwitchTiming warmthSchedule;
 
   chromaPackage = inputs.chroma.packages.${pkgs.stdenv.hostPlatform.system}.default;
   chromaSetDarkTheme =
@@ -147,13 +147,7 @@ let
           Dark
         }
       }
-      Scheduled.{
-        [
-          {CivilDawn.-30 Cold Minutes.30}
-          {CivilDusk.-60 Warmest Minutes.60}
-        ]
-        Neutral
-      }
+      ${warmthSchedule}
       Manual.Bright
     }
   '';
