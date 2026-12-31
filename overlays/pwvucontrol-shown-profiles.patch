@@ -1,0 +1,126 @@
+diff --git a/src/backend/pwdeviceobject.rs b/src/backend/pwdeviceobject.rs
+index 277c02e..562870b 100644
+--- a/src/backend/pwdeviceobject.rs
++++ b/src/backend/pwdeviceobject.rs
+@@ -19,6 +19,22 @@ use std::cell::OnceCell;
+ use std::cell::{Cell, RefCell};
+ use std::sync::OnceLock;
+ 
++/// A device property: the names of the profiles worth listing, separated by spaces.
++const SHOWN_PROFILES_PROPERTY: &str = "pwvucontrol.shown-profiles";
++
++/// Which of the profiles, given as name and index, are listed: those the device
++/// property names, and the one in use. When the device offers none of the named
++/// ones, all are listed, so that a choice always remains.
++fn listed_profiles(profiles: &[(&str, u32)], shown: &[String], active: Option<u32>) -> Vec<bool> {
++    let named = |name: &str| shown.iter().any(|s| s == name);
++    let any_named = profiles.iter().any(|(name, _)| named(name));
++
++    profiles
++        .iter()
++        .map(|(name, index)| !any_named || named(name) || active == Some(*index))
++        .collect()
++}
++
+ pub mod imp {
+     use super::*;
+ 
+@@ -138,7 +154,12 @@ pub mod imp {
+                         obj.update_profiles();
+                     },
+                     "Profile" => {
+-                        obj.update_current_profile_index();
++                        // The profile in use is always listed, so a shortened list follows it.
++                        if obj.shown_profiles().is_some() {
++                            obj.update_profiles();
++                        } else {
++                            obj.update_current_profile_index();
++                        }
+                     },
+                     "EnumRoute" => {
+                         obj.update_routes();
+@@ -165,6 +186,23 @@ impl PwDeviceObject {
+         glib::Object::builder().property("wpdevice", node).build()
+     }
+ 
++    /// The names of the profiles to list for this device, from its property.
++    fn shown_profiles(&self) -> Option<Vec<String>> {
++        self.wpdevice()
++            .pw_property::<String>(SHOWN_PROFILES_PROPERTY)
++            .ok()
++            .map(|names| names.split_whitespace().map(str::to_owned).collect())
++    }
++
++    fn active_profile(&self) -> Option<u32> {
++        let mut params = self.wpdevice().enum_params_sync("Profile", None)?;
++        params.find_map(|a| {
++            let pod: wp::spa::SpaPod = a.get().ok()?;
++            let index: Option<i32> = pod.is_object().then(|| pod.spa_property(&wp::spa::ffi::SPA_PARAM_PROFILE_index)).flatten();
++            index.map(|index| index as u32)
++        })
++    }
++
+     pub(crate) fn update_profiles(&self) {
+         let device = self.wpdevice();
+ 
+@@ -175,7 +213,7 @@ impl PwDeviceObject {
+             clone!(#[weak(rename_to = widget)] self, move |res| {
+ 
+                 if let Ok(Some(iter)) = res {
+-                    let mut profiles: Vec<PwProfileObject> = Vec::new();
++                    let mut profiles: Vec<(String, PwProfileObject)> = Vec::new();
+ 
+                     for a in iter {
+                         let pod: wp::spa::SpaPod = a.get().unwrap();
+@@ -187,8 +225,18 @@ impl PwDeviceObject {
+                         let description: String = pod.spa_property(&wp::spa::ffi::SPA_PARAM_PROFILE_description).expect("Profile description");
+                         let available = pod.find_spa_property(&wp::spa::ffi::SPA_PARAM_PROFILE_available).expect("Profile availability").id().expect("Id");
+ 
+-                        profiles.push(PwProfileObject::new(index as u32, &description, available));
++                        let name: String = pod.spa_property(&wp::spa::ffi::SPA_PARAM_PROFILE_name).unwrap_or_default();
++
++                        profiles.push((name, PwProfileObject::new(index as u32, &description, available)));
+                     }
++
++                    if let Some(shown) = widget.shown_profiles() {
++                        let names: Vec<(&str, u32)> = profiles.iter().map(|(name, p)| (name.as_str(), p.index())).collect();
++                        let mut listed = listed_profiles(&names, &shown, widget.active_profile()).into_iter();
++                        profiles.retain(|_| listed.next().unwrap_or(true));
++                    }
++
++                    let profiles: Vec<PwProfileObject> = profiles.into_iter().map(|(_, profile)| profile).collect();
+                     widget.emit_by_name::<()>("pre-update-profile", &[]);
+                     widget.profilemodel().splice(0, widget.profilemodel().n_items(), &profiles);
+                     widget.update_current_profile_index();
+@@ -425,3 +473,31 @@ impl PwDeviceObject {
+         self.set_icon_name(icon_name);
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::listed_profiles;
++
++    const BOTH: [(&str, u32); 5] = [("off", 0), ("a2dp-sink", 1), ("bap-duplex", 2), ("bap-sink", 3), ("bap-source", 4)];
++
++    fn listed(profiles: &[(&'static str, u32)], active: Option<u32>) -> Vec<&'static str> {
++        let shown = ["bap-sink".to_owned(), "bap-duplex".to_owned()];
++        let kept = listed_profiles(profiles, &shown, active);
++        profiles.iter().zip(kept).filter(|(_, k)| *k).map(|((name, _), _)| *name).collect()
++    }
++
++    #[test]
++    fn only_the_named_ones() {
++        assert_eq!(listed(&BOTH, Some(3)), ["bap-duplex", "bap-sink"]);
++    }
++
++    #[test]
++    fn the_one_in_use_stays_listed() {
++        assert_eq!(listed(&BOTH, Some(1)), ["a2dp-sink", "bap-duplex", "bap-sink"]);
++    }
++
++    #[test]
++    fn all_when_none_of_the_named_is_offered() {
++        assert_eq!(listed(&BOTH[..2], Some(1)), ["off", "a2dp-sink"]);
++    }
++}

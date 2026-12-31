@@ -188,7 +188,7 @@
     # The Communication Nexus at its place
     # (modules/home/profiles/min/communication-nexus.nix). It builds with its
     # own pins: Home overrides none of its inputs.
-    communication-nexus.url = "github:LiGoldragon/communication-nexus/1c138df22a63e42b9826a3198e5d478a9395796e";
+    communication-nexus.url = "github:LiGoldragon/communication-nexus/d06bfcc7e504c954a9f620a5f8f3b083d6cff1f4";
 
     # The retired messenger prototype, kept only for the Field monitors that
     # still name its hm-* commands (off unless enabled). Flows send through
@@ -594,7 +594,7 @@
           desktop-app-support = checkPkgs.callPackage ./gates/desktop-app-support {
             inherit inputs;
           };
-          claude-desktop-label-separation = checkPkgs.callPackage ./gates/claude-desktop-label-separation {
+          claude-desktop-elk = checkPkgs.callPackage ./gates/claude-desktop-elk {
             inherit inputs;
           };
         }

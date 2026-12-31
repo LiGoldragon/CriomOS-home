@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const [asarModule, vendor, packaged, claudeCode, labelSeparation, labelSeparationSettings] =
+const [asarModule, vendor, packaged, claudeCode, diagramPreload, diagramSettings, diagramMain] =
   process.argv.slice(2);
 const asar = require(asarModule);
 const entries = (archive) => asar.listPackage(archive).sort();
@@ -14,12 +14,10 @@ const localInitializer =
   "this.localBinaryInitPromise=this.initLocalBinary(" +
   JSON.stringify(claudeCode) +
   ")";
-const labelSettings = JSON.parse(fs.readFileSync(labelSeparationSettings, "utf8"));
-const labelSuffix = Buffer.from(
-  "\n;(" + fs.readFileSync(labelSeparation, "utf8").trim() + "\n)(" +
-    JSON.stringify(labelSettings) + ");\n",
-);
-let checkedPreloads = 0;
+const settings = JSON.parse(fs.readFileSync(diagramSettings, "utf8"));
+const suffixes = new Map([[settings.preload, fs.readFileSync(diagramPreload)],
+  [settings.main, fs.readFileSync(diagramMain)]]);
+let checkedSuffixes = 0;
 let changedManagers = 0;
 
 for (const entry of vendorEntries) {
@@ -30,8 +28,8 @@ for (const entry of vendorEntries) {
   assert.equal(after.link, before.link, `${name}: link target`);
   assert.equal(Boolean(after.unpacked), Boolean(before.unpacked), `${name}: unpacked`);
   assert.equal(Boolean(after.executable), Boolean(before.executable), `${name}: executable`);
-  if (name === labelSettings.preload) {
-    assert.ok(!before.files && !before.link && !before.unpacked, `${name}: packed preload`);
+  if (suffixes.has(name)) {
+    assert.ok(!before.files && !before.link && !before.unpacked, `${name}: packed hook`);
   }
   if (before.files || before.link) continue;
 
@@ -52,10 +50,10 @@ for (const entry of vendorEntries) {
 
   const vendorBytes = asar.extractFile(vendor, name, false);
   const packagedBytes = packagedScript ?? asar.extractFile(packaged, name, false);
-  if (name === labelSettings.preload) {
-    assert.ok(packagedBytes.equals(Buffer.concat([vendorBytes, labelSuffix])),
-      `${name}: exact label-separation suffix`);
-    checkedPreloads++;
+  if (suffixes.has(name)) {
+    assert.ok(packagedBytes.equals(Buffer.concat([vendorBytes, suffixes.get(name)])),
+      `${name}: exact ELK suffix`);
+    checkedSuffixes++;
     continue;
   }
   if (packagedBytes.equals(vendorBytes)) continue;
@@ -71,4 +69,4 @@ for (const entry of vendorEntries) {
 
 assert.equal(changedManagers, 1, "exactly one packed manager must change");
 
-assert.equal(checkedPreloads, 1, "exactly one packed preload must carry label separation");
+assert.equal(checkedSuffixes, suffixes.size, "every declared ELK hook must carry its exact suffix");

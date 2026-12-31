@@ -1,0 +1,55 @@
+{
+  "timeoutSeconds": 240,
+  "origin": "https://claude.ai",
+  "pagePath": "/criomos-elk-gate",
+  "window": {
+    "width": 1000,
+    "height": 850
+  },
+  "widths": [
+    760,
+    480
+  ],
+  "modes": [
+    "light",
+    "dark"
+  ],
+  "fixtureCount": 24,
+  "settleTimeoutMs": 12000,
+  "failureObservationMs": 1000,
+  "streamIntervalMs": 35,
+  "endpointTolerancePx": 6,
+  "lineStepPx": 2,
+  "labelInsetPx": 1,
+  "hostStyle": ":host > div > svg { display: block; max-width: 100%; height: auto; margin-inline: auto; }",
+  "heartbeatMs": 8,
+  "maxHeartbeatGapMs": 115,
+  "maxHeartbeatAddedMs": 78,
+  "gridSide": 12,
+  "batchCards": 48,
+  "cardHeight": 112,
+  "soakRounds": 9,
+  "soakCards": 14,
+  "stuckLimitMs": 1250,
+  "maxHeapBytes": 6500000,
+  "maxDomGrowth": 60,
+  "maxListenerGrowth": 8,
+  "maxWorkerRssKiB": 450000,
+  "fixtureWorkerIdleMs": 2300,
+  "otherOrigin": "https://other.invalid",
+  "probeUrl": "https://layout-probe.invalid/local-pixel.png",
+  "checkpointMs": 270,
+  "loadObservationMs": 650,
+  "chartObservationMs": 2100,
+  "memorySampleMs": 85,
+  "gridOutputBytes": 1800000,
+  "gridDrawingItems": 11000,
+  "popout": {
+    "blank": "about:blank",
+    "manager": ".vite/build/index.chunk-e9eam8hj.js",
+    "thread": "std_criomos-elk-detached-thread",
+    "directPath": "/messages",
+    "contentionMs": 600,
+    "probe": "criomosElkGateRequest"
+  }
+}

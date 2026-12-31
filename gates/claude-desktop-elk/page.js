@@ -1,0 +1,474 @@
+window.runGate = async ({ gate, settings, fixtures, action }) => {
+  const body = document.body;
+  body.style.cssText = "margin:12px;font-family:Arial,sans-serif";
+  const waitFrame = () => new Promise(requestAnimationFrame);
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const id = settings.marker;
+  let n = body.querySelectorAll(settings.hostSelector).length;
+
+  async function until(test, timeout = gate.settleTimeoutMs) {
+    const end = performance.now() + timeout;
+    do {
+      if (test()) return true;
+      await waitFrame();
+    } while (performance.now() < end);
+    return false;
+  }
+
+  function color(mode) {
+    const dark = mode === "dark";
+    body.style.background = dark ? "#1f1e1d" : "#ffffff";
+    body.style.color = dark ? "#E5E5E5" : "#191919";
+    mermaid.initialize({
+      ...settings.config,
+      layout: "dagre",
+      maxTextSize: settings.config.maxTextSize * 2,
+      maxEdges: settings.config.maxEdges * 2,
+      themeVariables: settings.modes[mode].themeVariables,
+    });
+  }
+
+  async function native(text) {
+    return (await mermaid.render("native-" + ++n, text)).svg;
+  }
+
+  function mount(width, mode, withSource, eligible = true) {
+    const host = document.createElement("div");
+    if (eligible) host.setAttribute(settings.modeAttribute, mode);
+    host.style.cssText = "width:" + width + "px;margin-bottom:14px";
+    const shadow = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = gate.hostStyle;
+    const frame = document.createElement("div");
+    shadow.append(style, frame);
+    // Stand-in for React's page-world property on the vendor component. The
+    // production preload must still fetch it across the actual world boundary.
+    const fiber = { memoizedProps: {} };
+    if (withSource) host[settings.fiberPrefix + "gate"] = { return: fiber };
+
+    return {
+      host,
+      get svg() { return frame.querySelector("svg"); },
+      get elk() { return this.svg?.getAttribute(id) === settings.version; },
+      text() { return this.svg?.textContent.replace(/\s+/g, " "); },
+      draw(source, markup) {
+        fiber.memoizedProps = { code: source };
+        frame.innerHTML = markup;
+        return this.svg;
+      },
+    };
+  }
+
+  function measure(svg) {
+    const labelNodes = [...svg.querySelectorAll("g.edgeLabel")];
+    const box = (element) => element.getBoundingClientRect();
+    const labels = labelNodes.map((element) => ({
+      id: element.querySelector("[data-id]")?.getAttribute("data-id"),
+      box: box(element),
+    })).filter(({ box }) => box.width && box.height);
+    const intersects = (a, b) => Math.min(a.right, b.right) > Math.max(a.left, b.left) &&
+      Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top);
+    const lines = [...svg.querySelectorAll("path.flowchart-link")].map((path) => {
+      const length = path.getTotalLength(), steps = Math.max(2, Math.ceil(length / gate.lineStepPx));
+      const matrix = path.getScreenCTM();
+      return { id: path.getAttribute("data-id"), points: Array.from({ length: steps + 1 },
+        (_, i) => path.getPointAtLength(length * i / steps).matrixTransform(matrix)) };
+    });
+    const turn = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    let crossings = 0, through = 0, overlaps = 0;
+    for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+      const a = lines[i].points, b = lines[j].points;
+      const far = (p) => [a[0], a.at(-1), b[0], b.at(-1)].every((end) =>
+        Math.hypot(end.x - p.x, end.y - p.y) >= gate.endpointTolerancePx);
+      for (let x = 1; x < a.length; x++) for (let y = 1; y < b.length; y++) {
+        if (far(a[x]) && turn(a[x - 1], a[x], b[y - 1]) * turn(a[x - 1], a[x], b[y]) < 0 &&
+            turn(b[y - 1], b[y], a[x - 1]) * turn(b[y - 1], b[y], a[x]) < 0) crossings++;
+      }
+    }
+    labels.forEach(({ id, box }, i) => {
+      overlaps += labels.slice(i + 1).filter((other) => intersects(box, other.box)).length;
+      const k = gate.labelInsetPx;
+      through += lines.filter((line) => line.id !== id && line.points.some((p) =>
+        p.x > box.left + k && p.x < box.right - k && p.y > box.top + k && p.y < box.bottom - k)).length;
+    });
+    return { crossings, through, overlaps, height: svg.getBoundingClientRect().height };
+  }
+
+  function contents(svg) {
+    const labels = (selector) => [...svg.querySelectorAll(selector)].map((element) =>
+      element.textContent.replace(/\s/g, "")).filter(Boolean).sort();
+    return JSON.stringify([
+      labels("g.node"), labels("g.edgeLabel"), labels("g.cluster-label"),
+      [...svg.querySelectorAll("path.flowchart-link")].map((edge) => edge.getAttribute("data-id")).sort(),
+    ]);
+  }
+
+  function frames(card, below) {
+    const at = performance.now();
+    const result = { nativeFrames: 0, blankFrames: 0, firstNativeMs: null, elkMs: null, shiftPx: null };
+    let before, stop = false;
+    function view(now) {
+      if (stop) return;
+      if (card.elk) {
+        result.elkMs = Math.round(now - at);
+        if (before !== undefined) result.shiftPx = Math.round(below.getBoundingClientRect().top - before);
+        return;
+      }
+      if (card.svg && card.svg.getBoundingClientRect().height > 0) {
+        result.nativeFrames++;
+        before = below.getBoundingClientRect().top;
+        result.firstNativeMs ??= Math.max(0, Math.round(now - at));
+      } else result.blankFrames++;
+      requestAnimationFrame(view);
+    }
+    requestAnimationFrame(view);
+    return () => { stop = true; return result; };
+  }
+
+  async function corpus() {
+    const cases = [], rounds = [];
+    let notice;
+    for (const mode of gate.modes) for (const width of gate.widths) {
+      body.replaceChildren();
+      scrollTo(0, 0);
+      color(mode);
+      const pairs = [];
+      for (const fixture of fixtures.filter(({ name }) => !name.startsWith("sequence-"))) {
+        const svg = await native(fixture.text);
+        const control = mount(width, mode, false, false);
+        const newChart = mount(width, mode, true);
+        control.draw(fixture.text, svg);
+        newChart.draw(fixture.text, svg);
+        pairs.push({ name: fixture.name, control, newChart });
+      }
+
+      const sentinel = document.createElement("p");
+      sentinel.textContent = "Text immediately below the diagram";
+      const started = performance.now();
+      let settled = true;
+      for (const { newChart } of pairs) {
+        body.replaceChildren(newChart.host, sentinel);
+        scrollTo(0, 0);
+        const timing = frames(newChart, sentinel);
+        settled = await until(() => newChart.elk, gate.chartObservationMs) && settled;
+        await waitFrame();
+        notice ??= timing();
+        timing();
+      }
+      const ms = Math.round(performance.now() - started);
+      body.replaceChildren(...pairs.map(({ newChart }) => newChart.host));
+      const summary = { width, mode, count: pairs.length, ms, settled };
+      for (const { name, control, newChart } of pairs) {
+        body.append(control.host);
+        const a = measure(control.svg), b = measure(newChart.svg);
+        const test = { name, width, mode, before: a, after: b,
+          same: contents(control.svg) === contents(newChart.svg),
+          redrawn: newChart.elk, untouched: !control.elk };
+        test.passed = test.same && test.redrawn && test.untouched;
+        cases.push(test);
+        for (const key of Object.keys(a)) {
+          summary[key] ??= { before: 0, after: 0 };
+          summary[key].before += a[key];
+          summary[key].after += b[key];
+        }
+      }
+      summary.passed = settled && pairs.length === gate.fixtureCount &&
+        summary.crossings.after <= summary.crossings.before && summary.through.after <= summary.through.before;
+      rounds.push(summary);
+    }
+    return { cases, rounds, notice, pageHasNoBridge: globalThis[settings.bridge] === undefined,
+      passed: rounds.every((round) => round.passed) &&
+        rounds.some((round) => round.crossings.after < round.crossings.before ||
+          round.through.after < round.through.before) &&
+        cases.every((item) => item.passed) && notice.blankFrames === 0 };
+  }
+
+  async function streaming() {
+    const width = gate.widths[0], mode = gate.modes[0], dark = gate.modes[1];
+    const states = ["First", "Second", "Third", "Final"].map((name) =>
+      "flowchart LR\n a[" + name + "] -->|next| b[Words]\n class a subject\n class b effect");
+    color(mode);
+    const stock = [];
+    for (const code of states) stock.push(await native(code));
+    const card = mount(width, mode, true);
+    body.append(card.host);
+    const intermediate = [];
+    for (let i = 0; i < states.length; i++) {
+      card.draw(states[i], stock[i]);
+      if (i < states.length - 1) {
+        await wait(gate.streamIntervalMs);
+        intermediate.push(card.elk);
+        // A partial fence can update the React prop while the page still
+        // displays its last complete SVG.
+        card.draw(states[i] + "\n unfinished[", stock[i]);
+      }
+    }
+    const final = await until(() => card.elk);
+    const exact = card.svg?.querySelector("g.node")?.textContent.includes("Final");
+    const palette = (name) => getComputedStyle(card.svg.querySelector(
+      "g.node." + name + " rect, g.node." + name + " path",
+    )).fill;
+    const lightFill = final ? [palette("subject"), palette("effect")] : [];
+    color(dark);
+    card.host.setAttribute(settings.modeAttribute, dark);
+    // A theme change follows the app: the app paints its dark native SVG,
+    // then we may replace that SVG, never by recoloring a stale one.
+    card.draw(states.at(-1), await native(states.at(-1)));
+    const darkDone = await until(() => card.elk);
+    const darkFill = darkDone ? [palette("subject"), palette("effect")] : [];
+    const expected = (mode) => ["subject", "effect"].map((name) => {
+      const color = settings.modes[mode].classes[name].match(/(?:^|,)fill:([^,]+)/)[1];
+      const check = document.createElement("span");
+      check.style.color = color;
+      body.append(check);
+      const rgb = getComputedStyle(check).color;
+      check.remove();
+      return rgb;
+    });
+
+    const plain = fixtures.find(({ name }) => name.startsWith("sequence-")).text;
+    const skipped = [
+      plain,
+      'flowchart LR\n a@{ shape: cyl, label: "store" } --> b',
+      'flowchart LR\n a --> b\n click a "https://claude.ai/"',
+      '---\nconfig:\n  theme: base\n---\nflowchart LR\n a --> b',
+    ];
+    const untouched = [];
+    for (const source of skipped) {
+      const original = await native(source);
+      const control = mount(width, dark, true);
+      const node = control.draw(source, original);
+      body.append(control.host);
+      untouched.push([control, node, node.outerHTML]);
+    }
+    await wait(gate.failureObservationMs);
+    const kept = untouched.every(([control, node, markup]) => control.svg === node && node.outerHTML === markup);
+    return { intermediate, final, lightFill, darkFill, excluded: untouched.length, kept,
+      passed: intermediate.every((wasElk) => !wasElk) && final && exact && darkDone &&
+        lightFill.join() === expected(mode).join() && darkFill.join() === expected(dark).join() && kept };
+  }
+
+  const visible = (card) => {
+    const r = card.host.getBoundingClientRect();
+    return r.top < innerHeight && r.bottom > 0 && r.left < innerWidth && r.right > 0;
+  };
+  const small = "flowchart LR\n a[Start] -->|next| b[Finish]";
+  function band(card, index) {
+    card.host.style.height = gate.cardHeight + "px";
+    card.host.style.overflow = "hidden";
+    card.host.style.marginBottom = "0";
+    card.host.dataset.fixtureIndex = String(index);
+    return card;
+  }
+  const records = (size, width, text, svg) => Array.from({ length: size }, (_, index) => {
+    const card = band(mount(width, gate.modes[0], true), index);
+    card.draw(text + "\n%% fixture-card-" + index, svg);
+    return card;
+  });
+
+  function pulse() {
+    let last = performance.now();
+    const gaps = [], tasks = [];
+    const timer = setInterval(() => {
+      const now = performance.now();
+      gaps.push(now - last);
+      last = now;
+    }, gate.heartbeatMs);
+    const observer = new PerformanceObserver((list) => tasks.push(...list.getEntries().map((e) => e.duration)));
+    observer.observe({ type: "longtask" });
+    return () => {
+      clearInterval(timer);
+      observer.disconnect();
+      return { gapMs: Math.round(Math.max(0, ...gaps)), longTaskMs: Math.round(Math.max(0, ...tasks)),
+        samples: gaps.length };
+    };
+  }
+
+  function grid() {
+    const lines = ["flowchart TD"];
+    const n = gate.gridSide;
+    for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) {
+      const here = "cell" + row + "_" + col;
+      if (row + 1 < n) lines.push(here + " --> cell" + (row + 1) + "_" + col);
+      if (col + 1 < n) lines.push(here + " --> cell" + row + "_" + (col + 1));
+    }
+    return lines.join("\n");
+  }
+
+  async function checkpoint(name) {
+    console.log("fixture-gc:" + name);
+    await wait(gate.checkpointMs);
+  }
+
+  async function load() {
+    const stock = action === "stock-load";
+    const generous = action === "generous-load";
+    const width = gate.widths[0];
+    scrollTo(0, 0);
+    color(gate.modes[0]);
+    const text = grid();
+    const largeSvg = await native(text), smallSvg = await native(small);
+    const large = mount(width, gate.modes[0], true);
+    const before = large.draw(text, largeSvg);
+    const size = { nodes: before.querySelectorAll("g.node").length,
+      edges: before.querySelectorAll("path[data-id]").length, characters: text.length };
+    await waitFrame();
+    await waitFrame();
+    const stopGrid = pulse();
+    body.append(large.host);
+    if (generous) await until(() => large.elk);
+    await wait(gate.loadObservationMs);
+    const gridState = { ...size, ...stopGrid(), drawn: large.elk, kept: large.svg === before };
+    body.replaceChildren();
+    if (generous) return { grid: gridState, passed: gridState.drawn };
+
+    await checkpoint("before");
+    const batch = await (async () => {
+      const cards = records(gate.batchCards, width, small, smallSvg);
+      const stopBatch = pulse();
+      body.append(...cards.map((c) => c.host));
+      const first = cards.filter(visible);
+      const center = innerHeight * settings.priorityAnchor;
+      const priority = [...first].sort((a, b) => {
+        const distance = (c) => {
+          const r = c.host.getBoundingClientRect();
+          return Math.abs((Math.max(0, r.top) + Math.min(innerHeight, r.bottom)) / 2 - center);
+        };
+        return distance(a) - distance(b);
+      }).map((card) => Number(card.host.dataset.fixtureIndex));
+      if (!stock) await until(() => first.every((card) => card.elk));
+      await wait(gate.loadObservationMs);
+      const batch = { ...stopBatch(), count: cards.length, first: priority,
+        drawn: cards.flatMap((c, i) => c.elk ? [i] : []) };
+      // Move straight to previously invisible cards. There must be no sweep
+      // of the intervening offscreen cards.
+      const last = cards.at(-1);
+      last.host.scrollIntoView({ block: "end" });
+      const second = cards.filter(visible);
+      if (!stock) await until(() => second.every((card) => card.elk));
+      batch.afterScroll = cards.flatMap((c, i) => c.elk ? [i] : []);
+      batch.second = second.map((c) => Number(c.host.dataset.fixtureIndex));
+      body.replaceChildren();
+      scrollTo(0, 0);
+
+      return batch;
+    })();
+
+    let churn = 0;
+    for (let row = 0; row < gate.soakRounds; row++) {
+      const next = records(gate.soakCards, width, small, smallSvg);
+      body.append(...next.map((card) => card.host));
+      if (!stock) {
+        for (const target of [next[0], next.at(-1)]) {
+          target.host.scrollIntoView({ block: "nearest" });
+          const inView = next.filter(visible);
+          await until(() => inView.every((card) => card.elk));
+        }
+      }
+      churn += next.filter((card) => card.elk).length;
+      body.replaceChildren();
+      scrollTo(0, 0);
+      await waitFrame();
+    }
+    await wait(settings.workerIdleMs + gate.checkpointMs);
+    const firstSet = [...batch.first].sort((a, b) => a - b);
+    const union = [...new Set([...firstSet, ...batch.second])].sort((a, b) => a - b);
+    const queue = stock || (firstSet.join() === batch.drawn.join() && union.join() === batch.afterScroll.join());
+    return { grid: gridState, batch, churn, queue, attached: document.querySelectorAll(settings.hostSelector).length,
+      passed: gridState.kept && queue && (stock || churn === gate.soakRounds * gate.soakCards) };
+  }
+
+  async function limits() {
+    color(gate.modes[0]);
+    const width = gate.widths[0], output = [];
+    const tooManyNodes = "flowchart LR\n" + Array.from({ length: settings.maxNodes + 1 }, (_, i) => "n" + i).join("\n");
+    const edges = [];
+    for (let i = 0; edges.length <= settings.config.maxEdges; i++) {
+      for (let j = 0; j < gate.gridSide * 2 && edges.length <= settings.config.maxEdges; j++) {
+        if (i !== j) edges.push("n" + i + " --> n" + j);
+      }
+    }
+    const cases = [
+      ["nodes", tooManyNodes], ["edges", "flowchart LR\n" + edges.join("\n")],
+      ["characters", small + "\n%% " + "x".repeat(settings.config.maxTextSize)],
+    ];
+    for (const [name, source] of cases) {
+      const nativeMarkup = await native(source);
+      const card = mount(width, gate.modes[0], true);
+      const old = card.draw(source, nativeMarkup);
+      const markup = old.outerHTML;
+      body.replaceChildren(card.host);
+      await wait(gate.failureObservationMs);
+      output.push({ name, kept: card.svg === old && old.outerHTML === markup,
+        nodes: old.querySelectorAll("g.node").length, edges: old.querySelectorAll("path[data-id]").length,
+        characters: source.length });
+    }
+    return { cases: output, passed: output.every((item) => item.kept) &&
+      output[0].nodes > settings.maxNodes && output[1].edges > settings.config.maxEdges &&
+      output[2].characters > settings.config.maxTextSize };
+  }
+
+  async function stopped() {
+    color(gate.modes[0]);
+    const width = gate.widths[0], markup = await native(small);
+    const cases = [];
+    for (const type of ["fixtureSpin", "fixturePending"]) {
+      const following = mount(width, gate.modes[0], true);
+      following.draw(small, markup);
+      following.host.style.cssText += ";position:absolute;top:14px";
+      const hanging = mount(width, gate.modes[0], true);
+      const old = hanging.draw(small + "\n%% " + type, markup);
+      hanging.host.style.cssText += ";position:absolute;top:" + (innerHeight / 2 - 25) + "px";
+      const stopPulse = pulse();
+      body.replaceChildren(following.host, hanging.host);
+      const continued = await until(() => following.elk);
+      cases.push({ type, continued, same: hanging.svg === old, ...stopPulse() });
+      body.replaceChildren();
+      await waitFrame();
+    }
+    return { cases, passed: cases.every((test) => test.continued && test.same) };
+  }
+
+  async function links() {
+    color(gate.modes[0]);
+    const source = small + '\n click a "https://layout-probe.invalid/"';
+    const output = mount(gate.widths[0], gate.modes[0], true);
+    const old = output.draw(source, await native(source));
+    body.append(output.host);
+    await wait(gate.failureObservationMs);
+    return { same: old === output.svg, passed: old === output.svg };
+  }
+  const sample = fixtures.find(({ name }) => name === "chart-1.mmd").text;
+  if (action === "corpus") return corpus();
+  if (["load", "stock-load", "generous-load"].includes(action)) return load();
+  if (action === "limits") return limits();
+  if (action === "stopped") return stopped();
+  if (action === "link") return links();
+  if (action === "streaming") return streaming();
+  color(gate.modes[0]);
+  const nativeSample = await native(sample);
+  let warm = null;
+  if (action === "warm-handoff") {
+    const primer = mount(gate.widths[0], gate.modes[0], true);
+    primer.draw(sample, nativeSample);
+    body.append(primer.host);
+    warm = await until(() => primer.elk);
+    body.replaceChildren();
+  }
+  const card = mount(gate.widths[0], gate.modes[0], action !== "no-source");
+  const old = card.draw(sample, nativeSample);
+  const markup = old.outerHTML;
+  const below = document.createElement("p");
+  below.textContent = "Text immediately below the diagram";
+  body.append(card.host, below);
+  if (action === "handoff" || action === "warm-handoff") {
+    const timing = frames(card, below);
+    const drawn = await until(() => card.elk);
+    await waitFrame();
+    const notice = timing();
+    return { notice, warm, passed: drawn && notice.blankFrames === 0 && warm !== false };
+  }
+  await wait(gate.failureObservationMs);
+  const same = card.svg === old && card.svg.outerHTML === markup;
+  return { same, replaced: card.elk, passed: same && !card.elk };
+};

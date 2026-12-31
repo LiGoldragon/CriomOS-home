@@ -165,6 +165,13 @@ let
     </fontconfig>
   '';
 
+  pwvucontrolRoute = builtins.fromJSON (builtins.readFile ./pwvucontrol-route.json);
+  pwvucontrol = inputs.self.legacyPackages.${pkgs.stdenv.hostPlatform.system}.${pwvucontrolRoute.command};
+  pwvucontrolBin = lib.getExe' pwvucontrol pwvucontrolRoute.command;
+  pwvucontrolDesktop = pkgs.runCommand pwvucontrolRoute.desktopFile { } ''
+    substitute ${pwvucontrol}/share/applications/${pwvucontrolRoute.desktopFile} "$out" \
+      --replace-fail ${lib.escapeShellArg "Exec=${pwvucontrolRoute.command}"} ${lib.escapeShellArg "Exec=${pwvucontrolBin}"}
+  '';
   modernGraphicalPackages = with pkgs; [
     mpv
     # ctags
@@ -181,7 +188,7 @@ let
     ffmpeg-full
     # start("GTK")
     gitg
-    pwvucontrol # Pipewire audio GTK UI
+    pwvucontrol
     sonata
     dino
     # ptask # Broken
@@ -578,7 +585,10 @@ in
       ghostty = {
         enable = true;
         installVimSyntax = true;
-        settings.keybind = [ "ctrl+enter=unbind" ];
+        settings = {
+          async-backend = "epoll";
+          keybind = [ "ctrl+enter=unbind" ];
+        };
       };
 
       fzf = {
@@ -738,6 +748,7 @@ in
         ];
 
       file = {
+        ".local/bin/${pwvucontrolRoute.command}".source = pwvucontrolBin;
         ".config/IJHack/QtPass.conf".text = ''
           [General]
           autoclearSeconds=20
@@ -829,6 +840,7 @@ in
     };
 
     xdg = {
+      dataFile."applications/${pwvucontrolRoute.desktopFile}".source = pwvucontrolDesktop;
       portal = {
         enable = true;
         extraPortals = with pkgs; [
@@ -844,14 +856,16 @@ in
         };
       };
 
-      configFile = {
-        "fontconfig/conf.d/10-CriomOS-fonts-paths.conf".text = mkFontConf;
-
-      };
-
-      configFile."handlr/handlr.toml".text = ''
-        expand_wildcards = true
-      '';
+      configFile =
+        builtins.mapAttrs (_: settings: { text = toJSON settings; }) (
+          builtins.fromJSON (builtins.readFile ./wireplumber-rules.json)
+        )
+        // {
+          "fontconfig/conf.d/10-CriomOS-fonts-paths.conf".text = mkFontConf;
+          "handlr/handlr.toml".text = ''
+            expand_wildcards = true
+          '';
+        };
 
       mimeApps = {
         enable = true;

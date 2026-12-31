@@ -1,0 +1,21 @@
+{
+  "wireplumber/wireplumber.conf.d/51-jbl-tour-one-m2.conf": {
+    "monitor.bluez.rules": [
+      {
+        "matches": [
+          {
+            "device.api": "bluez5",
+            "device.vendor.id": "bluetooth:02b0",
+            "device.alias": "JBL TOUR ONE M2"
+          }
+        ],
+        "actions": {
+          "update-props": {
+            "bluez5.bap.preset": "48_4_2",
+            "pwvucontrol.shown-profiles": "bap-sink bap-duplex"
+          }
+        }
+      }
+    ]
+  }
+}

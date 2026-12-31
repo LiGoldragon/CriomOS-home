@@ -1,0 +1,12 @@
+flowchart LR
+    q["a sequence of events"] -- "is drawn as" --> s["a series of steps"]
+    s --> sd["a sequence diagram"]
+    s --> tl["a timeline"]
+    s --> fc["a flowchart"]
+    s --> st["a state diagram"]
+    sd --> src["the order of its source lines"]
+    tl --> src
+    fc --> ar["its arrows, step after step"]
+    st --> ar
+    fc -. "never" .-> src
+    st -. "never" .-> src

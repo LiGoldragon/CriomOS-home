@@ -61,8 +61,16 @@ let
   versionData = builtins.fromJSON (builtins.readFile ./hashes.json);
   inherit (versionData) version urls hashes;
   platform = stdenvNoCC.hostPlatform.system;
-  labelSeparation = ./label-separation.js;
-  labelSeparationSettings = ./label-separation.json;
+  diagramSettings = ./diagram-settings.json;
+  diagramEngine = pkgs.callPackage ./diagram-engine { };
+  diagramPreload = pkgs.runCommand "claude-desktop-elk-preload" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
+    node ${./compose-preload.cjs} ${./diagram-loader.js} ${./diagram-routine.js} ${diagramSettings} \
+      ${./diagram-svg.js} > "$out"
+  '';
+  diagramMain = pkgs.runCommand "claude-desktop-elk-main" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
+    node ${./compose-main.cjs} ${./diagram-main.cjs} ${diagramSettings} ${./diagram-worker.js} \
+      ${./diagram-svg.js} ${diagramEngine}/flowchart-elk.js > "$out"
+  '';
   keepAwakeNames = builtins.fromJSON (builtins.readFile ./keep-awake-names.json);
   desktopItem = makeDesktopItem {
     name = pname;
@@ -184,7 +192,7 @@ stdenvNoCC.mkDerivation {
     } "$out/lib/claude-desktop/claude-desktop"
 
     asar extract "$out/lib/claude-desktop/resources/app.asar" "$TMPDIR/desktop-app"
-    node - "$TMPDIR/desktop-app" "${claudeCodePackage}/bin/claude" "$out/lib/claude-desktop/resources/app.asar" "${pkgs.asar}/lib/node_modules/@electron/asar" ${labelSeparation} ${labelSeparationSettings} <<'NODE'
+    node - "$TMPDIR/desktop-app" "${claudeCodePackage}/bin/claude" "$out/lib/claude-desktop/resources/app.asar" "${pkgs.asar}/lib/node_modules/@electron/asar" ${diagramPreload} ${diagramSettings} ${diagramMain} <<'NODE'
     const fs = require("node:fs");
     const path = require("node:path");
     const asar = require(process.argv[5]);
@@ -204,15 +212,12 @@ stdenvNoCC.mkDerivation {
     if (source.split(anchor).length !== 2) throw new Error("Claude manager initialization anchor changed");
     const call = "this.localBinaryInitPromise=this.initLocalBinary(" + JSON.stringify(binary) + ")";
     fs.writeFileSync(file, source.replace(anchor, call));
-    // Edge labels that Mermaid drew over each other are moved apart in the
-    // main view, by a routine appended to its existing preload.
-    const separation = fs.readFileSync(process.argv[6], "utf8").trim();
-    const separationSettings = JSON.parse(fs.readFileSync(process.argv[7], "utf8"));
-    const preload = path.join(root, separationSettings.preload);
-    // A vendor release without this preload is reported, and ships without
-    // the routine; the label-separation gate then fails on it.
-    if (fs.existsSync(preload)) fs.appendFileSync(preload, "\n;(" + separation + "\n)(" + JSON.stringify(separationSettings) + ");\n");
-    else console.warn("label separation " + separationSettings.version + ": main-view preload " + separationSettings.preload + " is absent");
+    // The vendor entry and existing first-party preload get exact suffixes.
+    const diagramSettings = JSON.parse(fs.readFileSync(process.argv[7], "utf8"));
+    const { main } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+    if (main !== diagramSettings.main) throw Error("vendor main entry changed");
+    fs.appendFileSync(path.join(root, main), fs.readFileSync(process.argv[8]));
+    fs.appendFileSync(path.join(root, diagramSettings.preload), fs.readFileSync(process.argv[6]));
     const paths = originalUnpacked.map(name => path.join(root, name.slice(1)));
     const unpack = paths.length === 1 ? paths[0] : "{" + paths.join(",") + "}";
     asar.createPackageWithOptions(root, archive, {unpack}).then(() => {
@@ -233,6 +238,7 @@ stdenvNoCC.mkDerivation {
     runHook postInstall
   '';
   passthru = {
+    inherit diagramEngine diagramPreload diagramSettings diagramMain;
     category = "AI Coding Agents";
     updater = mkUpdater {
       kind = "script";

@@ -1,0 +1,302 @@
+{
+  "version": "0.3.3",
+  "preload": ".vite/build/mainView.js",
+  "origins": [
+    "https://claude.ai"
+  ],
+  "detachedUrl": "about:blank",
+  "world": 4201,
+  "worldName": "CriomOS flowchart ELK",
+  "bridge": "criomosReadDiagramSource",
+  "hostSelector": "[data-mermaid]",
+  "modeAttribute": "data-mermaid",
+  "chartSelector": "svg.flowchart",
+  "marker": "data-criomos-elk",
+  "sourceTicket": "data-criomos-elk-source",
+  "fiberPrefix": "__reactFiber$",
+  "fiberDepth": 6,
+  "quietMs": 120,
+  "limitMs": 3500,
+  "sourceStart": "^\\s*(?:(?:%%[^\\r\\n]*)(?:\\r?\\n|$)\\s*)*(?:graph|flowchart(?:-elk)?)\\b",
+  "leaveSource": [
+    "@\\{",
+    "(?:^|;)\\s*click\\b",
+    "%%\\s*\\{"
+  ],
+  "config": {
+    "startOnLoad": false,
+    "layout": "elk",
+    "look": "classic",
+    "theme": "base",
+    "htmlLabels": false,
+    "securityLevel": "strict",
+    "suppressErrorRendering": true,
+    "maxTextSize": 20000,
+    "maxEdges": 240,
+    "fontFamily": "Arial, sans-serif",
+    "secure": [
+      "secure",
+      "securityLevel",
+      "layout",
+      "look",
+      "theme",
+      "themeVariables",
+      "themeCSS",
+      "startOnLoad",
+      "htmlLabels",
+      "dompurifyConfig",
+      "maxTextSize",
+      "maxEdges",
+      "suppressErrorRendering"
+    ]
+  },
+  "modes": {
+    "light": {
+      "themeVariables": {
+        "primaryColor": "#F0F0F0",
+        "primaryBorderColor": "#D8D8D8",
+        "primaryTextColor": "#191919",
+        "lineColor": "#919191",
+        "secondaryColor": "#E8E8E8",
+        "tertiaryColor": "#CC785C",
+        "clusterBkg": "#FFFFFF",
+        "clusterBorder": "#919191",
+        "edgeLabelBackground": "#E8E8E8"
+      },
+      "classes": {
+        "subject": "fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#191919",
+        "effect": "fill:#dcfce7,stroke:#15803d,color:#191919,stroke-dasharray:4 3"
+      }
+    },
+    "dark": {
+      "themeVariables": {
+        "primaryColor": "transparent",
+        "primaryBorderColor": "#A1A1A1",
+        "primaryTextColor": "#E5E5E5",
+        "lineColor": "#A1A1A1",
+        "secondaryColor": "transparent",
+        "tertiaryColor": "#CC785C",
+        "clusterBkg": "#1F1F1F",
+        "clusterBorder": "#A1A1A1",
+        "edgeLabelBackground": "transparent"
+      },
+      "classes": {
+        "subject": "fill:#1e3a5f,stroke:#7fb2ff,stroke-width:2px,color:#E5E5E5",
+        "effect": "fill:#173a26,stroke:#6fcf97,color:#E5E5E5,stroke-dasharray:4 3"
+      }
+    }
+  },
+  "main": ".vite/build/launcher.js",
+  "layoutBridge": "criomosDrawDiagram",
+  "layoutChannel": "criomos:flowchart-layout",
+  "partition": "criomos-flowchart-offline",
+  "workerCsp": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+  "workerIdleMs": 2300,
+  "sourceReadMs": 300,
+  "stopGraceMs": 400,
+  "priorityAnchor": 0.5,
+  "maxNodes": 128,
+  "maxOutputBytes": 420000,
+  "drawing": {
+    "idPrefix": "criomos-elk-svg-",
+    "omit": [
+      "style",
+      "filter",
+      "linearGradient",
+      "radialGradient"
+    ],
+    "maxItems": 4200,
+    "maxAttributes": 52,
+    "maxAttributeChars": 18000,
+    "tags": [
+      "svg",
+      "g",
+      "path",
+      "defs",
+      "marker",
+      "rect",
+      "circle",
+      "ellipse",
+      "line",
+      "polyline",
+      "polygon",
+      "text",
+      "tspan",
+      "title",
+      "desc",
+      "clipPath"
+    ],
+    "styleTags": [
+      "path",
+      "marker",
+      "rect",
+      "circle",
+      "ellipse",
+      "line",
+      "polyline",
+      "polygon",
+      "text",
+      "tspan"
+    ],
+    "geometry": [
+      "viewBox",
+      "points"
+    ],
+    "words": [
+      "data-id",
+      "aria-label",
+      "aria-roledescription",
+      "role",
+      "preserveAspectRatio",
+      "markerUnits",
+      "orient"
+    ],
+    "classes": [
+      "flowchart",
+      "node",
+      "edgeLabel",
+      "cluster-label",
+      "cluster",
+      "flowchart-link",
+      "label",
+      "nodeLabel",
+      "edgePaths",
+      "edgeLabels",
+      "nodes",
+      "clusters",
+      "labelBkg",
+      "marker",
+      "text-inner-tspan",
+      "outer-path",
+      "edge-thickness-normal",
+      "edge-pattern-solid",
+      "edge-pattern-dotted"
+    ],
+    "references": [
+      "marker-start",
+      "marker-mid",
+      "marker-end",
+      "clip-path"
+    ],
+    "styles": {
+      "colors": [
+        "fill",
+        "stroke",
+        "color"
+      ],
+      "numbers": [
+        "fill-opacity",
+        "stroke-opacity",
+        "stroke-width",
+        "stroke-dasharray",
+        "stroke-dashoffset",
+        "opacity",
+        "font-size"
+      ],
+      "words": {
+        "stroke-linecap": [
+          "butt",
+          "round",
+          "square"
+        ],
+        "stroke-linejoin": [
+          "miter",
+          "round",
+          "bevel"
+        ],
+        "fill-rule": [
+          "nonzero",
+          "evenodd"
+        ],
+        "font-weight": [
+          "normal",
+          "bold",
+          "400",
+          "500",
+          "600",
+          "700"
+        ],
+        "font-style": [
+          "normal",
+          "italic",
+          "oblique"
+        ],
+        "text-anchor": [
+          "start",
+          "middle",
+          "end"
+        ],
+        "dominant-baseline": [
+          "auto",
+          "middle",
+          "central",
+          "hanging",
+          "alphabetic"
+        ],
+        "visibility": [
+          "visible",
+          "hidden"
+        ],
+        "white-space": [
+          "normal",
+          "pre",
+          "pre-wrap"
+        ]
+      }
+    },
+    "maxDepth": 28,
+    "textTags": [
+      "text",
+      "tspan"
+    ],
+    "textStyles": [
+      "font-size",
+      "font-weight",
+      "font-style",
+      "text-anchor",
+      "dominant-baseline",
+      "white-space"
+    ],
+    "styleDefaults": {
+      "fill": "rgb(0, 0, 0)",
+      "stroke": "none",
+      "color": "rgb(0, 0, 0)",
+      "fill-opacity": "1",
+      "fill-rule": "nonzero",
+      "stroke-opacity": "1",
+      "stroke-width": "1px",
+      "stroke-dasharray": "none",
+      "stroke-dashoffset": "0px",
+      "opacity": "1",
+      "stroke-linecap": "butt",
+      "stroke-linejoin": "miter",
+      "font-weight": "400",
+      "font-style": "normal",
+      "text-anchor": "start",
+      "dominant-baseline": "auto",
+      "visibility": "visible",
+      "white-space": "normal"
+    },
+    "lengths": [
+      "width",
+      "height",
+      "x",
+      "y",
+      "x1",
+      "y1",
+      "x2",
+      "y2",
+      "cx",
+      "cy",
+      "r",
+      "rx",
+      "ry",
+      "dx",
+      "dy",
+      "markerWidth",
+      "markerHeight",
+      "refX",
+      "refY"
+    ]
+  }
+}

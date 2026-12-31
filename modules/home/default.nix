@@ -43,11 +43,13 @@ in
     ./core-packages.nix
     ./text-scale.nix
     ./visual-theme.nix
+    ./pulse-microphone-volume.nix
     ./desktop-database.nix
     ./base.nix
     # Activation keeps gcroots/current-home on the live Home.
     ./current-home-link.nix
     ./profiles/min
+    ./profiles/min/sound-recorder.nix
     ./profiles/min/buzz.nix
     ./profiles/min/codex-plain.nix
     # The Codex app-servers, by version, and the current one.
@@ -71,6 +73,7 @@ in
     # the home-manager generation. Re-introducing them as explicit
     # imports.
     ./profiles/min/niri.nix
+    ./profiles/min/niri-desktop-layout.nix
     # Terminal scopes survive a kernel OOM kill of one of their processes.
     ./profiles/min/terminal-scopes.nix
     ./profiles/min/ui-priority.nix
@@ -131,6 +134,7 @@ in
     ./profiles/min/active-network.nix
     ./profiles/min/bitwarden.nix
     ./profiles/med
+    ./profiles/med/tonearm.nix
     ./profiles/med/cli-tools.nix
     ./profiles/med/emacs.nix
     # NOT importing ./profiles/med/element.nix here — that file declares

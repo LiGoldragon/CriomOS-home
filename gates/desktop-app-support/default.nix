@@ -73,8 +73,7 @@ pkgs.runCommand "desktop-app-support-contract"
     set -eu
 
     # Compare against the vendor archive, including its unpacked scripts.
-    # Only the local Code initializer may change, and the main-view preload
-    # must append the exact label-separation routine.
+    # Check the Code initializer and two exact ELK suffixes, nothing else.
     claude_pristine="$TMPDIR/claude-pristine"
     claude_program=${claudeDesktopPackage}/lib/claude-desktop/claude-desktop
     mkdir -p "$claude_pristine"
@@ -86,8 +85,9 @@ pkgs.runCommand "desktop-app-support-contract"
       "$claude_pristine/usr/lib/claude-desktop/resources/app.asar" \
       "${claudeDesktopPackage}/lib/claude-desktop/resources/app.asar" \
       "${ownedAgentPackages.claudeCodePackage}/bin/claude" \
-      ${../../owned-agents/claude-desktop/label-separation.js} \
-      ${../../owned-agents/claude-desktop/label-separation.json}
+      ${claudeDesktopPackage.diagramPreload} \
+      ${claudeDesktopPackage.diagramSettings} \
+      ${claudeDesktopPackage.diagramMain}
 
     # Claude Desktop asks for no lock that keeps the screen on by a name that is
     # answered. A release that asks by other names fails here.

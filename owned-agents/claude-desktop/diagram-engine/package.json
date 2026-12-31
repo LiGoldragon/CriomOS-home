@@ -1,0 +1,10 @@
+{
+  "name": "criomos-claude-flowchart-elk",
+  "private": true,
+  "scripts": {"build": "node build.mjs"},
+  "dependencies": {
+    "elkjs": "0.12.2",
+    "esbuild": "0.28.2",
+    "mermaid": "12.4.1"
+  }
+}

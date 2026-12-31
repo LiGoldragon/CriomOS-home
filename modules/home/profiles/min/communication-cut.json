@@ -1,0 +1,5 @@
+{
+  "place": "communication-0191",
+  "reference": "direction-matrix/reference-0.9.0.json",
+  "stopTimeout": "120s"
+}
