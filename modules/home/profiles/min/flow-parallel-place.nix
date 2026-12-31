@@ -17,15 +17,7 @@ let
       " Environment.{ ANTHROPIC_BASE_URL http://127.0.0.1:PORT } Environment.{ ANTHROPIC_API_KEY played }"
     ]
     [ (path "herdr/herdr/sessions/${cfg.name}/herdr.sock") root "${flow}/opencode" "" ];
-  claudeConfig = "Environment.{ CLAUDE_CONFIG_DIR ";
-  claudeEnvironment = lib.concatStringsSep " " (
-    lib.mapAttrsToList (key: value: "Environment.{ ${key} ${value} }") declaration.claudeEnvironment
-  );
-  programs = renderPrograms (
-    lib.replaceStrings [ claudeConfig ] [ "${claudeEnvironment} ${claudeConfig}" ] (
-      builtins.readFile "${flow}/runs/programs.datom"
-    )
-  );
+  programs = renderPrograms (builtins.readFile "${flow}/runs/programs.datom");
   # This is the release's whole Flow tool description, also used by the gateway.
   toolText = lib.removeSuffix "»" (lib.last (lib.splitString "{ flow-mcp\n    flow\n    «"
     (lib.head (lib.splitString "\n    «One request, as its datom.» }" programs))));
