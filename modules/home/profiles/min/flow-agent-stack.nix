@@ -113,10 +113,13 @@ in
       data.candidatePlace
     ];
     criomosHome.curriculumInstances.${place} = privateCurriculum.instance;
-    systemd.user.services.${curriculum.unit}.Service.ExecStartPre = [
-      (toString privateCurriculum.seedDeployment)
-      privateCurriculum.rootStorePaths
-    ];
+    systemd.user.services.${curriculum.unit} = {
+      Unit.X-SwitchMethod = "keep-old";
+      Service.ExecStartPre = [
+        (toString privateCurriculum.seedDeployment)
+        privateCurriculum.rootStorePaths
+      ];
+    };
     xdg.configFile."nexus/${place}/${data.curriculum.pair.frontMatterFile}".source =
       privateCurriculum.authoredFrontMatter;
     criomosHome.curriculum.client = pkgs.runCommand "curriculum-${place}-client" { } ''

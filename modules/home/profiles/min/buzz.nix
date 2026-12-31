@@ -1,7 +1,7 @@
-{ inputs, lib, pkgs, user, ... }:
+{ horizon, inputs, lib, pkgs, ... }:
 let
   desktop = builtins.fromJSON (builtins.readFile ../../../../lib/buzz/desktop.json);
-  adapter = builtins.fromJSON (builtins.readFile ../../../../owned-agents/claude-agent-acp/release.json);
+  edge = horizon.node.behavesAs.edge;
   system = pkgs.stdenv.hostPlatform.system;
   packages = import ../../../../lib/buzz {
     pkgs = inputs.nixpkgs.legacyPackages.${system};
@@ -9,12 +9,15 @@ let
     desktopRustOverlay = inputs.buzz-desktop-rust;
   };
 in
-{
-  # Package the client tools for supported targets; do not start anything.
-  home.packages = builtins.attrValues packages ++ lib.optional (
-    (user.isCodeDev or false) && builtins.hasAttr system adapter.assets
-  ) inputs.self.packages.${system}.${adapter.name};
-  xdg.mimeApps.defaultApplications = lib.mkIf (builtins.hasAttr desktop.launcher packages) (
-    lib.genAttrs desktop.desktopMimeTypes (_: desktop.desktopEntry)
-  );
-}
+lib.mkMerge [
+  (lib.mkIf (!edge) {
+    home.packages = builtins.attrValues packages;
+    xdg.mimeApps.defaultApplications = lib.mkIf (builtins.hasAttr desktop.launcher packages) (
+      lib.genAttrs desktop.desktopMimeTypes (_: desktop.desktopEntry)
+    );
+  })
+  (lib.mkIf edge {
+    # Mask a system-supplied launcher without changing the application's data.
+    xdg.dataFile."applications/${desktop.desktopEntry}".text = "[Desktop Entry]\nHidden=true\n";
+  })
+]
