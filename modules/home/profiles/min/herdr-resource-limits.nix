@@ -26,7 +26,7 @@ let
   };
 in
 {
-  config = lib.mkIf (config.criomosHome.flowAgentStack.enable && portable && !builder && !largeAi && fits) {
+  config = lib.mkIf ((config.criomosHome.flowAgentStack.enable or false) && portable && !builder && !largeAi && fits) {
     xdg.configFile = lib.mapAttrs' dropIn policy.units;
   };
 }
