@@ -71,6 +71,11 @@ let
     node ${./compose-main.cjs} ${./diagram-main.cjs} ${diagramSettings} ${./diagram-worker.js} \
       ${./diagram-svg.js} ${diagramEngine}/flowchart-elk.js > "$out"
   '';
+  detachedTitle = ./detached-title.json;
+  detachedTitleSettings = builtins.fromJSON (builtins.readFile detachedTitle);
+  detachedTitleSuffix = pkgs.writeText "claude-desktop-detached-title-${detachedTitleSettings.version}.js" ''
+    ;${builtins.readFile ./detached-title.cjs}(${builtins.toJSON detachedTitleSettings}, exports.WindowManager);
+  '';
   keepAwakeNames = builtins.fromJSON (builtins.readFile ./keep-awake-names.json);
   desktopItem = makeDesktopItem {
     name = pname;
@@ -192,7 +197,7 @@ stdenvNoCC.mkDerivation {
     } "$out/lib/claude-desktop/claude-desktop"
 
     asar extract "$out/lib/claude-desktop/resources/app.asar" "$TMPDIR/desktop-app"
-    node - "$TMPDIR/desktop-app" "${claudeCodePackage}/bin/claude" "$out/lib/claude-desktop/resources/app.asar" "${pkgs.asar}/lib/node_modules/@electron/asar" ${diagramPreload} ${diagramSettings} ${diagramMain} <<'NODE'
+    node - "$TMPDIR/desktop-app" "${claudeCodePackage}/bin/claude" "$out/lib/claude-desktop/resources/app.asar" "${pkgs.asar}/lib/node_modules/@electron/asar" ${diagramPreload} ${diagramSettings} ${diagramMain} ${detachedTitle} ${detachedTitleSuffix} <<'NODE'
     const fs = require("node:fs");
     const path = require("node:path");
     const asar = require(process.argv[5]);
@@ -218,6 +223,10 @@ stdenvNoCC.mkDerivation {
     if (main !== diagramSettings.main) throw Error("vendor main entry changed");
     fs.appendFileSync(path.join(root, main), fs.readFileSync(process.argv[8]));
     fs.appendFileSync(path.join(root, diagramSettings.preload), fs.readFileSync(process.argv[6]));
+    const { manager } = JSON.parse(fs.readFileSync(process.argv[9], "utf8"));
+    const detachedManager = path.join(root, manager);
+    fs.accessSync(detachedManager, fs.constants.F_OK);
+    fs.appendFileSync(detachedManager, fs.readFileSync(process.argv[10]));
     const paths = originalUnpacked.map(name => path.join(root, name.slice(1)));
     const unpack = paths.length === 1 ? paths[0] : "{" + paths.join(",") + "}";
     asar.createPackageWithOptions(root, archive, {unpack}).then(() => {
@@ -238,7 +247,7 @@ stdenvNoCC.mkDerivation {
     runHook postInstall
   '';
   passthru = {
-    inherit diagramEngine diagramPreload diagramSettings diagramMain;
+    inherit diagramEngine diagramPreload diagramSettings diagramMain detachedTitle detachedTitleSuffix;
     category = "AI Coding Agents";
     updater = mkUpdater {
       kind = "script";

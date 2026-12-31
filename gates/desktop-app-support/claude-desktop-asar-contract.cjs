@@ -2,8 +2,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const [asarModule, vendor, packaged, claudeCode, diagramPreload, diagramSettings, diagramMain] =
-  process.argv.slice(2);
+const [asarModule, vendor, packaged, claudeCode, diagramPreload, diagramSettings, diagramMain,
+  detachedTitle, detachedTitleSuffix] = process.argv.slice(2);
 const asar = require(asarModule);
 const entries = (archive) => asar.listPackage(archive).sort();
 const vendorEntries = entries(vendor);
@@ -15,8 +15,10 @@ const localInitializer =
   JSON.stringify(claudeCode) +
   ")";
 const settings = JSON.parse(fs.readFileSync(diagramSettings, "utf8"));
+const { manager } = JSON.parse(fs.readFileSync(detachedTitle, "utf8"));
 const suffixes = new Map([[settings.preload, fs.readFileSync(diagramPreload)],
-  [settings.main, fs.readFileSync(diagramMain)]]);
+  [settings.main, fs.readFileSync(diagramMain)], [manager, fs.readFileSync(detachedTitleSuffix)]]);
+assert.equal(suffixes.size, 3, "suffix entries must be distinct");
 let checkedSuffixes = 0;
 let changedManagers = 0;
 
@@ -52,7 +54,7 @@ for (const entry of vendorEntries) {
   const packagedBytes = packagedScript ?? asar.extractFile(packaged, name, false);
   if (suffixes.has(name)) {
     assert.ok(packagedBytes.equals(Buffer.concat([vendorBytes, suffixes.get(name)])),
-      `${name}: exact ELK suffix`);
+      `${name}: exact declared suffix`);
     checkedSuffixes++;
     continue;
   }
@@ -69,4 +71,4 @@ for (const entry of vendorEntries) {
 
 assert.equal(changedManagers, 1, "exactly one packed manager must change");
 
-assert.equal(checkedSuffixes, suffixes.size, "every declared ELK hook must carry its exact suffix");
+assert.equal(checkedSuffixes, suffixes.size, "every declared hook must carry its exact suffix");

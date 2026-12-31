@@ -73,7 +73,7 @@ pkgs.runCommand "desktop-app-support-contract"
     set -eu
 
     # Compare against the vendor archive, including its unpacked scripts.
-    # Check the Code initializer and two exact ELK suffixes, nothing else.
+    # Check the Code initializer and exact ELK and detached-title suffixes.
     claude_pristine="$TMPDIR/claude-pristine"
     claude_program=${claudeDesktopPackage}/lib/claude-desktop/claude-desktop
     mkdir -p "$claude_pristine"
@@ -87,7 +87,9 @@ pkgs.runCommand "desktop-app-support-contract"
       "${ownedAgentPackages.claudeCodePackage}/bin/claude" \
       ${claudeDesktopPackage.diagramPreload} \
       ${claudeDesktopPackage.diagramSettings} \
-      ${claudeDesktopPackage.diagramMain}
+      ${claudeDesktopPackage.diagramMain} \
+      ${claudeDesktopPackage.detachedTitle} \
+      ${claudeDesktopPackage.detachedTitleSuffix}
 
     # Claude Desktop asks for no lock that keeps the screen on by a name that is
     # answered. A release that asks by other names fails here.

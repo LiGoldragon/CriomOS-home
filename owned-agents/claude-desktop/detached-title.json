@@ -1,0 +1,10 @@
+{
+  "version": "0.1.0",
+  "manager": ".vite/build/index.chunk-e9eam8hj.js",
+  "origin": "https://claude.ai",
+  "detachedUrl": "about:blank",
+  "framePrefix": "std_",
+  "placeholderTitles": ["Claude"],
+  "fallbackTitle": "Claude thread",
+  "waitMs": 1500
+}
