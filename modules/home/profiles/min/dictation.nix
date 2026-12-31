@@ -12,25 +12,15 @@ let
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   actions = config.lib.niri.actions;
   presentation = builtins.fromJSON (builtins.readFile ./listener-presentation.json);
-  listenerPackages = inputs.listener.packages.${pkgs.stdenv.hostPlatform.system};
-  listener = listenerPackages.default;
-  placeName = "listener";
+  clients = import ./listener-clients.nix { inherit inputs pkgs; };
+  inherit (clients) placeName;
+  listener = clients.package;
   matrixFile = "listener.matrix";
-  wordsFile = "listener-words.datom";
-  publicationCapacity = 256;
-  pairAdmission = [
-    "70000"
-    "8388608"
-    "25"
-    "1048576"
-    "64"
-  ];
+  wordsFile = "listener-v5-words.datom";
+  settings = builtins.fromJSON (builtins.readFile ./listener-start.json);
+  tools = "${pkgs.coreutils}/bin";
 
   pasteArguments = [
-    "--mode"
-    "paste"
-    "--injector"
-    "dotool"
     "--chord"
     "ctrl+v"
     "--chord-for"
@@ -46,65 +36,74 @@ let
   ];
   pasteProgram = pkgs.writeShellScript "listener-paste-niri" ''
     export DOTOOL_XKB_LAYOUT=${lib.escapeShellArg config.programs.niri.settings.input.keyboard.xkb.layout}
-    exec ${listenerPackages.listener-paste}/bin/listener-paste ${lib.escapeShellArgs pasteArguments}
+    exec ${clients.packages.listener-paste}/bin/listener-paste ${lib.escapeShellArgs pasteArguments}
   '';
   copyProgram = "${pkgs.wl-clipboard}/bin/wl-copy";
   secretProgram = pkgs.writeShellScript "listener-read-secret" ''
     exec ${pkgs.gopass}/bin/gopass show -o "$1"
   '';
 
-  initialConfiguration = pkgs.writeText "listener-initial.datom" (
-    lib.replaceStrings
-      [
-        "@PASTE@"
-        "@COPY@"
-        "@SECRET@"
-      ]
-      [
-        (toString pasteProgram)
-        copyProgram
-        (toString secretProgram)
-      ]
-      (builtins.readFile ./listener-initial.datom)
-  );
+  initialConfiguration = ./listener-initial.datom;
+  programs = pkgs.writeText "listener-programs.datom" ''
+    { Some.{ ${pasteProgram} [] }
+      Some.{ ${copyProgram} [] }
+      Some.{ ${pkgs.libnotify}/bin/notify-send [ -a Listener -- ] }
+      Some.{ ${secretProgram} [] } }
+  '';
 
   datomString = import ../../../../lib/datom-string-shell.nix;
-  nexus = pkgs.writeShellScript "listener-start-nexus" ''
-    set -eu
-    ${datomString}
-    if [[ -e "$LISTENER_STATE_DIRECTORY/${matrixFile}" ]]; then
-      exec ${listener}/bin/listener-nexus 'Open.${toString publicationCapacity}'
-    fi
-    configuration=$(<${initialConfiguration})
-    audio=$(datom_string "$LISTENER_STATE_DIRECTORY/audio")
-    live=$(datom_string "$LISTENER_STATE_DIRECTORY/live")
-    configuration="''${configuration//%AUDIO%/"$audio"}"
-    configuration="''${configuration//%LIVE%/"$live"}"
-    exec ${listener}/bin/listener-nexus "Create.{ ${toString publicationCapacity} $configuration }"
-  '';
-
-  # Its words are read again for every notice, so they change while it runs.
-  translator = pkgs.writeShellScript "listener-start-translator" ''
-    exec ${listener}/bin/listener-translator "''${XDG_CONFIG_HOME:-$HOME/.config}/nexus/${wordsFile}"
-  '';
-
   pair = pkgs.writeShellScript "listener-start-pair" ''
     set -eu
     ${datomString}
-    export LISTENER_STATE_DIRECTORY="''${XDG_STATE_HOME:-$HOME/.local/state}/nexus/${placeName}"
-    exec ${listener}/bin/listener-pair \
-      "{ ${placeName} $(datom_string "$XDG_RUNTIME_DIR/nexus/${placeName}") $(datom_string "$LISTENER_STATE_DIRECTORY") }" \
-      ${nexus} ${translator} ${lib.escapeShellArgs pairAdmission}
+    ${clients.place}
+    ${tools}/mkdir -m 0700 -p -- "$LISTENER_PLACE/audio"
+    cd "$LISTENER_PLACE"
+    # A broken symlink is an existing entry, not permission to create.
+    if [[ ! -e ${matrixFile} && ! -L ${matrixFile} ]]; then
+      configuration=$(<${initialConfiguration})
+      audio=$(datom_string "$LISTENER_PLACE/audio")
+      printf '%s\n' "''${configuration//%AUDIO%/"$audio"}" > configuration.datom
+      ${listener}/bin/listener-create
+    fi
+
+    words="''${XDG_CONFIG_HOME:-$HOME/.config}/nexus/${wordsFile}"
+    ${tools}/ln -sfnT -- "$words" words.datom
+    ${tools}/rm -f -- nexus nexus-meta translator translator-meta tuning
+
+    stop_children() {
+      for child in "''${nexus_pid:-}" "''${translator_pid:-}"; do
+        [[ -n "$child" ]] || continue
+        kill "$child" 2>/dev/null || true
+      done
+      wait || true
+    }
+    trap stop_children EXIT
+    trap 'exit 0' TERM INT
+    ${listener}/bin/listener-translator &
+    translator_pid=$!
+    for ((attempt=0; attempt<${toString settings.readinessAttempts}; attempt++)); do
+      [[ ! -S tuning || ! -S translator || ! -S translator-meta ]] || break
+      kill -0 "$translator_pid" 2>/dev/null || break
+      ${tools}/sleep ${lib.escapeShellArg settings.readinessInterval}
+    done
+    ${tools}/timeout ${lib.escapeShellArg settings.tuningTimeout} \
+      ${listener}/bin/listener ./tuning "$(<${programs})" >/dev/null
+
+    # The Translator must be able to show a startup refusal before the
+    # Nexus attempts to open the Matrix.
+    ${listener}/bin/listener-nexus &
+    nexus_pid=$!
+    wait -n "$nexus_pid" "$translator_pid"
   '';
 
-  # The Matrix outlives this Home generation, so the store paths it and its
-  # initial configuration name (the paste, copy and secret programs) are
-  # rooted beside it.
+  # The old Matrix may still refer to the old programs until it is upgraded,
+  # and the current Translator stores its tuning beside the Matrix.
   rootStorePaths = lib.escapeShellArgs [
     (import ../../../../lib/matrix-store-roots.nix { inherit lib pkgs; })
     "%S/nexus/${placeName}.store-roots"
     "%S/nexus/${placeName}/${matrixFile}"
-    initialConfiguration
+    "%S/nexus/${placeName}/programs.signal"
+    programs
   ];
 
   startDictationServices = pkgs.writeShellScript "criomos-start-dictation-services" ''
@@ -122,12 +121,12 @@ let
 in
 lib.mkIf (sizeAtLeast "Min" && behavesAs.edge) {
   home.packages = [
-    listener
+    clients.ordinary
+    clients.meta
     pkgs.fuzzel
     pkgs.wl-clipboard
   ];
 
-  xdg.configFile."nexus/listener.datom".text = "{ ${placeName} }\n";
   xdg.configFile."nexus/${wordsFile}".text =
     builtins.readFile "${inputs.listener}/crates/listener-emission/words.datom";
 
@@ -149,7 +148,8 @@ lib.mkIf (sizeAtLeast "Min" && behavesAs.edge) {
       ExecStartPre = rootStorePaths;
       ExecStart = "${pair}";
       Restart = "on-failure";
-      RestartSec = 2;
+      RestartSec = settings.restartSeconds;
+      RestartPreventExitStatus = [ settings.truncatedStoreStatus ];
       UMask = "0077";
       StandardError = "journal";
       PassEnvironment = [
@@ -170,7 +170,7 @@ lib.mkIf (sizeAtLeast "Min" && behavesAs.edge) {
     ];
 
     binds = lib.mapAttrs (_: request: {
-      action = actions.spawn "${listener}/bin/listener" request;
+      action = actions.spawn "${clients.ordinary}/bin/listener" request;
       repeat = false;
       hotkey-overlay.title = "Listener ${request}";
     }) presentation.keys;

@@ -11,7 +11,7 @@ let
   inherit (horizon.node) behavesAs;
   colors = config.lib.stylix.colors.withHashtag;
   noctaliaShell = pkgs.callPackage ../../../../packages/noctalia-audio-reconnect { inherit inputs; };
-  listener = inputs.listener.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  listener = (import ./listener-clients.nix { inherit inputs pkgs; }).ordinary;
   presentation = builtins.fromJSON (builtins.readFile ./listener-presentation.json);
   lockscreen = builtins.fromJSON (builtins.readFile ./noctalia-lockscreen.json);
   listenerStream = request: pkgs.writeShellScript "listener-${lib.toLower request}-stream" ''

@@ -1,5 +1,20 @@
 # Upgrades
 
+## Listener 5.3.5 (matched Home and Listener)
+
+Apply the matched Listener and Home together, with the old writer stopped
+and a closed copy of its whole state, the store and the audio. See [his
+history, and return](docs/listener-continuity.md). A return to the old
+version needs the old store; save the newer history separately.
+
+The words are a new file with the Home, `listener-v5-words.datom`; the old
+`listener-words.datom` and `listener.datom` are written no more. A store
+of Listener 1.6.0 or 1.9.0 opens directly and keeps its own settings.
+
+What he sees: a long recording is heard in parts, a broken answer goes on to
+the next service of his order, and he is told when the disk is slow, when
+Listener stopped while he spoke, and when his key began nothing.
+
 ## Book tools 0.2.1, and Logos Zero's budget file
 
 The language Ethos is renamed Logos. The `makeshift-tools` input moves to

@@ -1,10 +1,17 @@
 { inputs, pkgs, ... }:
 let
   inherit (pkgs) lib;
+  notify = pkgs.writeShellScriptBin "notify-send" ''
+    printf '%s\n' "$@" >> "$HOME/listener-notice"
+  '';
+  clients = import ../../modules/home/profiles/min/listener-clients.nix { inherit inputs pkgs; };
   profile =
     edge: size:
     import ../../modules/home/profiles/min/dictation.nix {
-      inherit inputs lib pkgs;
+      inherit inputs lib;
+      pkgs = pkgs // {
+        libnotify = notify;
+      };
       config.lib.niri.actions.spawn = executable: request: {
         command = [
           executable
@@ -22,11 +29,10 @@ let
   configuration = lib.mapAttrsToList (path: file: ''
     cp ${pkgs.writeText (baseNameOf path) file.text} "$XDG_CONFIG_HOME/${path}"
   '') module.xdg.configFile;
-  listener = inputs.listener.packages.${pkgs.stdenv.hostPlatform.system}.default;
   listenerVersion =
     (builtins.fromTOML (builtins.readFile "${inputs.listener}/Cargo.toml")).workspace.package.version;
-  ordinary = "${listener}/bin/listener";
-  meta = "${listener}/bin/listener-meta";
+  ordinary = "${clients.ordinary}/bin/listener";
+  meta = "${clients.meta}/bin/listener-meta";
   assertion = lib.assertMsg;
 in
 assert assertion (
@@ -35,11 +41,32 @@ assert assertion (
   && !(profile false "Max").condition
 ) "Listener must keep the edge / minimum Home gate";
 assert assertion (
-  builtins.attrNames binds == [ "Mod+Alt+V" "Mod+C" "Mod+V" "Mod+Z" ]
-  && binds."Mod+C".action.command == [ ordinary "Begin" ]
-  && binds."Mod+V".action.command == [ ordinary "End" ]
-  && binds."Mod+Z".action.command == [ ordinary "Cancel" ]
-  && binds."Mod+Alt+V".action.command == [ ordinary "Recall" ]
+  builtins.attrNames binds == [
+    "Mod+Alt+V"
+    "Mod+C"
+    "Mod+V"
+    "Mod+Z"
+  ]
+  &&
+    binds."Mod+C".action.command == [
+      ordinary
+      "Begin"
+    ]
+  &&
+    binds."Mod+V".action.command == [
+      ordinary
+      "End"
+    ]
+  &&
+    binds."Mod+Z".action.command == [
+      ordinary
+      "Cancel"
+    ]
+  &&
+    binds."Mod+Alt+V".action.command == [
+      ordinary
+      "Recall"
+    ]
   && lib.all (binding: binding.repeat == false) (builtins.attrValues binds)
 ) "Listener must bind exactly the four proposal keys without repeat";
 assert assertion (
@@ -52,9 +79,9 @@ assert assertion (
     "DBUS_SESSION_BUS_ADDRESS"
   ]
 ) "Listener must preserve session environment and journal Translator stderr";
-assert assertion (
-  !(unit ? EnvironmentFile) && listenerVersion == "1.9.0"
-) "Listener must serve the exact v1 pair without the legacy environment file";
+assert assertion
+  (!(unit ? EnvironmentFile) && listenerVersion == "5.3.5" && unit.RestartPreventExitStatus == [ 78 ])
+  "Listener must serve the exact matched pair without the legacy environment file and must not loop on a truncated store";
 assert assertion (
   listenerUnit.Unit.X-SwitchMethod == "keep-old"
 ) "The Home planner must keep the running Listener on declaration changes";
@@ -82,7 +109,8 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
     ${unit.ExecStart} > pair.log 2>&1 &
     pair_pid=$!
     for attempt in {1..100}; do
-      if [[ "$(timeout 2 ${ordinary} Jobs 2>/dev/null)" == 'JobsListed.[]' ]]; then
+      if [[ "$(timeout 2 ${ordinary} Jobs 2>/dev/null)" == 'JobsListed.[]' ]] \
+        && [[ -S "$XDG_STATE_HOME/nexus/listener/nexus-meta" ]]; then
         return
       fi
       kill -0 "$pair_pid" 2>/dev/null || break
@@ -93,76 +121,79 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   }
 
   start_pair
-  test -e "$XDG_STATE_HOME/nexus/listener/listener.matrix"
-  created="$(timeout 5 ${meta} Configuration)"
+  place="$XDG_STATE_HOME/nexus/listener"
+  matrix="$place/listener.matrix"
+  test -s "$matrix"
+  test -d "$place/audio"
+  test "$(stat -c '%a' "$place/audio")" = 700
+  test -s "$place/programs.signal"
+  # `set -e` lets a negated command pass; an unwanted thing has to end the check itself.
+  if [[ -e "$XDG_RUNTIME_DIR/nexus/listener" || -e "$XDG_CONFIG_HOME/nexus/listener-words.datom" ]]; then
+    exit 1
+  fi
+  cmp "$place/words.datom" ${inputs.listener}/crates/listener-emission/words.datom
+  for cause in EmptyPiece RepeatedPhrase DiskSlow ListenerStopped NoMicrophone StartDeadline; do
+    grep -q "$cause" "$place/words.datom"
+  done
+
+  flat() { tr '\n' ' ' | tr -s ' '; }
+  created="$(timeout 5 ${meta} Configuration | flat)"
   [[ "$created" == Configuration.* ]]
-  [[ "$created" == *'OpenAiRealtimeTranscription.{ 24000 100 100 }'* ]]
-  [[ "$created" == *'gpt-live-transcribe'*'openai/api-key'* ]]
-  grep -Eq '^[[:space:]]+\[ realtime-gpt-transcribe \]$' <<<"$created"
-  grep -Eq '^[[:space:]]+Pasted$' <<<"$created"
-  grep -Eq '^[[:space:]]+Copied$' <<<"$created"
-  [[ "$created" == *"$XDG_STATE_HOME/nexus/listener/audio"* ]]
-  [[ "$created" == *"$XDG_STATE_HOME/nexus/listener/live"* ]]
-  [[ "$created" == *'/bin/wl-copy'* ]]
-  flat=$(tr '\n' ' ' <<<"$created" | tr -s ' ')
-  [[ "$flat" == *'openai-file OpenAiTranscription https://api.openai.com gpt-transcribe openai/api-key «» «Transcribe spoken English as dictated text.'* ]]
-  [[ "$flat" == *'realtime OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-live-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 30 }'* ]]
-  [[ "$flat" == *'realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 180 }'* ]]
-  [[ "$flat" == *'[ Mentci Criome CriomOS Lojix Psyche psychic Soma edition Criad ]'* ]]
-  [[ "$flat" == *'{ -50 86399999 86400 « » } 5 0 2 5'*'Default Listener 48000 Mono'* ]]
-  [[ "$flat" == *'Pasted Copied AsRecorded'* ]]
-  [[ "$flat" == *'SyncEachPage Interrupt 50 }'* ]]
+  [[ "$created" == *'[ realtime-gpt-transcribe ] Pasted Copied AsRecorded'* ]]
+  [[ "$created" == *'realtime OpenAiRealtimeTranscription.{ 24000 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-live-transcribe openai/api-key en '* ]]
+  [[ "$created" == *'realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe openai/api-key en '* ]]
+  [[ "$created" == *'openai-file OpenAiTranscription https://api.openai.com gpt-transcribe openai/api-key '* ]]
+  [[ "$created" == *'[ Mentci Criome CriomOS Lojix Psyche psychic Soma edition Criad ]'* ]]
+  [[ "$created" == *"$place/audio"*' 5 2 5 { Default Listener 48000 Mono'* ]]
+  [[ "$created" == *'SyncEachPage Interrupt 50 }'* ]]
+
+  # The same clients that drive the four bindings and both widget streams
+  # speak the running contract, without starting recording or reaching a provider.
   [[ "$(timeout 5 ${ordinary} End)" == 'Ended.Unchanged' ]]
-  level_exit=0
-  timeout 2 ${ordinary} Levels > level.log || level_exit=$?
-  [[ "$level_exit" == 124 ]]
-  [[ "$(cat level.log)" == 'Level.Opened.0' ]]
-  [[ "$(timeout 5 ${meta} Configure.RetranscriptionDelivery.Pasted)" == 'Configured.RetranscriptionDelivery.Pasted' ]]
-  stop_pair
+  [[ "$(timeout 5 ${ordinary} Cancel)" == 'Refused.NothingRecording' ]]
+  [[ "$(timeout 5 ${ordinary} Recall)" == Refused.NothingKept ]]
+  [[ "$(timeout 5 ${meta} 'Configure.Order.[ absent-fixture ]')" == 'Configured.Order.[ absent-fixture ]' ]]
+  # The key to begin shows no answer: its refusal is told on the desktop.
+  [[ "$(timeout 5 ${ordinary} Begin)" == Refused.UnknownBackend.absent-fixture ]]
+  for attempt in {1..50}; do
+    [[ ! -s "$HOME/listener-notice" ]] || break
+    sleep 0.1
+  done
+  [[ "$(grep -Fxc 'Recording did not start' "$HOME/listener-notice")" == 1 ]]
+  grep -F 'absent-fixture' "$HOME/listener-notice"
+  for request in Levels Subscribe; do
+    stream_exit=0
+    timeout 1 ${ordinary} "$request" > "$request.log" || stream_exit=$?
+    [[ "$stream_exit" == 124 ]]
+  done
+  [[ "$(cat Levels.log)" == 'Level.Opened.0' ]]
+  [[ "$(cat Subscribe.log)" == 'Subscribed.Opened.[]' ]]
 
+  # The authored order is for new stores; it must not overwrite a stored order.
+  [[ "$(timeout 5 ${meta} 'Configure.Order.[ openai-file ]')" == 'Configured.Order.[ openai-file ]' ]]
+  stop_pair
   start_pair
-  reopened="$(timeout 5 ${meta} Configuration)"
-  expected=$(sed -E 's/^([[:space:]]*)Copied$/\1Pasted/' <<<"$created")
-  [[ "$reopened" == "$expected" ]]
-  [[ "$(timeout 5 ${meta} Configure.RetranscriptionDelivery.Copied)" == 'Configured.RetranscriptionDelivery.Copied' ]]
-  [[ "$(timeout 5 ${meta} Configuration)" == "$created" ]]
-
-  # Each order is a selection, not an implicit fallback.
-  select_backend() {
-    local name="$1"
-    [[ "$(timeout 5 ${meta} "Configure.Order.[ $name ]")" == "Configured.Order.[ $name ]" ]]
-    grep -Fx "  [ $name ]" <<<"$(timeout 5 ${meta} Configuration)"
-  }
-  select_backend realtime
-  select_backend realtime-gpt-transcribe
-  select_backend openai-file
-
-  # Recreate the incumbent's format-4 configuration, then apply the 30t1 owner
-  # selection and whole-turn owner changes to the existing Matrix. A Create-only
-  # seed cannot make them persist.
-  [[ "$(timeout 5 ${meta} Configure.RemoveBackend.realtime-gpt-transcribe)" == 'Configured.RemoveBackend.realtime-gpt-transcribe' ]]
-  [[ "$(timeout 5 ${meta} Configure.Reopenings.3)" == 'Configured.Reopenings.3' ]]
-  [[ "$(timeout 5 ${meta} 'Configure.Segmenting.{ -50 600 30 « » }')" == 'Configured.Segmenting.{ -50 600 30 « » }' ]]
-  incumbent="$(timeout 5 ${meta} Configuration)"
-  [[ "$incumbent" != *'realtime-gpt-transcribe'* ]]
-  [[ "$(timeout 5 ${meta} 'Remember.{ 1797508800 «30t1 private history witness» }')" == Remembered.* ]]
-  remembered="$(timeout 5 ${ordinary} History)"
-  [[ "$remembered" == HistoryListed.*'30t1 private history witness'* ]]
+  [[ "$(timeout 5 ${meta} Configuration | flat)" == *'[ openai-file ] Pasted Copied AsRecorded'* ]]
   stop_pair
 
-  start_pair
-  [[ "$(timeout 5 ${meta} Configuration)" == "$incumbent" ]]
-  [[ "$(timeout 5 ${ordinary} History)" == "$remembered" ]]
-  [[ "$(timeout 5 ${meta} 'Configure.Backend.{ realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe openai/api-key en «Write what I say, including every hesitation and restart.» 180 }')" == Configured.Backend.* ]]
-  [[ "$(timeout 5 ${meta} Configure.Reopenings.0)" == 'Configured.Reopenings.0' ]]
-  select_backend realtime-gpt-transcribe
-  [[ "$(timeout 5 ${meta} 'Configure.Segmenting.{ -50 86399999 86400 « » }')" == 'Configured.Segmenting.{ -50 86399999 86400 « » }' ]]
-  [[ "$(timeout 5 ${meta} Configuration)" == "$created" ]]
-  stop_pair
-
-  start_pair
-  [[ "$(timeout 5 ${meta} Configuration)" == "$created" ]]
-  [[ "$(timeout 5 ${ordinary} History)" == "$remembered" ]]
-  stop_pair
+  # Keep inode and bytes, never open the Nexus sockets, and reach the
+  # notification program from the exact two packaged processes and launcher.
+  truncate -s -1 "$matrix"
+  inode=$(stat -c '%i' "$matrix")
+  cp "$matrix" before
+  status=0
+  timeout 10 ${unit.ExecStart} > pair.log 2>&1 || status=$?
+  [[ "$status" == 78 ]]
+  [[ "$(stat -c '%i' "$matrix")" == "$inode" ]]
+  cmp before "$matrix"
+  [[ ! -S "$place/nexus" && ! -S "$place/nexus-meta" ]]
+  grep -F "$matrix is truncated" pair.log
+  grep -F 'restore a complete backup' pair.log
+  if grep -E 'panicked|assertion failed|StoreAlreadyExists' pair.log; then
+    exit 1
+  fi
+  [[ "$(grep -Fxc 'Listener did not start' "$HOME/listener-notice")" == 1 ]]
+  grep -F "$matrix is truncated" "$HOME/listener-notice"
+  grep -F 'restore a complete backup' "$HOME/listener-notice"
   touch "$out"
 ''

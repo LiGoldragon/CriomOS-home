@@ -1,0 +1,7 @@
+{
+  "readinessAttempts": 100,
+  "readinessInterval": "0.1",
+  "tuningTimeout": "5",
+  "restartSeconds": 2,
+  "truncatedStoreStatus": 78
+}
