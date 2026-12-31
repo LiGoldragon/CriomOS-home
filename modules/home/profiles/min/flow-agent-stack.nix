@@ -186,7 +186,7 @@ in
         Environment = [
           "XDG_STATE_HOME=${state}"
           "XDG_RUNTIME_DIR=%t/${runtimeHome}"
-        ];
+        ] ++ data.allocatorEnvironment;
         ExecStart = lib.concatStringsSep " " [
           "${core}/env"
           "PATH=${config.criomosHome.herdr.package}/bin:\${PATH}"

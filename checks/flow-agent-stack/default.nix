@@ -87,7 +87,13 @@ assert
   environment == [
     "XDG_STATE_HOME=${state}/${data.place}"
     "XDG_RUNTIME_DIR=%t/nexus/${data.place}"
+    "MALLOC_ARENA_MAX=2"
+    "MALLOC_MMAP_THRESHOLD_=1048576"
+    "MALLOC_TRIM_THRESHOLD_=131072"
   ];
+assert svc.Service.MemoryMax == "3G";
+assert svc.Service.MemorySwapMax == "0";
+assert svc.Service.Restart == "no";
 assert lib.any (lib.hasSuffix "-f ${state}/${data.place}/${data.matrixFile}") pre;
 assert lib.any (lib.hasSuffix "! -L ${state}/${data.place}/${data.matrixFile}") pre;
 assert builtins.length pre == 2;
