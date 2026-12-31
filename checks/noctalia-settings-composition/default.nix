@@ -17,6 +17,8 @@ let
       # and a Home Manager that declares it too has its own left out.
       { disabledModules = [ "programs/noctalia" ]; }
       ../../modules/home/profiles/min/sfwbar.nix
+      ../../modules/home/returned.nix
+      { criomos.returned.told = [ "example.service" ]; }
       {
         home = {
           inherit username;
@@ -47,6 +49,11 @@ let
     builtins.readFile
       homeConfiguration.config.xdg.configFile."noctalia/config.toml".source;
   parsedConfigToml = builtins.fromTOML (builtins.unsafeDiscardStringContext configToml);
+  returned = homeConfiguration.config.criomos.returned;
+  settingsTellingNobody =
+    (homeConfiguration.extendModules {
+      modules = [ { criomos.returned.told = pkgs.lib.mkForce [ ]; } ];
+    }).config.programs.noctalia.settings;
   noctaliaShell = homeConfiguration.config.programs.noctalia.package;
   noctaliaExecutable = pkgs.lib.getExe' noctaliaShell "noctalia";
   generatedConfig = pkgs.writeText "noctalia-settings-composition.toml" configToml;
@@ -113,6 +120,7 @@ assert pkgs.lib.assertMsg (
       timeout = 300;
       action = "command";
       command = "${homeConfiguration.config.programs.niri.package}/bin/niri msg action power-off-monitors";
+      resume_command = returned.touched;
     }
   &&
     parsedConfigToml.idle.behavior.lock == {
@@ -121,6 +129,11 @@ assert pkgs.lib.assertMsg (
       action = "lock";
     }
 ) "the generated Noctalia TOML must declare the v5 screen-off and lock behaviors";
+assert pkgs.lib.assertMsg (
+  parsedConfigToml.hooks == { session_unlocked = returned.unlocked; }
+  && !(settingsTellingNobody ? hooks.session_unlocked)
+  && !(settingsTellingNobody.idle.behavior."screen-off" ? resume_command)
+) "Noctalia must tell of his return, by the first touch and by the unlocking, where a unit is told";
 assert pkgs.lib.assertMsg (
   !(parsedConfigToml.idle ? enabled)
   && !(parsedConfigToml.idle ? fadeDuration)

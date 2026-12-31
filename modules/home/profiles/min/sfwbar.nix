@@ -9,6 +9,8 @@
 }:
 let
   inherit (horizon.node) behavesAs;
+  inherit (config.criomos) returned;
+  someoneIsTold = returned.told != [ ];
   colors = config.lib.stylix.colors.withHashtag;
   noctaliaShell = pkgs.callPackage ../../../../packages/noctalia-audio-reconnect { inherit inputs; };
   listener = (import ./listener-clients.nix { inherit inputs pkgs; }).ordinary;
@@ -54,6 +56,7 @@ lib.mkIf behavesAs.edge {
             timeout = 300;
             action = "command";
             command = "${config.programs.niri.package}/bin/niri msg action power-off-monitors";
+            resume_command = lib.mkIf someoneIsTold returned.touched;
           };
           lock = {
             enabled = true;
@@ -62,6 +65,7 @@ lib.mkIf behavesAs.edge {
           };
         };
       };
+      hooks.session_unlocked = lib.mkIf someoneIsTold returned.unlocked;
       plugins.enabled = [
         "criomos/listener-level"
         "criomos/solar-time"

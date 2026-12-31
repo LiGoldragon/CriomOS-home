@@ -38,6 +38,7 @@ in
   # _module.args.inputs).
   imports = [
     ./unison.nix
+    ./returned.nix
     # Cargo on the builder, run from here in the synchronized tree.
     ./builder-cargo.nix
     ./core-packages.nix
