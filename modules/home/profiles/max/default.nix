@@ -7,29 +7,6 @@
 let
   inherit (lib) optionals mkIf mkMerge;
   inherit (user) isMultimediaDev;
-  chromeVersion = "157.0.8103.78";
-  chromeDebArch =
-    {
-      "x86_64-linux" = "amd64";
-      "aarch64-linux" = "arm64";
-    }
-    .${pkgs.stdenv.hostPlatform.system};
-  googleChrome =
-    if pkgs.stdenv.hostPlatform.isLinux then
-      pkgs.google-chrome.overrideAttrs (_: {
-        version = chromeVersion;
-        src = pkgs.fetchurl {
-          url = "https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_${chromeVersion}-1_${chromeDebArch}.deb";
-          hash =
-            {
-              amd64 = "sha256-TXQGNrXJb2h3mGAsWq1qWicPRN0C5I2wY4rneqSGexs=";
-              arm64 = "sha256-a+CPtilocDmsfOlm8nwsWi39HcFwe1SbNS3jNbPobdI=";
-            }
-            .${chromeDebArch};
-        };
-      })
-    else
-      pkgs.google-chrome;
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
 
   codingPackages = [
@@ -79,7 +56,7 @@ mkMerge [
     programs.chromium = {
       enable = true;
       # Remote debugging is browser-owned opt-in, never a default seed.
-      package = googleChrome;
+      package = pkgs.google-chrome;
     };
   })
 

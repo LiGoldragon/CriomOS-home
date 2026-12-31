@@ -45,6 +45,8 @@ let
   );
 in
 {
+  imports = [ ./herdr-resource-limits.nix ];
+
   options.criomosHome.herdr = {
     package = lib.mkOption {
       type = lib.types.package;

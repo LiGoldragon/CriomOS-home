@@ -1,0 +1,14 @@
+{
+  "version": "159.0.8154.112",
+  "baseUrl": "https://dl.google.com/linux/chrome/deb",
+  "sources": {
+    "x86_64-linux": {
+      "file": "pool/main/g/google-chrome-stable/google-chrome-stable_159.0.8154.112-1_amd64.deb",
+      "hash": "sha256-QRRc0de0Wh5hOMtd1Xrzzq3VAGk8ARY4yb78i+jO3oQ="
+    },
+    "aarch64-linux": {
+      "file": "pool/main/g/google-chrome-stable/google-chrome-stable_159.0.8154.112-1_arm64.deb",
+      "hash": "sha256-Uy7becNHQvLBpHRYGsUZwLy5+gqUKOaapYEzTlJkbVs="
+    }
+  }
+}

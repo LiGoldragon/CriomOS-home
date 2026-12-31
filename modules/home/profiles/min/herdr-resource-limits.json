@@ -1,0 +1,16 @@
+{
+  "dropIn": "90-criomos-resource-limits.conf",
+  "cpuWeight": 25,
+  "ioWeight": 25,
+  "unallocatedMiB": 8192,
+  "units": {
+    "herdr-default-server.service": {
+      "cpuQuotaPercent": 350,
+      "memoryHighMiB": 8192
+    },
+    "herdr-next-server.service": {
+      "cpuQuotaPercent": 50,
+      "memoryHighMiB": 512
+    }
+  }
+}

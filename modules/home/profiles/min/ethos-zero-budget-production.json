@@ -1,0 +1,5 @@
+{
+  "requestNodes": 4096,
+  "readerNodes": 4096,
+  "maximumDepth": 4096
+}

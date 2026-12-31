@@ -117,6 +117,7 @@ in
     systemd.user.services.${data.unit} = {
       Unit = {
         Description = "Codex Harness Nexus ${data.version} pair";
+        X-SwitchMethod = "keep-old";
         After = [ places.unit ];
       };
       Service = {

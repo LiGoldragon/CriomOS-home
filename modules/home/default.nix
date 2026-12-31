@@ -50,6 +50,8 @@ in
     ./current-home-link.nix
     ./profiles/min
     ./profiles/min/sound-recorder.nix
+    ./profiles/min/claude-agent-acp.nix
+    ./profiles/min/usage-read.nix
     ./profiles/min/buzz.nix
     ./profiles/min/codex-plain.nix
     # The Codex app-servers, by version, and the current one.
@@ -116,6 +118,9 @@ in
     # Logos Zero's input limits, ~/.config/nexus/logos-zero.datom (55.0.0 on).
     ./profiles/min/logos-zero-budget.nix
     ./profiles/min/logos-zero-budget-production.nix
+    # Older generators still read the Ethos input limits.
+    ./profiles/min/ethos-zero-budget.nix
+    ./profiles/min/ethos-zero-budget-production.nix
     # Next Flow and next Message beside the stable pair, on their own
     # sockets and stores (the stable/next pattern, lib/stable-next-service.nix).
     ./profiles/min/flow-message-next.nix

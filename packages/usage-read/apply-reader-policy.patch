@@ -1,0 +1,13 @@
+--- a/usage-read.py
++++ b/usage-read.py
+@@ -405,6 +405,10 @@
+     try:
+         path = arguments.config.resolve()
+         config = load_configuration(path)
++        excluded = set(load_configuration(Path(__file__).with_name("reader-policy.json"))["omittedSourceKinds"])
++        config["subscriptions"] = [
++            row for row in config["subscriptions"] if row["source"]["kind"] not in excluded
++        ]
+         report = make_report(config, path.parent)
+         print(json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2))
+     except (OSError, ValueError, KeyError, TypeError, OverflowError) as error:

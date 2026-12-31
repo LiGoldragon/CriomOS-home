@@ -24,9 +24,17 @@ let
       { };
   waylandArgs = "--ozone-platform=wayland";
   claudeDesktopPackage = pkgs.callPackage ../../../../owned-agents/claude-desktop { };
+  claudeDesktopEntry = pkgs.runCommand "claude-desktop.desktop" { } ''
+    substitute "${claudeDesktopPackage}/share/applications/claude-desktop.desktop" "$out" \
+      --replace-fail 'Exec=claude-desktop ' 'Exec=${lib.getExe claudeDesktopPackage} '
+  '';
   chatgpt = pkgs.callPackage ../../../../owned-agents/chatgpt {
     commandLineArgs = waylandArgs;
   };
+  chatgptDesktopEntry = pkgs.runCommand "chatgpt.desktop" { } ''
+    substitute "${chatgpt}/share/applications/chatgpt.desktop" "$out" \
+      --replace-fail 'Exec=chatgpt ' 'Exec=${lib.getExe chatgpt} '
+  '';
   obsidianPkgs = import inputs.nixpkgs {
     inherit (pkgs.stdenv.hostPlatform) system;
     config = {
@@ -138,11 +146,19 @@ in
         obsidian
       ];
 
-      xdg.dataFile."applications/claude-desktop.desktop".source =
-        "${claudeDesktopPackage}/share/applications/claude-desktop.desktop";
+      # A running launcher can still hold the bare command from the system
+      # entry. Keep that command on the Home package until the system carries it.
+      home.file.".local/bin/claude-desktop".source = lib.getExe claudeDesktopPackage;
+      xdg.dataFile."applications/claude-desktop.desktop".source = claudeDesktopEntry;
+      # Noctalia watches the XDG application directory and also checks its
+      # mtime on open. Invalidate it after linking the whole generation.
+      home.activation.refreshDesktopApplications = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+        run ${lib.getExe' pkgs.coreutils "touch"} -cm -- ${lib.escapeShellArg "${config.xdg.dataHome}/applications"}
+      '';
       xdg.mimeApps.defaultApplications."x-scheme-handler/claude" = "claude-desktop.desktop";
-      xdg.dataFile."applications/chatgpt.desktop".source =
-        "${chatgpt}/share/applications/chatgpt.desktop";
+      # Cover the still-cached bare entry until the system has this package.
+      home.file.".local/bin/chatgpt".source = lib.getExe chatgpt;
+      xdg.dataFile."applications/chatgpt.desktop".source = chatgptDesktopEntry;
       xdg.mimeApps.defaultApplications."x-scheme-handler/codex" = "chatgpt.desktop";
     })
   ];

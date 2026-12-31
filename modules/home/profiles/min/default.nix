@@ -336,6 +336,7 @@ let
     directClaude
     pkgs.llama-cpp
     (pkgs.callPackage ../../../../packages/gws { inherit inputs; })
+    (pkgs.callPackage ../../../../packages/gws-account { inherit inputs; })
     (pkgs.callPackage ../../../../packages/playwright-cli { })
     (pkgs.callPackage ../../../../packages/plannotator { })
     flowIdPackage
