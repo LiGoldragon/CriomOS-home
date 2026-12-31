@@ -1,0 +1,25 @@
+{
+  "app_name": "Battery",
+  "close_timeout_seconds": 5,
+  "fading_ms": 6000,
+  "presentations": {
+    "normal": { "category": "device.battery", "urgency": 1, "icon": "battery-caution" },
+    "urgent": {
+      "category": "device.battery.urgent",
+      "urgency": 2,
+      "icon": "battery-empty",
+      "style": { "anchor": "top-center", "width": 640, "height": 240, "font": "IosevkaTerm Nerd Font 20", "padding": 24, "margin": 16, "border-size": 4 }
+    }
+  },
+  "unplugged": {
+    "dismissal": "Fading", "presentation": "normal",
+    "summary": "You're not plugged in",
+    "body": "Running on battery power ({percentage:.0f}%)."
+  },
+  "levels": [
+    { "percentage": 50, "dismissal": "Fading", "presentation": "normal", "summary": "Battery at {percentage:.0f}%", "body": "You're not plugged in." },
+    { "percentage": 35, "dismissal": "Fading", "presentation": "normal", "summary": "Battery is getting low ({percentage:.0f}%)", "body": "You're not plugged in." },
+    { "percentage": 25, "dismissal": "Fading", "presentation": "normal", "summary": "Battery is low ({percentage:.0f}%)", "body": "You're not plugged in. Connect your charger soon." },
+    { "percentage": 15, "dismissal": "Clicked", "presentation": "urgent", "summary": "Battery is really low ({percentage:.0f}%)", "body": "You're not plugged in. Connect your charger now." }
+  ]
+}

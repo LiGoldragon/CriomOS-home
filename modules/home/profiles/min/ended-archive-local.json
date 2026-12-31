@@ -1,0 +1,5 @@
+{
+  "enable": true,
+  "flowUnit": "flow-nexus-main.service",
+  "legacyUnitDirectory": "primary/flows/weaving/archive-session"
+}

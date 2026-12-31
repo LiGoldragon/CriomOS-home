@@ -131,7 +131,7 @@
     # Keep the prior graph for inputs that follow it. Main's daemon and
     # matched clients use the independent, already serving release.
     flow-0810.url = "github:LiGoldragon/flow/566af0e3cb3f3d7f7acf196fe3958f7b29cb5719";
-    flow-01042.url = "git+https://github.com/LiGoldragon/flow?ref=refs/heads/release/flow-0.104.9-3gf4&rev=68f863848e0d7691edc238ef251b7c2df766ebd5";
+    flow-01042.url = "git+https://github.com/LiGoldragon/flow?ref=refs/heads/release/flow-0.104.12-iv9j&rev=1e82b6dc5005519a427e79df5da6524d3ca6e96a";
     # flow-mcp for v0670's Claude threads, locked at 5ac537c (0.2.3), the
     # revision whose flow-mcp-signal Flow 0.67.0 serves and whose server Book
     # proved MCP-only send, receive and answer with (eulw). Only Book names

@@ -111,6 +111,8 @@ in
     ./profiles/min/flow-agent-stack-enable.nix
     ./profiles/min/flow.nix
     ./profiles/min/flow-current.nix
+    ./profiles/min/ended-archive.nix
+    ./profiles/min/ended-archive-local.nix
     # The Flow Nexus through the translator, at next, beside the one at main.
     ./profiles/min/flow-nexus.nix
     # The book commands from makeshift-tools main, in ~/.local/bin.

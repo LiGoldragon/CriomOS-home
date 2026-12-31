@@ -1,78 +1,79 @@
-"""UPower events own one Mako notice; recovery withdraws that exact notice."""
+"""UPower events drive one escalating desktop warning per discharge."""
 import argparse
 import asyncio
 from dataclasses import dataclass
-from enum import IntEnum
 import json
 from pathlib import Path
 import signal
 import uuid
 
 
-class WarningLevel(IntEnum):
-    UNKNOWN = 0
-    NONE = 1
-    DISCHARGING = 2
-    LOW = 3
-    CRITICAL = 4
-    ACTION = 5
-
-
-class BatteryState(IntEnum):
-    UNKNOWN = 0
-    CHARGING = 1
-    DISCHARGING = 2
-    EMPTY = 3
-    FULLY_CHARGED = 4
-    PENDING_CHARGE = 5
-    PENDING_DISCHARGE = 6
-
-
 @dataclass(frozen=True)
 class PowerSnapshot:
+    has_battery: bool
     on_battery: bool
-    state: BatteryState
-    warning_level: WarningLevel
     percentage: float
 
     @classmethod
     def decode(cls, value):
-        return cls(value['on_battery'], BatteryState(value['state']),
-                   WarningLevel(value['warning_level']), value['percentage'])
-
-    def warning(self):
-        charging = self.state in (BatteryState.CHARGING, BatteryState.FULLY_CHARGED,
-                                  BatteryState.PENDING_CHARGE)
-        return self.warning_level if self.on_battery and not charging and self.warning_level >= WarningLevel.LOW else None
+        return cls(value['has_battery'], value['on_battery'], value['percentage'])
 
 
 def event(kind, **fields):
     print(json.dumps({'event': kind, **fields}), flush=True)
 
 
+def warning_levels(configuration, user_levels):
+    defaults = [configuration['unplugged'], *configuration['levels']]
+    if user_levels is None:
+        return defaults
+    try:
+        own = json.loads(user_levels.read_text())
+    except FileNotFoundError:
+        return defaults
+    unplugged = {**defaults[0], 'dismissal': own['unplugged']}
+    levels = [{**base, 'percentage': row['percentage'], 'dismissal': row['dismissal']}
+              for base, row in zip(defaults[1:], own['levels'], strict=True)]
+    if any(row['dismissal'] not in ('Fading', 'Clicked') for row in [unplugged, *levels]):
+        raise ValueError('dismissal must be Fading or Clicked')
+    limits = [row['percentage'] for row in levels]
+    if any(type(x) is not int or not 0 <= x <= 100 for x in limits) or not all(
+            a > b for a, b in zip(limits, limits[1:])):
+        raise ValueError('battery percentages must be descending integers from 0 to 100')
+    return [unplugged, *levels]
+
+
 class Controller:
-    def __init__(self, notifier, configuration):
+    def __init__(self, notifier, configuration, user_levels=None):
         self.notifier = notifier
         self.configuration = configuration
+        self.user_levels = user_levels
         self.level = None
         self.notice = None
 
     async def update(self, snapshot):
-        level = snapshot.warning()
-        if level is None:
-            effect = await self.withdraw()
+        if not snapshot.has_battery or not snapshot.on_battery:
             self.level = None
-            return effect
-        if level == self.level:
+            return await self.withdraw()
+        levels = warning_levels(self.configuration, self.user_levels)
+        reached = max(index for index, level in enumerate(levels)
+                      if index == 0 or snapshot.percentage <= level['percentage'])
+        if self.level is not None and reached <= self.level:
             return 'unchanged'
-        critical = level >= WarningLevel.CRITICAL
+        if self.notifier.owner is None:
+            return 'unchanged'
+        level = levels[reached]
+        presentation = self.configuration['presentations'][level['presentation']]
+        fields = {'percentage': snapshot.percentage}
+        timeout = 0 if level['dismissal'] == 'Clicked' else self.configuration['fading_ms']
         notice = await self.notifier.post(
-            self.configuration['critical_summary' if critical else 'low_summary'],
-            self.configuration['body'].format(percentage=snapshot.percentage),
-            critical, self.notice)
+            level['summary'].format(**fields), level['body'].format(**fields),
+            presentation, timeout, self.notice)
+        if notice is None:
+            return 'unchanged'
         self.notice = notice
-        self.level = level
-        event('posted', owner=notice.owner, identifier=notice.identifier, level=level.name)
+        self.level = reached
+        event('posted', owner=notice.owner, identifier=notice.identifier, level=reached)
         return 'posted'
 
     async def withdraw(self):
@@ -89,7 +90,6 @@ class Controller:
     def server_replaced(self):
         # IDs belong to a particular bus owner, not the replacement server.
         self.notice = None
-        self.level = None
 
 
 @dataclass
@@ -117,8 +117,15 @@ class SessionNotifier:
         await self.bind()
 
     async def bind(self):
-        owner = await self.database.call_get_name_owner('org.freedesktop.Notifications')
-        description = await self.bus.introspect(owner, '/org/freedesktop/Notifications')
+        from dbus_next.errors import DBusError
+        try:
+            owner = await self.database.call_get_name_owner('org.freedesktop.Notifications')
+            description = await self.bus.introspect(owner, '/org/freedesktop/Notifications')
+        except DBusError as exc:
+            if exc.type in ('org.freedesktop.DBus.Error.NameHasNoOwner',
+                            'org.freedesktop.DBus.Error.ServiceUnknown'):
+                return
+            raise
         proxy = self.bus.get_proxy_object(owner, '/org/freedesktop/Notifications', description).get_interface('org.freedesktop.Notifications')
         proxy.on_notification_closed(lambda identifier, reason: self.closed(owner, identifier, reason))
         self.owner, self.proxy = owner, proxy
@@ -138,15 +145,15 @@ class SessionNotifier:
         if notice is not None and not notice.closed.done():
             notice.closed.set_result(reason)
 
-    async def post(self, summary, body, critical, previous):
+    async def post(self, summary, body, presentation, timeout, previous):
         from dbus_next import Variant
         if self.owner is None:
-            await self.bind()
+            return None
         replacement = previous.identifier if previous is not None and previous.owner == self.owner and not previous.closed.done() else 0
         identifier = await self.proxy.call_notify(self.configuration['app_name'], replacement,
-            self.configuration['icon'], summary, body, [],
-            {'urgency': Variant('y', 2 if critical else 1),
-             'category': Variant('s', self.configuration['category'])}, -1)
+            presentation['icon'], summary, body, [],
+            {'urgency': Variant('y', presentation['urgency']),
+             'category': Variant('s', presentation['category'])}, timeout)
         if replacement == identifier and previous is not None:
             return previous
         notice = Notice(self.owner, identifier, asyncio.get_running_loop().create_future())
@@ -188,27 +195,40 @@ class PowerSource:
         self.device = self.bus.get_proxy_object('org.freedesktop.UPower', path, description).get_interface('org.freedesktop.DBus.Properties')
         self.device.on_properties_changed(self.properties_changed)
 
+        login_name = 'org.freedesktop.login1'
+        login_path = '/org/freedesktop/login1'
+        description = await self.bus.introspect(login_name, login_path)
+        login = self.bus.get_proxy_object(login_name, login_path, description)
+        login.get_interface('org.freedesktop.login1.Manager').on_prepare_for_sleep(
+            self.prepare_for_sleep)
+
+    def prepare_for_sleep(self, entering):
+        if not entering:
+            self.changed('wake')
+
     def properties_changed(self, interface, changed, invalidated):
-        if interface in ('org.freedesktop.UPower', 'org.freedesktop.UPower.Device'):
+        keys = ({'OnBattery'} if interface == 'org.freedesktop.UPower'
+                else {'Type', 'IsPresent', 'Percentage'})
+        if keys.intersection(changed) or keys.intersection(invalidated):
             self.changed('power')
 
     async def snapshot(self):
-        # These reads answer an initial-subscription or PropertiesChanged event.
         root = await self.root.call_get_all('org.freedesktop.UPower')
         device = await self.device.call_get_all('org.freedesktop.UPower.Device')
-        return PowerSnapshot(root['OnBattery'].value, BatteryState(device['State'].value),
-            WarningLevel(device['WarningLevel'].value), device['Percentage'].value)
+        # Type 2 is the UPower DeviceType wire value for a system battery.
+        present = device['Type'].value == 2 and device['IsPresent'].value
+        return PowerSnapshot(present, root['OnBattery'].value, device['Percentage'].value)
 
     def disconnect(self):
         if self.bus is not None:
             self.bus.disconnect()
 
 
-async def run(configuration, prove):
+async def run(configuration, prove, user_levels=None):
     changes = asyncio.Queue()
     notifier = SessionNotifier(configuration, changes.put_nowait)
     source = None
-    controller = Controller(notifier, configuration)
+    controller = Controller(notifier, configuration, user_levels)
     loop = asyncio.get_running_loop()
     for number in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(number, changes.put_nowait, 'stop')
@@ -231,6 +251,8 @@ async def run(configuration, prove):
                 break
             if cause == 'server':
                 controller.server_replaced()
+                if notifier.owner is None:
+                    await notifier.bind()
             await controller.update(await source.snapshot())
     finally:
         try:
@@ -247,11 +269,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('capability', choices=('run', 'prove'))
     parser.add_argument('configuration', type=Path)
+    parser.add_argument('--user-levels', type=Path)
     arguments = parser.parse_args()
     configuration = json.loads(arguments.configuration.read_text())
     if arguments.capability == 'prove':
         configuration['app_name'] += ' proof ' + uuid.uuid4().hex
-    asyncio.run(run(configuration, arguments.capability == 'prove'))
+    asyncio.run(run(configuration, arguments.capability == 'prove', arguments.user_levels))
 
 
 if __name__ == '__main__':

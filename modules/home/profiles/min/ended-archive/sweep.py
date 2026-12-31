@@ -1,0 +1,341 @@
+"""Retire this Flow's ended Claude Remote Control rows."""
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import select
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+import uuid
+
+from flow_threads import Datom, Unavailable, Variant
+
+FLOW_ID = r"[a-z0-9]+"
+BIRTH = re.compile(rf"flow-nexus: flow ({FLOW_ID}) refreshed; its successor ({FLOW_ID}) runs; its reap is pending: .+")
+ROW = re.compile(r"cse_[A-Za-z0-9]+")
+LINK = re.compile(r"claude\.ai/code/(session_[A-Za-z0-9]+)")
+
+
+def value(item, name):
+    if not isinstance(item, Variant) or item.name != name:
+        raise Unavailable(f"expected {name}")
+    return item.value
+
+
+def address(fields):
+    if (not isinstance(fields, tuple) or len(fields) != 3
+            or not all(re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", x) for x in fields)):
+        raise Unavailable("unexpected Flow address")
+    return "{ " + " ".join(fields) + " }"
+
+
+def call(command, *args, timeout):
+    return subprocess.run([command, *args], capture_output=True, text=True, check=True, timeout=timeout).stdout
+
+
+def gone(cfg, flow):
+    # Observe.Agent is a subscription for a running seat; read only its
+    # opening frame. Unknown is not a recorded end.
+    with subprocess.Popen([cfg["flow"], f"Observe.Agent.{flow}"], stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, text=True) as child:
+        try:
+            ready, _, _ = select.select([child.stdout], [], [], cfg["querySeconds"])
+            if not ready:
+                raise Unavailable("seat observation timed out")
+            return Datom(child.stdout.readline()).opening("AgentObserved") == (flow, "Gone")
+        finally:
+            if child.poll() is None:
+                child.kill()
+
+
+def current(cfg, addr):
+    data = call(cfg["meta"], "Inspect." + addr, timeout=cfg["querySeconds"])
+    meta, binding, _, _, _, _ = Datom(data).opening("Inspected")
+    own, standing, past, _ = meta
+    if address(own) != addr or not isinstance(standing, Variant) or standing.name != "Awake":
+        return None
+    node = value(binding[0], "Some")
+    if node[0] != standing.value or node[2] != "Claude" or node[-1] != "Active":
+        return None
+    return node[0], node[1], past
+
+
+def movements(cfg):
+    # Positive local provenance, not a title, client name or an adoption.
+    journal = subprocess.run([cfg["journalctl"], "--user", "--unit", cfg["flowUnit"],
+                              "--no-pager", "--output=json", "--output-fields=MESSAGE",
+                              "--grep=refreshed; its successor .* runs; its reap is pending:"],
+                             capture_output=True, text=True, timeout=cfg["querySeconds"])
+    if journal.returncode == 1 and not journal.stdout and not journal.stderr:
+        return []
+    journal.check_returncode()
+    moves = []
+    for line in journal.stdout.splitlines():
+        entry = json.loads(line)
+        if hit := BIRTH.fullmatch(entry["MESSAGE"]):
+            moves.append((*hit.groups(), int(entry["__REALTIME_TIMESTAMP"]) / 1_000_000))
+    return moves
+
+
+def native(cfg, flow):
+    data = call(cfg["meta"], f"ReadEvents.{flow}", timeout=cfg["querySeconds"])
+    got, events = Datom(data).opening("EventsRead")
+    if got != flow:
+        return None
+    starts = [value(e.value, "Some") for e in events
+              if isinstance(e, Variant) and e.name == "Started"]
+    # A restart of the same native session is fine; a different or
+    # unreported native identity is not a row we can name.
+    if not starts or len(set(starts)) != 1:
+        return None
+    session = starts[0]
+    return session if str(uuid.UUID(session)) == session else None
+
+
+def locally_running(cfg, session):
+    processes = call(cfg["ps"], "-ww", "-eo", "args=", timeout=cfg["querySeconds"])
+    return re.search(r"(?:^|\s)(?:--session-id|--resume|-r)[ =]" + re.escape(session) + r"(?=\s|$)",
+                     processes) is not None
+
+
+def bridge(projects, session):
+    files = list(projects.glob(f"*/{session}.jsonl"))
+    if len(files) != 1:
+        return None, None
+    path = files[0]
+    last = None
+    with path.open() as stream:
+        for line in stream:
+            if "bridge-session" not in line:
+                continue
+            record = json.loads(line)
+            if record.get("type") == "bridge-session" and record.get("sessionId") == session:
+                last = record
+    if (not last or not ROW.fullmatch(last.get("bridgeSessionId") or "")
+            or not all(last.get(k) for k in ("ownerAccountUuid", "ownerOrganizationUuid"))):
+        return path, None
+    return path, last
+
+
+def log(flow, outcome, attempt=None):
+    print(json.dumps({"flow": flow, "outcome": outcome, **({"attempt": attempt} if attempt else {})}), flush=True)
+
+
+def save(path, state):
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as out:
+        json.dump(state, out)
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(out.name, path)
+    fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def archive_local(path):
+    directory = path.with_suffix("")
+    marker = directory / "archived.json"
+    if marker.exists() and json.loads(marker.read_text()).get("archived") is True:
+        return
+    directory.mkdir(mode=0o700, exist_ok=True)
+    save(marker, {"archived": True, "at": datetime.now(timezone.utc).isoformat(), "by": "flow"})
+
+
+def carrier(cfg, bridge_record):
+    """Only close after Claude confirms it took up the requested row."""
+    row = bridge_record["bridgeSessionId"].replace("cse_", "session_", 1)
+    session, user, assistant = (str(uuid.uuid4()) for _ in range(3))
+    projects = Path(cfg["projects"])
+    with tempfile.TemporaryDirectory(dir=cfg.get("scratch", os.environ.get("RUNTIME_DIRECTORY"))) as tmp:
+        cwd = Path(tmp)
+        profile = projects / re.sub(r"[^A-Za-z0-9]", "-", tmp)
+        profile.mkdir(mode=0o700, exist_ok=False)
+        transcript, debug = profile / f"{session}.jsonl", cwd / "debug.log"
+        base = {"sessionId": session, "cwd": tmp, "isSidechain": False, "userType": "external",
+                "entrypoint": "cli", "timestamp": datetime.now(timezone.utc).isoformat(),
+                "version": cfg["transcriptVersion"]}
+        records = [
+            dict(base, parentUuid=None, type="user", uuid=user,
+                 message={"role": "user", "content": "Archive carrier."}),
+            dict(base, parentUuid=user, type="assistant", uuid=assistant,
+                 message={"role": "assistant", "model": cfg["model"], "id": f"msg_{assistant}",
+                          "type": "message", "content": [{"type": "text", "text": "Ready."}],
+                          "stop_reason": "end_turn", "usage": {"input_tokens": 1, "output_tokens": 1}}),
+            {**bridge_record, "sessionId": session, "lastSequenceNum": 0},
+        ]
+        transcript.write_text("".join(json.dumps(r) + "\n" for r in records))
+        tmux = [cfg["tmux"], "-f", os.devnull, "-S", str(cwd / "tmux")]
+        target = "=carrier:"
+        def tm(*args, check=True):
+            return subprocess.run([*tmux, *args], capture_output=True, text=True,
+                                  timeout=cfg["querySeconds"], check=check).stdout
+        def evidence():
+            return debug.read_text(errors="replace") if debug.exists() else ""
+        def wait_for(observe):
+            until = time.monotonic() + cfg["carrierSeconds"]
+            while time.monotonic() < until:
+                if found := observe():
+                    return found
+                time.sleep(cfg["pollSeconds"])
+            return None
+        def attached():
+            pane = tm("capture-pane", "-p", "-t", target, check=False)
+            return set(LINK.findall(pane)) if "remote-control is active" in pane else set()
+        pane_pid = None
+        try:
+            pane_pid = int(tm(
+                "new-session", "-d", "-s", "carrier", "-P", "-F", "#{pane_pid}",
+                "-x", str(cfg["columns"]), "-y", str(cfg["lines"]), "-c", tmp, cfg["env"], "-u", "CLAUDECODE",
+                "-u", "CLAUDE_CODE_SESSION_ID", "-u", "CLAUDE_CODE_CHILD_SESSION",
+                "-u", "CLAUDE_CODE_SESSION_KIND", "-u", "CLAUDE_CODE_ENTRYPOINT",
+                "DISABLE_AUTOUPDATER=1", cfg["claude"], "--resume", session,
+                "--remote-control", "--model", cfg["model"], "--permission-mode", "default",
+                "--strict-mcp-config", "--tools", "", "--setting-sources", "local", "--debug-file", str(debug),
+            ))
+            found = wait_for(attached)
+            if found != {row}:
+                if found:
+                    return "wrong-row"
+                if re.search(r"\b403\b", evidence()):
+                    return "provider-refused-403"
+                return "attachment-unconfirmed"
+            tm("send-keys", "-t", target, "-l", "/exit")
+            time.sleep(cfg["pollSeconds"])
+            tm("send-keys", "-t", target, "Enter")
+            codes = wait_for(lambda: re.findall(r"Torn down \(archive=(\w+)\)", evidence()))
+            return "archived" if codes == ["200"] else "archive-unconfirmed"
+        finally:
+            # Only this private pane. A mismatched attachment must not
+            # receive /exit (or a graceful hangup) as a cleanup action.
+            if pane_pid is not None:
+                still = tm("display-message", "-p", "-t", target, "#{pane_pid}", check=False).strip()
+                if still == str(pane_pid):
+                    try:
+                        os.kill(pane_pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+            tm("kill-server", check=False)
+            shutil.rmtree(profile)
+
+
+def sweep(cfg, state, persist, clock, target=None, dry=False, archive=carrier):
+    moves = movements(cfg)
+    born = {successor for _, successor, _ in moves}
+    replaced = {old for old, _, at in moves if at >= state["enrolledAt"]}
+    ready = born & replaced
+    flows, rows = state["flows"], state["rows"]
+    directory = Datom(call(cfg["meta"], "Faculties", timeout=cfg["querySeconds"])).opening("FacultyDirectory")
+    projects = Path(cfg["projects"])
+    for entry in directory[0]:
+        addr = address(entry[1])
+        try:
+            standing = current(cfg, addr)
+        except (Unavailable, ValueError, subprocess.SubprocessError):
+            continue
+        if not standing:
+            continue
+        successor, current_session, past = standing
+        for flow in past:
+            if flow not in ready or (target and flow != target) or flow == successor:
+                continue
+            old = flows.get(flow, {})
+            try:
+                if not gone(cfg, flow):
+                    if flow in flows:
+                        flows.pop(flow)
+                        persist()
+                    continue
+                session = native(cfg, flow)
+                if not session or session == current_session:
+                    continue
+                # No action on the first certified Gone: Flow's observation
+                # has no clock. This records an upper bound on the end time.
+                if old.get("session") != session:
+                    flows[flow] = {"session": session, "goneBy": clock()}
+                    persist()
+                    log(flow, "gone-recorded")
+                    continue
+                if clock() - old["goneBy"] <= cfg["minimumAgeSeconds"]:
+                    continue
+                path, row = bridge(projects, session)
+                if path is None:
+                    continue
+                if row:
+                    key = row["bridgeSessionId"]
+                    prior = rows.get(key, {})
+                    if prior.get("standing") in {"archived", "unconfirmed"} or prior.get("attempts", 0) >= cfg["maximumAttempts"]:
+                        continue
+                    _, active = bridge(projects, current_session)
+                    if active and key == active["bridgeSessionId"]:
+                        log(flow, "successor-shares-row")
+                        continue
+                if not gone(cfg, flow):
+                    flows.pop(flow)
+                    persist()
+                    continue
+                if current(cfg, addr) != standing:
+                    continue
+                if locally_running(cfg, session):
+                    log(flow, "local-process-still-running")
+                    continue
+                if dry:
+                    log(flow, "would-archive" if row else "would-mark-local")
+                    continue
+                try:
+                    archive_local(path)
+                except (OSError, ValueError):
+                    log(flow, "local-mark-unavailable")
+                if not row:
+                    if not old.get("noRow"):
+                        old["noRow"] = True
+                        persist()
+                        log(flow, "local-only-no-row")
+                    continue
+                attempt = prior.get("attempts", 0) + 1
+                # A crash after dispatch, or a close without a confirmed
+                # result, must not take up a possibly archived row again.
+                rows[key] = {"attempts": attempt, "standing": "unconfirmed"}
+                persist()
+                outcome = archive(cfg, row)
+                if outcome == "archived":
+                    rows[key]["standing"] = "archived"
+                elif outcome in {"provider-refused-403", "attachment-unconfirmed", "wrong-row"}:
+                    rows[key]["standing"] = "failed-before-close"
+                persist()
+                log(flow, outcome, attempt)
+            except (Unavailable, OSError, ValueError, subprocess.SubprocessError) as error:
+                log(flow, type(error).__name__)
+
+
+def enrol(path, clock):
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not path.exists():
+        save(path, {"enrolledAt": clock(), "flows": {}, "rows": {}})
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--initialise", action="store_true")
+    parser.add_argument("--only")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    cfg = json.loads(args.config.read_text())
+    path = Path(cfg["state"])
+    if args.initialise:
+        enrol(path, time.time)
+        return
+    state = json.loads(path.read_text())
+    sweep(cfg, state, (lambda: None) if args.dry_run else (lambda: save(path, state)),
+          time.time, args.only, args.dry_run)
+
+
+if __name__ == "__main__":
+    main()
