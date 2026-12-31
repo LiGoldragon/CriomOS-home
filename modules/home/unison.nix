@@ -173,6 +173,9 @@ in
       default = lib.optionals (horizon.node.behavesAs.edge or false) [
         "${pkgs.libnotify}/bin/notify-send"
         "--app-name=Unison"
+        # A missed prompt can happen while the person is away. Keep the one
+        # notice visible until he returns and dismisses it.
+        "--expire-time=0"
         "--"
         "Unison synchronization paused"
       ];

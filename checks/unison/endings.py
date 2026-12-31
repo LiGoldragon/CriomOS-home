@@ -26,6 +26,7 @@ agent_said = pathlib.Path(os.environ["HOME"]) / "agent-said"
 agent_asked_since = agent_said.with_name("agent-asked-since")
 cfg = json.loads(pathlib.Path(declared).read_text())
 assert cfg["notificationCommand"][0].endswith("/bin/notify-send"), cfg
+assert "--expire-time=0" in cfg["notificationCommand"], cfg
 notices = agent_said.with_name("notices")
 cfg["notificationCommand"] = ["sh", "-c", f'printf "%s\\n" "$0" >> {notices}']
 for ending in cfg["endings"]:
