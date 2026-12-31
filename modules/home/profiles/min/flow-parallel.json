@@ -1,0 +1,45 @@
+{
+  "flowEnvironment": [
+    "MALLOC_ARENA_MAX=1"
+  ],
+  "curriculumPackage": "curriculum",
+  "curriculumFeatures": [
+    "text"
+  ],
+  "hermes": {
+    "version": "1.1.2",
+    "extraDependencyGroups": [
+      "anthropic"
+    ]
+  },
+  "agentDetection": [
+    "claude",
+    "codex",
+    "opencode"
+  ],
+  "settings": {
+    "curriculumTimeout": 30000,
+    "previousFlowsKept": 3,
+    "aheadTokens": 20000,
+    "beginningMilliseconds": 15000,
+    "pauseMilliseconds": 250,
+    "curriculumLimits": [
+      10000,
+      8388608,
+      25,
+      1048576,
+      64
+    ]
+  },
+  "agentStackPlace": {
+    "name": "flow-candidate",
+    "contextDirectories": {
+      "psyche": "Code/psyche-belief",
+      "mind": "Code/mind-belief",
+      "field": "Code/field-belief"
+    }
+  },
+  "claudeEnvironment": {
+    "CLAUDE_CODE_DISABLE_AGENT_VIEW": "1"
+  }
+}

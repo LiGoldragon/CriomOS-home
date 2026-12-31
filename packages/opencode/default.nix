@@ -1,7 +1,7 @@
-{ pkgs, ... }:
+{ pkgs, releaseFile ? ./release.json, ... }:
 let
   inherit (pkgs) lib stdenvNoCC fetchurl;
-  release = builtins.fromJSON (builtins.readFile ./release.json);
+  release = builtins.fromJSON (builtins.readFile releaseFile);
 in
 stdenvNoCC.mkDerivation (final: {
   pname = "opencode";

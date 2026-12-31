@@ -116,6 +116,8 @@ in
     ./profiles/min/ended-archive-local.nix
     # The Flow Nexus through the translator, at next, beside the one at main.
     ./profiles/min/flow-nexus.nix
+    ./profiles/min/flow-parallel.nix
+    ./profiles/min/flow-parallel-local.nix
     # The book commands from makeshift-tools main, in ~/.local/bin.
     ./profiles/min/book-tools.nix
     # Logos Zero's input limits, ~/.config/nexus/logos-zero.datom (55.0.0 on).
