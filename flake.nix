@@ -177,7 +177,7 @@
     flow-nexus.url = "github:LiGoldragon/flow/3cdd797bad044c8e36a803391f512ca2024f05f1";
 
     # The separate parallel Flow place keeps its Flow and Curriculum contracts paired.
-    flow-parallel.url = "github:LiGoldragon/flow/651ec2e5296ccec4eaa422bc268d620dfc19da85";
+    flow-parallel.url = "github:LiGoldragon/flow/c7726455be5a9c69899eb8094742d3e8742721ca";
     curriculum-parallel.url = "github:LiGoldragon/curriculum/4ae2b382ea7adfaa2027630bdd45a3f7ce90d7a0";
     hermes-parallel.url = "github:NousResearch/hermes-agent/d8778557d325ba4ad5c7da02ec9717c7e7b72e66";
 

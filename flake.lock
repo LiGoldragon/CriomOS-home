@@ -3375,17 +3375,17 @@
         "logos-zero": "logos-zero"
       },
       "locked": {
-        "lastModified": 1798772141,
-        "narHash": "sha256-j03OHlJsaVx7KJUVW+QLwArsy+TMbv1Zk9VbvwMhqBg=",
+        "lastModified": 1798782537,
+        "narHash": "sha256-QDNrZiuEj9f5mpnqeCGSWbd6e8UxIkcESBrrrpdI+IM=",
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "651ec2e5296ccec4eaa422bc268d620dfc19da85",
+        "rev": "c7726455be5a9c69899eb8094742d3e8742721ca",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "651ec2e5296ccec4eaa422bc268d620dfc19da85",
+        "rev": "c7726455be5a9c69899eb8094742d3e8742721ca",
         "type": "github"
       }
     },
