@@ -19,17 +19,56 @@
     document.visibilityState === "visible" && range(host) && chartOf(host) === old &&
     modeOf(host) === mode && !old.hasAttribute(settings.marker);
 
-  async function sourceOf(host) {
+  async function ask(host, attribute, question) {
     const ticket = String(++sequence);
-    host.setAttribute(settings.sourceTicket, ticket);
+    host.setAttribute(attribute, ticket);
     let timer;
     try {
-      return await Promise.race([globalThis[settings.bridge](ticket), new Promise((resolve) => {
+      return await Promise.race([question(ticket), new Promise((resolve) => {
         timer = setTimeout(() => resolve(null), settings.sourceReadMs);
       })]);
     } finally {
       clearTimeout(timer);
-      host.removeAttribute(settings.sourceTicket);
+      if (host.getAttribute(attribute) === ticket) host.removeAttribute(attribute);
+    }
+  }
+  const sourceOf = (host) => ask(host, settings.sourceTicket, (ticket) => globalThis[settings.bridge](ticket));
+
+  // A box that opens something says so by its words; one that could open
+  // nothing from here stays a plain box.
+  async function join(host, svg, mode) {
+    const { links } = settings;
+    for (const link of [...svg.querySelectorAll("a")]) {
+      const file = link.getAttribute(links.file);
+      const reach = (open) => ask(host, links.ticket, (ticket) => globalThis[links.bridge](ticket, file, open));
+      if (!link.hasAttribute("href") && (file === null || await reach(false) !== true)) {
+        // The engine has given the link the place of the box.
+        const plain = document.createElementNS(svg.namespaceURI, "g");
+        for (const { name, value } of link.attributes) if (name !== links.file) plain.setAttribute(name, value);
+        plain.append(...link.childNodes);
+        link.replaceWith(plain);
+        continue;
+      }
+      link.style.cursor = "pointer";
+      for (const words of link.querySelectorAll("text, tspan")) {
+        words.setAttribute("fill", links.color[mode]);
+        words.style.textDecoration = "underline";
+      }
+      if (link.hasAttribute("href")) {
+        // As the app's own links: the window it asks for goes to the browser.
+        link.setAttribute("target", "_blank");
+        link.setAttribute("rel", "noopener noreferrer");
+        continue;
+      }
+      link.setAttribute("role", "link");
+      link.setAttribute("tabindex", "0");
+      const press = (event) => {
+        if (!event.isTrusted || (event.type === "keydown" && event.key !== "Enter")) return;
+        event.preventDefault();
+        reach(true).catch(() => report("file unavailable"));
+      };
+      link.addEventListener("click", press);
+      link.addEventListener("keydown", press);
     }
   }
 
@@ -57,6 +96,8 @@
     if (!current(item) || source !== await sourceOf(host) || !current(item)) return;
     const next = drawing.decode(result.value);
     if (!next || identity(next) !== identity(old)) return report("drawing differs");
+    await join(host, next, mode);
+    if (!current(item)) return;
     next.setAttribute(settings.marker, settings.version);
     old.replaceWith(next);
   }

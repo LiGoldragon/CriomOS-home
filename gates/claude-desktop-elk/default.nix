@@ -40,7 +40,9 @@ pkgs.runCommand "claude-desktop-elk"
       ${claude + "/compose-preload.cjs"} ${claude + "/compose-main.cjs"} \
       ${claude + "/diagram-loader.js"} ${claude + "/diagram-routine.js"} \
       ${claude + "/diagram-main.cjs"} ${claude + "/diagram-worker.js"} ${claude + "/diagram-svg.js"} \
-      ${claude + "/diagram-words.js"}
+      ${claude + "/diagram-words.js"} \
+      ${claude + "/diagram-looks.cjs"} ${claude + "/diagram-looks.json"} \
+      ${claude + "/diagram-links.js"}
     cp ${package.diagramEngine}/bundle.json "$out/bundle.json"
 
     for entry in "$desktop"/*; do
@@ -86,6 +88,10 @@ pkgs.runCommand "claude-desktop-elk"
       ELK_FIXTURES=${./fixtures} \
       ELK_NATIVE_MERMAID="$gate_dir/package/dist/mermaid.min.js" \
       ELK_PAGE=${./page.js} \
+      ELK_FRAME=${./frame.js} \
+      ELK_PICTURES="$out" \
+      ELK_LOOKS=${claude + "/diagram-looks.json"} \
+      ELK_LOOKS_READER=${claude + "/diagram-looks.cjs"} \
       ELK_RESULT="$out/result.json" \
       ELK_POPOUT_PHASE="$1" \
       ELK_POPOUT_RESULT="$out/popout-$1.json" \

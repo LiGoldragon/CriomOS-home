@@ -19,7 +19,7 @@ function watchOpeners(contents) {
   });
 }
 
-module.exports = (settings, workerFile, drawingFile, wordsFile, engineFile) => {
+module.exports = (settings, workerFile, drawingFile, wordsFile, engineFile, looksReader, firstLooks) => {
   if (!tracking) {
     tracking = true;
     webContents.getAllWebContents().forEach(watchOpeners);
@@ -167,6 +167,24 @@ module.exports = (settings, workerFile, drawingFile, wordsFile, engineFile) => {
     try { return await drawing; }
     catch { return { kind: "unavailable" }; }
     finally { pending.delete(sender); }
+  });
+
+  // The looks go to each chat window as one stylesheet, and again when the
+  // user's file has changed. A window asks once, when it opens.
+  const shown = new Set();
+  let edition = 0;
+  const looks = require(looksReader)(settings, app.getPath("appData"), firstLooks, (css) => {
+    edition++;
+    for (const contents of shown) if (!contents.isDestroyed()) contents.send(settings.looks.channel, { css, edition });
+  });
+  ipcMain.handle(settings.looks.channel, (event) => {
+    if (!isChatFrame(event)) return null;
+    const contents = event.sender;
+    if (!shown.has(contents)) {
+      shown.add(contents);
+      contents.once("destroyed", () => shown.delete(contents));
+    }
+    return { css: looks.css, edition };
   });
 
   app.once("will-quit", () => {

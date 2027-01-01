@@ -6,6 +6,7 @@ const read = (file) => fs.readFileSync(file, "utf8");
 const dir = process.env.ELK_GATE_DIR;
 const gate = JSON.parse(read(process.env.ELK_GATE));
 const settings = JSON.parse(read(process.env.ELK_SETTINGS));
+const firstLooks = JSON.parse(read(process.env.ELK_LOOKS));
 const variants = JSON.parse(read(path.join(dir, "variants.json")));
 const fixtures = fs.readdirSync(process.env.ELK_FIXTURES).sort().map((name) => ({
   name, text: read(path.join(process.env.ELK_FIXTURES, name)),
@@ -16,8 +17,10 @@ const assets = new Map([
   [gate.pagePath, [page, "text/html"]],
   ["/native.js", [read(process.env.ELK_NATIVE_MERMAID), "text/javascript"]],
   ["/page.js", [read(process.env.ELK_PAGE), "text/javascript"]],
+  ["/criomos-elk-frame", ['<!doctype html><script src="/frame.js"></script>', "text/html"]],
+  ["/frame.js", [read(process.env.ELK_FRAME), "text/javascript"]],
 ]);
-const csp = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'";
+const csp = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; frame-src 'self'";
 const refused = [];
 const bySender = new Map();
 const channels = new Set([settings.layoutChannel, ...Object.values(variants).map((entry) => entry.channel)]);
@@ -87,6 +90,118 @@ app.whenReady().then(async () => {
   require(process.env.ELK_MAIN);
   for (const name of Object.keys(variants)) require(path.join(dir, name + "-main.js"));
 
+  // Each box is pressed with the mouse; what the page's stand-ins were asked to
+  // open, and what was asked of a new window, is all that may have happened.
+  async function pressLinks(result, w) {
+    const c = w.webContents, windows = [];
+    const page = (code) => c.executeJavaScript(code);
+    c.setWindowOpenHandler(({ url }) => { windows.push(url); return { action: "deny" }; });
+    const pressed = result.links = {};
+    async function press(name, point) {
+      await page("openedFiles.length = spokenLinks.length = 0");
+      windows.length = 0;
+      const { x, y } = await page("pressPoint(" + point + ")");
+      await new Promise((done) => setTimeout(done, 80));
+      for (const type of ["mouseMove", "mouseDown", "mouseUp"]) {
+        w.webContents.sendInputEvent({ type, x, y, button: "left", clickCount: 1 });
+      }
+      await new Promise((done) => setTimeout(done, gate.looksObservationMs));
+      pressed[name] = JSON.stringify([await page("openedFiles"), [...windows], await page("spokenLinks")]);
+    }
+    for (const [index, name] of ["chat", "pane", "nowhere"].entries()) for (const box of ["one", "two", "three", "four"]) {
+      await press(name + " " + box, index + ",undefined," + JSON.stringify(box));
+    }
+    for (const [name, part] of [["port file", 0.12], ["window file", 0.37], ["port web", 0.62], ["port other", 0.87]]) await press(name, '"frame",' + part);
+    const before = await page("openedFiles.length = 0; location.href");
+    await page("pressByScript()");
+    await new Promise((done) => setTimeout(done, gate.looksObservationMs));
+    pressed["by a script"] = JSON.stringify([await page("openedFiles"), [], []]);
+    const expected = {
+      "chat one": [[["session", "/home/gate/work/flows/a/one.md"]], [], []],
+      "chat two": [[], ["https://layout-probe.invalid/two?x=1"], []],
+      "chat three": [[["link"]], [], []], "chat four": [[], [], []],
+      "pane one": [[["pane", "/home/gate/work/flows/a/spiritual/one.md"]], [], []],
+      "pane two": [[], [], []], "pane three": [[], [], []], "pane four": [[], [], []],
+      "nowhere one": [[], [], []],
+      "nowhere two": [[], [], []], "nowhere three": [[], [], []], "nowhere four": [[], [], []],
+      "port file": [[["session", "/home/gate/work/flows/b/seven.md"]], [], []],
+      "window file": [[["session", "/home/gate/work/flows/b/seven.md"]], [], []],
+      "port web": [[], [], ["https://layout-probe.invalid/eight"]],
+      "port other": [[], [], [gate.origin + "/b/nine.md"]],
+      "by a script": [[], [], []],
+    };
+    result.wrong = Object.keys(expected).filter((name) => pressed[name] !== JSON.stringify(expected[name]));
+    console.log("LINK", JSON.stringify({ shown: result.shown, drawn: result.drawn, outlines: result.outlines, round: result.round,
+      cut: result.cut, apart: result.apart, circles: result.circles, wrong: result.wrong.map((name) => [name, pressed[name]]) }));
+    fs.writeFileSync(path.join(process.env.ELK_PICTURES, "links.png"), (await c.capturePage()).toPNG());
+    result.passed &&= !result.wrong.length && await page("location.href") === before;
+  }
+
+  // The user's file is changed as the app runs, in each way a file is changed.
+  async function changeLooks(result, page) {
+    const file = path.join(app.getPath("appData"), settings.looks.file);
+    const refusal = path.join(path.dirname(file), settings.looks.refused);
+    const rgb = (hex) => "rgb(" + hex.match(/[0-9a-f]{2}/gi).map((part) => parseInt(part, 16)).join(", ") + ")";
+    const shows = (cards, looks) => cards.filter(({ kind }) => !kind.startsWith("no class")).every((card) =>
+      ["subject", "added"].every((name) => !looks[name] || (card[name] && card[name][0] === rgb(looks[name].fill[card.mode]) &&
+        card[name][1] === rgb(looks[name].stroke[card.mode]) && card[name][3] === rgb(looks[name].color[card.mode]))));
+    const look = (light, dark) => ({ fill: { light, dark }, stroke: { light: dark, dark: light }, "stroke-width": "3px",
+      color: { light: "#010203", dark: "#fdfeff" } });
+    const first = await page("readClasses()");
+    const steps = result.steps = { first: JSON.stringify(JSON.parse(read(file))) === JSON.stringify(firstLooks) && shows(first, firstLooks) };
+    const settled = async (test) => {
+      const end = Date.now() + gate.chartObservationMs;
+      let cards;
+      do { cards = await page("readClasses()"); } while (!test(cards) && Date.now() < end);
+      return test(cards) ? cards : null;
+    };
+    const pause = () => new Promise((done) => setTimeout(done, gate.looksObservationMs));
+    const two = { ...firstLooks, subject: look("#123456", "#abcdef"), added: look("#0a5c36", "#c8f7dc") };
+    const at = performance.now();
+    fs.writeFileSync(file, JSON.stringify(two));
+    const second = await settled((cards) => shows(cards, two));
+    result.changedMs = Math.round(performance.now() - at);
+    steps.written = Boolean(second);
+    steps.sameDrawing = Boolean(second) && second.every((card, i) => card.boxes === first[i].boxes && card.markup === first[i].markup);
+    steps.classlessSame = Boolean(second) && second.every((card, i) => !card.kind.startsWith("no class") || card.all === first[i].all);
+    const refusals = [];
+    for (const wrong of ['{ "subject": ', '{ "subject": { "font-family": "monospace" } }', '{ "subject": { "fill": "url(https://x.invalid/)" } }',
+      '{ "node": { "fill": "#ff0000" } }', '{ "subject": { "fill": { "light": "#ff0000" } } }']) {
+      fs.writeFileSync(file, wrong);
+      await pause();
+      refusals.push(shows(await page("readClasses()"), two) && fs.existsSync(refusal) && read(refusal).trim());
+    }
+    result.refusals = refusals;
+    steps.refused = refusals.every(Boolean);
+    fs.rmSync(file);
+    await pause();
+    steps.removed = shows(await page("readClasses()"), two);
+    const three = { added: look("#402060", "#e0c0ff"), subject: look("#553311", "#ffddbb") };
+    fs.writeFileSync(file + ".new", JSON.stringify(three));
+    fs.renameSync(file + ".new", file);
+    steps.replaced = Boolean(await settled((cards) => shows(cards, three))) && !fs.existsSync(refusal);
+    const elsewhere = path.join(dir, "elsewhere"), linked = path.join(elsewhere, "looks.json");
+    fs.mkdirSync(elsewhere);
+    fs.writeFileSync(linked, JSON.stringify(two));
+    fs.rmSync(file);
+    fs.symlinkSync(linked, file);
+    steps.linked = Boolean(await settled((cards) => shows(cards, two)));
+    fs.writeFileSync(linked, JSON.stringify(three));
+    steps.linkedChanged = Boolean(await settled((cards) => shows(cards, three)));
+    // The next start, with a file that cannot be read: the last good looks.
+    fs.writeFileSync(linked, "broken");
+    await pause();
+    const again = require(process.env.ELK_LOOKS_READER)(
+      settings, app.getPath("appData"), process.env.ELK_LOOKS, () => {});
+    steps.nextStart = again.css.includes("#402060");
+    fs.rmSync(path.dirname(file), { recursive: true });
+    await pause();
+    steps.directoryGone = shows(await page("readClasses()"), three) && read(file) === JSON.stringify(three);
+    fs.writeFileSync(file, JSON.stringify(firstLooks));
+    steps.restored = Boolean(await settled((cards) => shows(cards, firstLooks)));
+    result.passed &&= Object.values(steps).every(Boolean);
+  }
+
   async function scenario(name, variant, action, origin = gate.origin) {
     console.log("Running " + name);
     const part = counts.get(variant);
@@ -124,20 +239,22 @@ app.whenReady().then(async () => {
       if (message === "fixture-gc:before") void checkpoint("before");
     });
     await w.loadURL(origin + gate.pagePath);
-    const bridges = [settings.bridge, settings.layoutBridge];
+    const bridges = [settings.bridge, settings.layoutBridge, settings.links.bridge];
     const privateWorld = await c.executeJavaScriptInIsolatedWorld(settings.world, [{
       code: JSON.stringify(bridges) + ".map((key)=>typeof globalThis[key])",
     }]);
     const pageWorld = await c.executeJavaScript(JSON.stringify(bridges) + ".map((key)=>typeof globalThis[key])");
     const result = action === "scope" ? { privateWorld, pageWorld, passed: [...privateWorld, ...pageWorld]
       .every((kind) => kind === "undefined") } : await c.executeJavaScript(
-      "runGate(" + JSON.stringify({ gate, settings, fixtures, action }) + ")",
+      "runGate(" + JSON.stringify({ gate, settings, fixtures, action, looks: firstLooks }) + ")",
     );
     if (action === "corpus") {
       result.isolated = privateWorld.every((kind) => kind === "function") &&
         pageWorld.every((kind) => kind === "undefined");
       result.passed &&= result.isolated;
     }
+    if (action === "link") await pressLinks(result, w);
+    if (action === "looks") await changeLooks(result, (code) => c.executeJavaScript(code));
     if (action === "fallback" || action === "no-source") {
       const picture = (await c.capturePage()).toPNG();
       result.pixels = createHash("sha256").update(picture).digest("hex");
@@ -145,7 +262,7 @@ app.whenReady().then(async () => {
     // Let the fixture's async frame (and its local card references) finish
     // before the second GC measurement.
     if (action === "load" || action === "stock-load") await checkpoint("after");
-    if (action === "link" || action === "limits") result.passed &&= state.calls === 0;
+    if (action === "limits") result.passed &&= state.calls === 0;
     result.diagnostic = diagnostic;
     result.calls = state.calls;
     result.peak = state.peak;
@@ -190,10 +307,11 @@ app.whenReady().then(async () => {
     stopped.workers.length === 3 && stopped.workers.every((w) => w.pid && w.pid !== stopped.chatPid) &&
     stopped.cases.every((c) => c.gapMs <= gate.maxHeartbeatGapMs);
   const words = await scenario("whole words", "released", "words");
+  const looks = await scenario("looks of the classes", "released", "looks");
+  console.log("Looks", JSON.stringify({ steps: looks.steps, changedMs: looks.changedMs, refusals: looks.refusals }));
   const wordsNegative = await scenario("word rule absent", "native", "words");
   const limits = await scenario("size limits", "released", "limits");
-  const link = await scenario("forbidden link", "released", "link");
-  const linkNegative = await scenario("link guard removed", "no-link-filter", "link");
+  const link = await scenario("links of the boxes", "released", "link");
   const scope = await scenario("other origin", "released", "scope", gate.otherOrigin);
   const scopeNegative = await scenario("origin guard removed", "no-origin-filter", "scope", gate.otherOrigin);
   const probes = {};
@@ -221,22 +339,22 @@ app.whenReady().then(async () => {
     load.workers.every((w) => w.ended && w.processExited && w.rssKiB <= gate.maxWorkerRssKiB));
   const queue = load.queue && load.peak === 1 && load.order[0] === load.batch.first[0] &&
     load.order.length === load.batch.afterScroll.length + load.churn && load.grid.nodes === gate.gridSide ** 2;
-  const negative = wordsNegative.cases.every((item) => item.native.cut.length > 0) && !linkNegative.passed && linkNegative.calls > 0 && !scopeNegative.passed &&
+  const negative = wordsNegative.cases.every((item) => item.native.cut.length > 0) && !scopeNegative.passed &&
     scopeNegative.privateWorld.every((kind) => kind === "function");
   const passed = corpus.passed && streaming.passed && immediate.passed && warm.passed && stock.passed &&
-    Object.values(failures).every((result) => result.passed) && stopped.passed && words.passed && limits.passed &&
+    Object.values(failures).every((result) => result.passed) && stopped.passed && words.passed && looks.passed && limits.passed &&
     link.passed && scope.passed && negative && Object.values(probes).every((r) => r.passed) &&
     baseline.passed && load.passed && fullGrid.passed && heartbeat && memory && queue && refused.length === 0;
   const summary = { passed, heartbeat, memory, queue, negative, failed: {
     guards: !negative, corpus: !corpus.passed, streaming: !streaming.passed, immediate: !immediate.passed, warm: !warm.passed,
     failures: Object.entries(failures).filter(([, r]) => !r.passed).map(([name]) => name),
-    stopped: !stopped.passed, words: !words.passed, limits: !limits.passed, link: !link.passed, scope: !scope.passed,
+    stopped: !stopped.passed, words: !words.passed, looks: !looks.passed, limits: !limits.passed, link: !link.passed, scope: !scope.passed,
     probes: Object.entries(probes).filter(([, r]) => !r.passed).map(([name]) => name),
     baseline: !baseline.passed, load: !load.passed, fullGrid: !fullGrid.passed, refused,
   } };
   console.log("Summary", JSON.stringify(summary));
   fs.writeFileSync(process.env.ELK_RESULT, JSON.stringify({
-    ...summary, corpus, streaming, immediate, warm, stock, failures, stopped, words, wordsNegative, limits, link, scope, linkNegative,
+    ...summary, corpus, streaming, immediate, warm, stock, failures, stopped, words, looks, wordsNegative, limits, link, scope,
     scopeNegative, probes, baseline, load, fullGrid,
   }, null, 2) + "\n");
   app.exit(passed ? 0 : 1);

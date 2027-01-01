@@ -7,12 +7,15 @@
   const geom = new Set(spec.geometry);
   const lengths = new Set(spec.lengths);
   const keys = new Set(spec.words);
-  const classes = new Set([...spec.classes,
-    ...Object.values(settings.modes).flatMap((mode) => Object.keys(mode.classes))]);
+  // Every class name goes through; what it looks like is the stylesheet's.
+  const className = new RegExp(settings.looks.className);
   const numbers = /^[0-9eE.,%+\-\s]+$/;
   const color = /^(?:none|transparent|rgba?\([0-9.,% /]+\))$/;
   const id = new RegExp("^" + spec.idPrefix + "[0-9]+-[0-9]+$");
   const local = /^url\(#([\w-]+)\)$/;
+  const web = new RegExp(settings.links.web), file = new RegExp(settings.links.path);
+  const isWeb = (value) => web.test(value) && URL.canParse(value) &&
+    !new URL(value).username && !new URL(value).password;
   const styles = spec.styles;
   const validStyle = (name, value) => {
     if (styles.colors.includes(name)) return color.test(value);
@@ -26,8 +29,10 @@
     if (keys.has(name)) return true;
     if (name === "d") return /^[0-9eE.,+\-\sMmLlHhVvCcSsQqTtAaZz]+$/.test(value);
     if (name === "transform") return /^(?:(?:matrix|translate|scale|rotate|skewX|skewY)\([0-9eE.,+\-\s]+\)\s*)+$/.test(value);
+    if (name === "href") return isWeb(value);
+    if (name === settings.links.file) return file.test(value);
     if (name === "id") return id.test(value);
-    if (name === "class") return value.split(" ").every((part) => classes.has(part));
+    if (name === "class") return value.split(" ").every((part) => className.test(part));
     if (spec.references.includes(name)) return id.test(local.exec(value)?.[1] ?? "");
     return validStyle(name, value);
   };
@@ -36,7 +41,51 @@
   const textTags = new Set(spec.textTags);
   const textOnly = new Set(spec.textStyles);
 
+  // The engine writes up to fifteen decimals, and an outline of them can pass
+  // every limit. No eye sees past the second.
+  const short = (value) => value.replace(/-?\d*\.\d+(?:[eE][+-]?\d+)?/g, (number) => {
+    const written = String(Number(Number(number).toFixed(spec.decimals)));
+    return number.startsWith(".") ? written.replace(/^0(?=\.)/, "") : written;
+  });
+
+  // What the engine leaves wrong in a drawing, put right while it stands mounted
+  // and can be measured.
+  function mend(svg) {
+    // A circle that ends a line is wider than the marker's own frame.
+    for (const marker of svg.querySelectorAll("marker[viewBox]")) for (const circle of marker.querySelectorAll("circle")) {
+      const stroke = parseFloat(getComputedStyle(circle).strokeWidth) || 0;
+      const most = marker.viewBox.baseVal.width / 2 - stroke / 2;
+      if (circle.r.baseVal.value > most) circle.setAttribute("r", String(most));
+    }
+    // No line runs through its words: the lines are cut out where words stand,
+    // so it needs no ground, whatever colour the page has behind the drawing.
+    const words = [...svg.querySelectorAll("g.edgeLabel")].map((label) => [label, label.getBBox()])
+      .filter(([, box]) => box.width > 0 && box.height > 0);
+    if (!words.length) return;
+    const gap = spec.wordGapPx, margin = spec.cutMarginPx, view = svg.viewBox.baseVal;
+    [...svg.querySelectorAll("g.edgePaths")].forEach((lines, index) => {
+      const back = lines.getCTM().inverse();
+      // The holes turn the other way from the whole, which leaves them empty.
+      const right = view.x + view.width + margin, bottom = view.y + view.height + margin;
+      let d = "M" + [view.x - margin, view.y - margin] + "L" + [right, view.y - margin] + "L" + [right, bottom] +
+        "L" + [view.x - margin, bottom] + "Z";
+      for (const [label, box] of words) {
+        const matrix = back.multiply(label.getCTM());
+        const at = (x, y) => { const p = new DOMPoint(x, y).matrixTransform(matrix); return [p.x, p.y]; };
+        d += "M" + at(box.x - gap, box.y) + "L" + at(box.x - gap, box.y + box.height) +
+          "L" + at(box.x + box.width + gap, box.y + box.height) + "L" + at(box.x + box.width + gap, box.y) + "Z";
+      }
+      const clip = document.createElementNS(ns, "clipPath"), shape = document.createElementNS(ns, "path");
+      clip.id = "criomos-cut-" + index;
+      shape.setAttribute("d", d);
+      clip.append(shape);
+      lines.before(clip);
+      lines.setAttribute("clip-path", "url(#" + clip.id + ")");
+    });
+  }
+
   function encode(svg, job) {
+    mend(svg);
     let count = 0;
     const ids = new Map();
     for (const node of svg.querySelectorAll("[id]")) {
@@ -48,10 +97,15 @@
       if (node.namespaceURI !== ns || !tags.has(node.localName)) throw Error("drawing element");
       const attrs = new Map();
       const put = (name, value) => { if (valid(name, value)) attrs.set(name, value); };
-      for (const {name, value} of node.attributes) {
-        if (name === "id") { if (ids.has(value)) put(name, ids.get(value)); }
+      for (const { name, value: given } of node.attributes) {
+        const value = name === "d" || name === "transform" || geom.has(name) || lengths.has(name) ? short(given) : given;
+        // A shape that has lost its outline is no drawing: Claude's own stays.
+        if (spec.required.includes(name) && value.trim() && !valid(name, value)) throw Error("drawing size");
+        if (name === "href" || name === "xlink:href") {
+          if (node.localName === "a") put(isWeb(value) ? "href" : settings.links.file, value);
+        } else if (name === "id") { if (ids.has(value)) put(name, ids.get(value)); }
         else if (name === "class") {
-          const kept = value.split(/\s+/).filter((part) => classes.has(part));
+          const kept = value.split(/\s+/).filter((part) => className.test(part));
           if (kept.length) put(name, kept.join(" "));
         } else if (spec.references.includes(name)) {
           const target = ids.get(/^url\(["']?#([^"')]+)["']?\)$/.exec(value)?.[1]);

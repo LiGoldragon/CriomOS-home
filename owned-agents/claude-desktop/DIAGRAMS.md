@@ -34,7 +34,7 @@ only while Claude draws a chart, which `words.whileDrawing` tells it by the
 global Claude sets then. If Claude renames that, such a name is lost as before in
 its drawing, and as ours then has other words than Claude's, Claude's stays.
 
-For shared styles use ordinary Mermaid classes, for example:
+A class gives a box its look, and the chart says only its name:
 
 ```mermaid
 flowchart LR
@@ -43,11 +43,48 @@ flowchart LR
   class b effect
 ```
 
-The [diagram settings 0.5.0](diagram-settings.json) hold the light/dark palettes,
+The looks stand outside the build, in the user's own file
+`~/.config/claude-diagrams/looks.json`. The app reads it while it runs and is told
+of a change by the file system; the charts already on the screen take the new look.
+When the file is missing as the app starts, it is made from the
+[first looks](diagram-looks.json). A look sets `fill`, `stroke`, `stroke-width`,
+`stroke-dasharray` and `color`, the last being that of the words; each value is one
+text, or one for `light` and one for `dark`. Nothing else may stand there, for
+anything else would move the words. Of two classes on one box, the later in the
+file wins where both set the same thing. A file that cannot be read leaves the
+last good looks, also at the next start, and why it was refused stands beside it in
+`looks.refused.txt`.
+
+The looks reach a box in flowcharts, mindmaps, state, class, entity, block and
+requirement charts, whoever drew them, and stand above a `classDef` or `style` of
+the same box. Mermaid puts no class on an arrow, nor on anything in the other
+kinds. A chart whose boxes bear no such class is not touched.
+
+A box opens what its `click` line names:
+
+```mermaid
+flowchart LR
+  a[Draft] --> b[Page]
+  click a "../spiritual/draft-0.1.0.md"
+  click b "https://mermaid.js.org/"
+```
+
+A web address goes to the browser, as any link of a chat. A file is written from the
+file the chart stands in, or, in a chat, from the folder the session works in. It
+opens as the app's own links to files do: by such a link to the same file where the
+page has one, else by the function those links call. That function stands on
+Claude's page under the names `fileOpener` and `filePathResolver`; where they are
+not found, and for a file outside that folder, the box is plain. Nothing else
+opens, and nothing opens unpressed. In a page shown in the preview, a pressed link to
+a file is taken in the same way. [The links](diagram-links.js) run in Claude's page.
+
+Where words stand on a line, the line is cut out. A drawing that would lose an
+outline to a limit is left to Claude.
+
+The [diagram settings 0.6.0](diagram-settings.json) hold the light/dark theme,
 the quiet interval and deadline, eligible chart kinds, and limits on characters,
-nodes, edges and the returned drawing. Explicit chart class definitions take
-precedence within the allowed drawing vocabulary. Other diagrams, charts with
-links or chart-level configuration, and over-limit charts stay native.
+nodes, edges and the returned drawing. Other diagrams, charts with
+chart-level configuration, and over-limit charts stay native.
 
 The engine comes from the pinned [manifest](diagram-engine/package.json)
 and [lockfile](diagram-engine/package-lock.json). The first-party main-view

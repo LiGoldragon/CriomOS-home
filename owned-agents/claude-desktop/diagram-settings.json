@@ -1,5 +1,5 @@
 {
-  "version": "0.5.0",
+  "version": "0.6.0",
   "preload": ".vite/build/mainView.js",
   "origins": [
     "https://claude.ai"
@@ -20,9 +20,46 @@
   "sourceStart": "^\\s*(?:(?:%%[^\\r\\n]*)(?:\\r?\\n|$)\\s*)*(?:graph|flowchart(?:-elk)?)\\b",
   "leaveSource": [
     "@\\{",
-    "(?:^|;)\\s*click\\b",
     "%%\\s*\\{"
   ],
+  "looks": {
+    "file": "claude-diagrams/looks.json",
+    "lastGood": ".looks.last-good.json",
+    "refused": "looks.refused.txt",
+    "settleMs": 60,
+    "channel": "criomos:flowchart-looks",
+    "chart": "svg[aria-roledescription]",
+    "className": "^[A-Za-z][A-Za-z0-9_-]*$",
+    "reserved": ["node", "default", "label", "cluster", "cluster-label", "nodeLabel", "edgeLabel", "nodes", "clusters",
+      "root", "flowchart-label", "mindmap-node", "statediagram-state", "statediagram-cluster", "clickable"],
+    "parts": {
+      "shape": ["> :is(rect, path, circle, polygon, ellipse, line)", "> :is(.label-container, .outer-path) > path",
+        "> g:not([class]) > :is(rect, circle)"],
+      "words": ["text", "tspan"]
+    },
+    "paint": {
+      "fill": { "part": "shape", "sets": "fill", "unless": ":not([fill=\"none\"])", "value": "^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|transparent)$" },
+      "stroke": { "part": "shape", "sets": "stroke", "unless": ":not([stroke=\"none\"])", "value": "^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|transparent)$" },
+      "stroke-width": { "part": "shape", "sets": "stroke-width", "value": "^[0-9]+(?:\\.[0-9]+)?(?:px)?$" },
+      "stroke-dasharray": { "part": "shape", "sets": "stroke-dasharray", "value": "^(?:none|[0-9.]+(?: [0-9.]+)*)$" },
+      "color": { "part": "words", "sets": "fill", "value": "^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|transparent)$" }
+    }
+  },
+  "links": {
+    "bridge": "criomosOpenFile",
+    "ticket": "data-criomos-elk-file",
+    "file": "data-criomos-file",
+    "web": "^https?://[^\\s<>\"]+$",
+    "path": "^(?![A-Za-z][A-Za-z0-9+.-]*:)(?!//)[^\\s\\\\<>\"?#]+$",
+    "opener": "fileOpener",
+    "resolver": "filePathResolver",
+    "appLink": "[data-testid=\"file-ref-link\"]",
+    "linkReach": 12,
+    "reach": 1000,
+    "search": 60000,
+    "request": "OpenExternal",
+    "color": { "light": "#1757ac", "dark": "#6aabf1" }
+  },
   "words": {
     "turns": "(?<=[ \\t\\r\\n])",
     "cut": "[\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmer}\\p{sc=Myanmar}]",
@@ -70,15 +107,11 @@
         "clusterBkg": "#FFFFFF",
         "clusterBorder": "#919191",
         "edgeLabelBackground": "#E8E8E8"
-      },
-      "classes": {
-        "subject": "fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#191919",
-        "effect": "fill:#dcfce7,stroke:#15803d,color:#191919,stroke-dasharray:4 3"
       }
     },
     "dark": {
       "themeVariables": {
-        "primaryColor": "transparent",
+        "primaryColor": "#00000000",
         "primaryBorderColor": "#A1A1A1",
         "primaryTextColor": "#E5E5E5",
         "lineColor": "#A1A1A1",
@@ -87,10 +120,6 @@
         "clusterBkg": "#1F1F1F",
         "clusterBorder": "#A1A1A1",
         "edgeLabelBackground": "transparent"
-      },
-      "classes": {
-        "subject": "fill:#1e3a5f,stroke:#7fb2ff,stroke-width:2px,color:#E5E5E5",
-        "effect": "fill:#173a26,stroke:#6fcf97,color:#E5E5E5,stroke-dasharray:4 3"
       }
     }
   },
@@ -132,7 +161,8 @@
       "tspan",
       "title",
       "desc",
-      "clipPath"
+      "clipPath",
+      "a"
     ],
     "styleTags": [
       "path",
@@ -158,27 +188,6 @@
       "preserveAspectRatio",
       "markerUnits",
       "orient"
-    ],
-    "classes": [
-      "flowchart",
-      "node",
-      "edgeLabel",
-      "cluster-label",
-      "cluster",
-      "flowchart-link",
-      "label",
-      "nodeLabel",
-      "edgePaths",
-      "edgeLabels",
-      "nodes",
-      "clusters",
-      "labelBkg",
-      "marker",
-      "text-inner-tspan",
-      "outer-path",
-      "edge-thickness-normal",
-      "edge-pattern-solid",
-      "edge-pattern-dotted"
     ],
     "references": [
       "marker-start",
@@ -253,6 +262,10 @@
       }
     },
     "maxDepth": 28,
+    "decimals": 2,
+    "wordGapPx": 2,
+    "cutMarginPx": 1000,
+    "required": ["d", "points", "transform", "viewBox"],
     "textTags": [
       "text",
       "tspan"

@@ -1,4 +1,4 @@
-window.runGate = async ({ gate, settings, fixtures, action }) => {
+window.runGate = async ({ gate, settings, fixtures, action, looks }) => {
   const body = document.body;
   body.style.cssText = "margin:12px;font-family:Arial,sans-serif";
   const waitFrame = () => new Promise(requestAnimationFrame);
@@ -203,7 +203,7 @@ window.runGate = async ({ gate, settings, fixtures, action }) => {
         ["⟦SendableRequest⟧", "PermaflowConfigurationRequest", "MarkdownFrontMatterDependencies",
           "RefusedUnknownPermaflow", "flow-nexus-messaging-0.2.0.md"], "is refused with RefusedUnknownPermaflow, and its sender is told"],
       ["kept native", 'flowchart LR\n a["⟦SendableRequest⟧"] --> b["a text of several words that turns"]\n' +
-        ' click a "https://claude.ai/"', ["⟦SendableRequest⟧"], "a text of several words that turns"],
+        ' %%{init: {}}%%', ["⟦SendableRequest⟧"], "a text of several words that turns"],
       ["state", "stateDiagram-v2\n state \"MarkdownFrontMatterDependenciesOfModule\" as s\n s --> [*]",
         ["MarkdownFrontMatterDependenciesOfModule"]],
     ]) for (const mode of gate.modes) for (const width of gate.widths) {
@@ -224,6 +224,55 @@ window.runGate = async ({ gate, settings, fixtures, action }) => {
     const plain = (text) => new DOMParser().parseFromString(text, "text/html").body.textContent;
     const reading = plain("Option<Node>") === "Option";
     return { cases, cut, letters, reading, passed: cut === 2 && letters === 4 && reading && cases.every((item) => item.passed) };
+  }
+
+  // One chart of every kind that bears a class, drawn by Claude or by us, and two
+  // that bear none. What they look like is asked for again after each change.
+  async function classes() {
+    const kinds = {
+      flowchart: "flowchart LR\n a([one]):::subject --> b{two}:::added\n b --> c[(three)]\n subgraph s[group]\n c\n end\n class s added\n class c later",
+      "flowchart left to Claude": 'flowchart LR\n a[one]:::subject --> b[two]:::added\n %%{init: {}}%%',
+      mindmap: "mindmap\n root((one))\n :::subject\n  two\n  :::added",
+      state: "stateDiagram-v2\n s1 --> s2\n class s1 subject\n class s2 added",
+      class: "classDiagram\n class One:::subject\n class Two:::added\n One --> Two",
+      entity: "erDiagram\n CAR:::subject ||--o{ WHEEL : has\n WHEEL {\n string name\n }\n class WHEEL added",
+      block: "block-beta\n columns 2\n a[\"one\"] b[\"two\"]\n class a subject\n class b added",
+      requirement: "requirementDiagram\n element one {\n type: sim\n }\n element two {\n type: sim\n }\n class one subject\n class two added",
+      "own style": "flowchart LR\n a[one]:::subject --> b[two]:::added\n classDef subject fill:#ff0000,stroke:#ff0000\n style b fill:#ff0000",
+      "no class": "flowchart LR\n a[one] --> b{two}",
+      "no class, mindmap": "mindmap\n root((one))\n  two",
+    };
+    const cards = [];
+    for (const mode of gate.modes) for (const [kind, source] of Object.entries(kinds)) {
+      color(mode);
+      const card = mount(gate.widths[1], mode, true);
+      card.draw(source, await native(source));
+      body.append(card.host);
+      card.host.scrollIntoView({ block: "center" });
+      const ours = source.startsWith("flowchart") && !source.includes("%%{");
+      const drawn = !ours || await until(() => card.elk, gate.chartObservationMs);
+      cards.push({ kind, mode, card, drawn });
+    }
+    const paint = (svg, name) => {
+      const g = svg.querySelector("g." + name);
+      if (!g) return null;
+      // Some kinds paint the ground and the border as two outlines.
+      const outlines = [...g.querySelectorAll(":scope > rect, :scope > path, :scope > circle, :scope > polygon, " +
+        ":scope > .label-container > path, :scope > .outer-path > path, :scope > g:not([class]) > rect")];
+      const ground = outlines.find((e) => e.getAttribute("fill") !== "none");
+      const border = outlines.find((e) => e.getAttribute("stroke") !== "none" && getComputedStyle(e).stroke !== "none") ?? ground;
+      return [getComputedStyle(ground).fill, getComputedStyle(border).stroke, getComputedStyle(border).strokeWidth,
+        getComputedStyle(g.querySelector("text")).fill];
+    };
+    const everywhere = (svg) => [...svg.querySelectorAll("rect, path, circle, polygon, text, tspan")].map((e) => {
+      const css = getComputedStyle(e);
+      return [css.fill, css.stroke, css.strokeWidth, css.strokeDasharray].join(" ");
+    }).join("\n");
+    window.readClasses = () => cards.map(({ kind, mode, card: { svg }, drawn }) => ({ kind, mode, drawn,
+      subject: paint(svg, "subject"), added: paint(svg, "added"), all: everywhere(svg), markup: svg.outerHTML,
+      boxes: [...svg.querySelectorAll("*")].filter((e) => e.getBBox && !e.closest("defs, marker"))
+        .map((e) => { const b = e.getBBox(); return [b.x, b.y, b.width, b.height].join(" "); }).join("\n") }));
+    return { passed: cards.every(({ drawn }) => drawn), count: cards.length };
   }
 
   async function streaming() {
@@ -260,7 +309,7 @@ window.runGate = async ({ gate, settings, fixtures, action }) => {
     const darkDone = await until(() => card.elk);
     const darkFill = darkDone ? [palette("subject"), palette("effect")] : [];
     const expected = (mode) => ["subject", "effect"].map((name) => {
-      const color = settings.modes[mode].classes[name].match(/(?:^|,)fill:([^,]+)/)[1];
+      const color = looks[name].fill[mode];
       const check = document.createElement("span");
       check.style.color = color;
       body.append(check);
@@ -273,7 +322,7 @@ window.runGate = async ({ gate, settings, fixtures, action }) => {
     const skipped = [
       plain,
       'flowchart LR\n a@{ shape: cyl, label: "store" } --> b',
-      'flowchart LR\n a --> b\n click a "https://claude.ai/"',
+      'flowchart LR\n a --> b\n %%{init: {}}%%',
       '---\nconfig:\n  theme: base\n---\nflowchart LR\n a --> b',
     ];
     const untouched = [];
@@ -472,19 +521,88 @@ window.runGate = async ({ gate, settings, fixtures, action }) => {
     return { cases, passed: cases.every((test) => test.continued && test.same) };
   }
 
+  // Stand-ins for what Claude's page holds: the session's own function and
+  // folder, a document in a pane, the app's link to a file, a page in the preview.
   async function links() {
-    color(gate.modes[0]);
-    const source = small + '\n click a "https://layout-probe.invalid/"';
-    const output = mount(gate.widths[0], gate.modes[0], true);
-    const old = output.draw(source, await native(source));
-    body.append(output.host);
-    await wait(gate.failureObservationMs);
-    return { same: old === output.svg, passed: old === output.svg };
+    const opened = window.openedFiles = [], spoken = window.spokenLinks = [];
+    const key = settings.fiberPrefix + "gate", kind = {};
+    const scope = { [settings.links.opener]: (...args) => opened.push(["session", ...args]),
+      [settings.links.resolver]: { toAbs: (name) => name.startsWith("/") ? name : "/home/gate/work/" + name } };
+    const join = (parent, memoizedProps, type) => {
+      const fiber = { memoizedProps, type, return: parent, child: null, sibling: null };
+      if (parent) { fiber.sibling = parent.child; parent.child = fiber; }
+      return fiber;
+    };
+    const root = join(null, {});
+    root.stateNode = { current: root };
+    const session = join(root, { value: scope });
+    const chat = join(session, { value: scope[settings.links.opener] }, kind);
+    const pane = join(root, { file: { filePath: "/home/gate/work/flows/a/psychic/page.md" } });
+    const paneOpener = join(pane, { value: (...args) => opened.push(["pane", ...args]) }, kind);
+    const app = document.createElement("span");
+    app.dataset.testid = "file-ref-link";
+    app.textContent = "the app's own link";
+    app.onclick = () => opened.push(["link"]);
+    app[key] = join(join(chat, { fileRef: { path: "flows/a/linked.md" } }), {});
+    body.append(app);
+    const source = (lines) => "flowchart LR\n a[one] -->|a few words| b[two]\n b --> c([three])\n c --o d[four]\n" + lines.join("\n");
+    const cards = [];
+    for (const [name, parent, lines] of [
+      ["chat", chat, ['click a "flows/a/one.md"', 'click b "https://layout-probe.invalid/two?x=1"', 'click c "flows/a/linked.md"', 'click d "../outside.md"']],
+      ["pane", paneOpener, ['click a "../spiritual/one.md"', 'click b "/etc/passwd"', 'click c "file:///home/gate/work/three.md"', 'click d "../../../../outside.md"']],
+      ["nowhere", null, ['click a "flows/a/one.md"', 'click b "javascript:alert(1)"', 'click c "https://name:word@layout-probe.invalid/"', 'click d "claude://code/new"']],
+    ]) {
+      color(gate.modes[1]);
+      const card = mount(gate.widths[0], gate.modes[1], true);
+      card.draw(source(lines), await native(source(lines)));
+      const own = join(parent, { code: source(lines) });
+      card.host[key] = { return: own };
+      body.append(card.host);
+      cards.push([name, card, await until(() => card.elk)]);
+    }
+    const frame = document.createElement("iframe");
+    frame.src = gate.origin + "/criomos-elk-frame";
+    frame.style.cssText = "width:300px;height:60px";
+    frame[key] = join(pane, { content: '<svg><a href="../../b/seven.md"></a></svg><a href="https://layout-probe.invalid/eight"></a>' });
+    body.append(frame);
+    await new Promise((done) => { frame.onload = done; });
+    window.addEventListener("message", ({ data }) => spoken.push(data.payload?.href));
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = ({ data }) => spoken.push(data.payload?.href);
+    frame.contentWindow.postMessage("port", "*", [port2]);
+    window.pressPoint = (index, name, box) => {
+      const node = box === undefined ? index === "frame" ? frame : null :
+        [...cards[index][1].svg.querySelectorAll("g.node")].find((g) => g.textContent.trim() === box);
+      node.scrollIntoView({ block: "center" });
+      const r = node.getBoundingClientRect();
+      return { x: Math.round(r.x + r.width * (name ?? 0.5)), y: Math.round(r.y + r.height / 2) };
+    };
+    window.pressByScript = () => void cards[0][1].svg.querySelector("a[role=link]").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    const shown = (svg) => [...svg.querySelectorAll("g.node")].filter((node) => node.closest("a"))
+      .map((node) => node.textContent.trim() + (getComputedStyle(node.querySelector("tspan") ?? node.querySelector("text")).fill)).join(" ");
+    const outlines = cards.every(([, { svg }]) => [...svg.querySelectorAll("path")].every((path) => path.hasAttribute("d")));
+    const round = cards.every(([, { svg }]) => [...svg.querySelectorAll("marker circle")].every((circle) =>
+      2 * circle.r.baseVal.value + parseFloat(getComputedStyle(circle).strokeWidth) <= circle.closest("marker").viewBox.baseVal.width));
+    // Where the words stand, the line is not painted.
+    const cut = cards.every(([, { svg }]) => {
+      const clip = svg.getElementById(/#([^")]+)/.exec(svg.querySelector("g.edgePaths").getAttribute("clip-path"))[1]).firstChild;
+      const words = [...svg.querySelectorAll("g.edgeLabel")].find((label) => label.textContent.trim()).getBoundingClientRect();
+      const at = new DOMPoint(words.x + words.width / 2, words.y + words.height / 2).matrixTransform(svg.getScreenCTM().inverse());
+      const beside = new DOMPoint(words.x - 8, words.y + words.height / 2).matrixTransform(svg.getScreenCTM().inverse());
+      return !clip.isPointInFill(at) && clip.isPointInFill(beside);
+    });
+    const apart = cards.every(([, { svg }]) => {
+      const boxes = [...svg.querySelectorAll("g.node")].map((node) => node.getBoundingClientRect());
+      return boxes.every((a, i) => boxes.slice(i + 1).every((b) => a.right < b.left || b.right < a.left || a.bottom < b.top || b.bottom < a.top));
+    });
+    return { apart, drawn: cards.map(([, , done]) => done), shown: cards.map(([, { svg }]) => shown(svg)), outlines, round, cut,
+      circles: cards[0][1].svg.querySelectorAll("marker circle").length, passed: cards.every(([, , done]) => done) && outlines && round && cut && apart };
   }
   const sample = fixtures.find(({ name }) => name === "chart-1.mmd").text;
   if (action === "corpus") return corpus();
   if (["load", "stock-load", "generous-load"].includes(action)) return load();
   if (action === "words") return words();
+  if (action === "looks") return classes();
   if (action === "limits") return limits();
   if (action === "stopped") return stopped();
   if (action === "link") return links();

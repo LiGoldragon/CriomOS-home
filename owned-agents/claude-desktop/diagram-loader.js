@@ -1,6 +1,6 @@
 // Appended to Anthropic's existing sandboxed preload. The layout code and its
 // engine run in neither this privileged preload nor the page's JS world.
-(settings, isolatedScript, keepWords) => {
+(settings, isolatedScript, keepWords, fileLinks) => {
   if (!process.isMainFrame || !settings.origins.includes(window.origin)) return;
   const { contextBridge, ipcRenderer, webFrame } = require("electron");
   const direct = location.origin === window.origin && location.href.startsWith(window.origin + "/");
@@ -13,6 +13,26 @@
   // before we do. This is the one thing changed there; it gives the page nothing.
   try { contextBridge.executeInMainWorld({ func: keepWords, args: [settings.words] }); } catch {
     console.debug(settings.worldName + ": words may be cut or lost");
+  }
+
+  // One stylesheet gives every class its look, in Claude's drawings and in ours.
+  // It is the reader's own, so it also stands above what a chart says of itself.
+  let sheet, edition = -1;
+  const show = (looks) => {
+    if (typeof looks?.css !== "string" || looks.edition <= edition) return;
+    const next = webFrame.insertCSS(looks.css, { cssOrigin: "user" });
+    if (sheet !== undefined) webFrame.removeInsertedCSS(sheet);
+    sheet = next;
+    edition = looks.edition;
+  };
+  ipcRenderer.on(settings.looks.channel, (_event, looks) => show(looks));
+  ipcRenderer.invoke(settings.looks.channel).then(show).catch(() => {
+    console.debug(settings.worldName + ": looks unavailable");
+  });
+
+  // A press of a link to a file, in a page shown in the preview.
+  try { contextBridge.executeInMainWorld({ func: fileLinks, args: [settings] }); } catch {
+    console.debug(settings.worldName + ": files of a page unavailable");
   }
 
   // React puts its properties on the page world's DOM wrapper. This single
@@ -38,6 +58,12 @@
         settings.fiberPrefix, settings.fiberDepth, settings.config.maxTextSize];
       return webFrame.executeJavaScript("(" + readChart.toString() + ")(" +
         args.map((arg) => JSON.stringify(arg)).join(",") + ")");
+    });
+    const path = new RegExp(settings.links.path);
+    contextBridge.exposeInIsolatedWorld(settings.world, settings.links.bridge, (ticket, file, open) => {
+      if (typeof ticket !== "string" || !/^[0-9]+$/.test(ticket) || typeof file !== "string" || !path.test(file)) return false;
+      return webFrame.executeJavaScript("(" + fileLinks.toString() + ")(" + JSON.stringify(settings) + "," +
+        JSON.stringify({ ticket, file, open: open === true }) + ")");
     });
     contextBridge.exposeInIsolatedWorld(settings.world, settings.layoutBridge, (source, mode) => {
       if (typeof source !== "string" || source.length > settings.config.maxTextSize ||

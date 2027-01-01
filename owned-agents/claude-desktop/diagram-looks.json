@@ -1,0 +1,14 @@
+{
+  "subject": {
+    "fill": { "light": "#dbeafe", "dark": "#1e3a5f" },
+    "stroke": { "light": "#2563eb", "dark": "#7fb2ff" },
+    "stroke-width": "2px",
+    "color": { "light": "#191919", "dark": "#E5E5E5" }
+  },
+  "effect": {
+    "fill": { "light": "#dcfce7", "dark": "#173a26" },
+    "stroke": { "light": "#15803d", "dark": "#6fcf97" },
+    "stroke-dasharray": "4 3",
+    "color": { "light": "#191919", "dark": "#E5E5E5" }
+  }
+}
