@@ -687,11 +687,11 @@
         "rust-build": "rust-build"
       },
       "locked": {
-        "lastModified": 1794354709,
-        "narHash": "sha256-K9zv3t3gB1I/V9XPASa1fMuJXtSRLAicrV1eXVw7Kno=",
+        "lastModified": 1798788571,
+        "narHash": "sha256-G5CiJBXzsbqDLfZ7Ps+XFt0noiBgqae2GT4Pr4BMvlA=",
         "owner": "LiGoldragon",
         "repo": "chroma",
-        "rev": "787f389c950e725641b6b4d22a88c3f509b04e60",
+        "rev": "8808920e2067de67d74c6ae46b70e57be19cfb40",
         "type": "github"
       },
       "original": {

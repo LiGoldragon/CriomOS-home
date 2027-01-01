@@ -664,7 +664,9 @@
       homeConfigurations = (builtins.mapAttrs mkHomeConfiguration homeUsers) // guardedHomeConfigurations;
 
       # The same Chroma warmth data is consumed by desktop Homes and kiosks.
-      lib.chromaWarmthSchedule = builtins.readFile ./data/chroma/warmth-schedule.datom;
+      lib.warmScreenDefaults = (import ./lib/warm-screen.nix).defaults;
+      lib.chromaWarmthSchedule = (import ./lib/warm-screen.nix).schedule;
+      lib.hasChromaDesktop = node: user: node.behavesAs.edge && horizonUser.sizeAtLeast user.size "Min";
 
       # Wrap blueprint's auto-discovered homeModules.default so that:
       # (1) upstream homeModules from CriomOS-home's own flake inputs

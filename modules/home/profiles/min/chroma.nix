@@ -11,8 +11,8 @@
 }:
 let
   inherit (lib) mkIf;
-  inherit (horizon.node) behavesAs;
-  sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
+  warmScreen = import ../../../../lib/warm-screen.nix;
+  desktopFile = "${config.xdg.dataHome}/chroma/warm-screen.datom";
   inherit (textScale) fontPt;
   inherit (config.criomosHome) visualTheme;
   inherit (visualTheme) darkThemeSwitchTiming lightThemeSwitchTiming warmthSchedule;
@@ -153,7 +153,7 @@ let
   '';
 
 in
-mkIf (sizeAtLeast "Min" && behavesAs.edge) {
+mkIf (inputs.self.lib.hasChromaDesktop horizon.node user) {
   assertions = [
     {
       assertion = light.base05 != light.base00;
@@ -190,6 +190,9 @@ mkIf (sizeAtLeast "Min" && behavesAs.edge) {
       PartOf = [ "graphical-session.target" ];
     };
     Service = {
+      Environment = lib.optional (visualTheme.machinePlace != null) (
+        builtins.toJSON "CHROMA_WARM_SCREEN=${warmScreen.reader visualTheme.machinePlace desktopFile}"
+      );
       ExecStart = "${chromaPackage}/bin/chroma-daemon";
       Restart = "on-failure";
       RestartSec = "2s";

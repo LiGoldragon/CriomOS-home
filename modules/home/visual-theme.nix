@@ -19,9 +19,15 @@ let
 in
 {
   options.criomosHome.visualTheme = {
+    machinePlace = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "System-provided place file. Desktop overrides live in the user's own Chroma data directory.";
+    };
+
     warmthSchedule = lib.mkOption {
       type = lib.types.lines;
-      default = builtins.readFile ../../data/chroma/warmth-schedule.datom;
+      default = (import ../../lib/warm-screen.nix).schedule;
       description = "The Chroma WarmthSchedule Datom for this user's display.";
     };
 
