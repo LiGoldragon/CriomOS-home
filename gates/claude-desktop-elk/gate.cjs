@@ -8,6 +8,7 @@ const gate = JSON.parse(read(process.env.ELK_GATE));
 const settings = JSON.parse(read(process.env.ELK_SETTINGS));
 const firstLooks = JSON.parse(read(process.env.ELK_LOOKS));
 const variants = JSON.parse(read(path.join(dir, "variants.json")));
+const marks = JSON.parse(fs.readFileSync(process.env.ELK_MARKS, "utf8"));
 const fixtures = fs.readdirSync(process.env.ELK_FIXTURES).sort().map((name) => ({
   name, text: read(path.join(process.env.ELK_FIXTURES, name)),
 }));
@@ -286,7 +287,7 @@ app.whenReady().then(async () => {
     const pageWorld = await c.executeJavaScript(JSON.stringify(bridges) + ".map((key)=>typeof globalThis[key])");
     const result = action === "scope" ? { privateWorld, pageWorld, passed: [...privateWorld, ...pageWorld]
       .every((kind) => kind === "undefined") } : await c.executeJavaScript(
-      "runGate(" + JSON.stringify({ gate, settings, fixtures, action, looks: firstLooks }) + ")",
+      "runGate(" + JSON.stringify({ gate, settings, fixtures, action, looks: firstLooks, marks }) + ")",
     );
     if (action === "corpus") {
       result.isolated = privateWorld.every((kind) => kind === "function") &&
@@ -349,6 +350,8 @@ app.whenReady().then(async () => {
   const words = await scenario("whole words", "released", "words");
   const looks = await scenario("looks of the classes", "released", "looks");
   console.log("Looks", JSON.stringify({ steps: looks.steps, changedMs: looks.changedMs, refusals: looks.refusals }));
+  const marked = await scenario("classes by name", "released", "marks");
+  console.log("Marks", JSON.stringify({ wrong: marked.wrong, shown: marked.shown, length: marked.length, crosses: marked.crosses }));
   const wordsNegative = await scenario("word rule absent", "native", "words");
   const limits = await scenario("size limits", "released", "limits");
   const link = await scenario("links of the boxes", "released", "link");
@@ -382,19 +385,19 @@ app.whenReady().then(async () => {
   const negative = wordsNegative.cases.every((item) => item.native.cut.length > 0) && !scopeNegative.passed &&
     scopeNegative.privateWorld.every((kind) => kind === "function");
   const passed = corpus.passed && streaming.passed && immediate.passed && warm.passed && stock.passed &&
-    Object.values(failures).every((result) => result.passed) && stopped.passed && words.passed && looks.passed && limits.passed &&
+    Object.values(failures).every((result) => result.passed) && stopped.passed && words.passed && looks.passed && marked.passed && limits.passed &&
     link.passed && scope.passed && negative && Object.values(probes).every((r) => r.passed) &&
     baseline.passed && load.passed && fullGrid.passed && heartbeat && memory && queue && refused.length === 0;
   const summary = { passed, heartbeat, memory, queue, negative, failed: {
     guards: !negative, corpus: !corpus.passed, streaming: !streaming.passed, immediate: !immediate.passed, warm: !warm.passed,
     failures: Object.entries(failures).filter(([, r]) => !r.passed).map(([name]) => name),
-    stopped: !stopped.passed, words: !words.passed, looks: !looks.passed, limits: !limits.passed, link: !link.passed, scope: !scope.passed,
+    stopped: !stopped.passed, words: !words.passed, looks: !looks.passed, marked: !marked.passed, limits: !limits.passed, link: !link.passed, scope: !scope.passed,
     probes: Object.entries(probes).filter(([, r]) => !r.passed).map(([name]) => name),
     baseline: !baseline.passed, load: !load.passed, fullGrid: !fullGrid.passed, refused,
   } };
   console.log("Summary", JSON.stringify(summary));
   fs.writeFileSync(process.env.ELK_RESULT, JSON.stringify({
-    ...summary, corpus, streaming, immediate, warm, stock, failures, stopped, words, looks, wordsNegative, limits, link, scope,
+    ...summary, corpus, streaming, immediate, warm, stock, failures, stopped, words, looks, marked, wordsNegative, limits, link, scope,
     scopeNegative, probes, baseline, load, fullGrid,
   }, null, 2) + "\n");
   app.exit(passed ? 0 : 1);

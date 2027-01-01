@@ -1,4 +1,4 @@
-(settings, drawing) => {
+(settings, drawing, marks) => {
   const records = new WeakMap();
   const visible = new Set();
   const start = new RegExp(settings.sourceStart);
@@ -116,11 +116,14 @@
   async function draw(item) {
     const { host, old, mode } = item;
     if (!current(item)) return;
-    if (old.querySelectorAll("g.node").length > settings.maxNodes ||
-        old.querySelectorAll("path[data-id]").length > settings.config.maxEdges) return report("size");
     const source = await sourceOf(host);
     if (!source) return report("source unavailable");
-    if (!start.test(source) || excluded.some((pattern) => pattern.test(source)) || !current(item)) return;
+    if (!current(item)) return;
+    const dress = (svg) => { try { marks.dress(svg, source); } catch { report("classes unavailable"); } };
+    dress(old);
+    if (!start.test(source) || excluded.some((pattern) => pattern.test(source))) return;
+    if (old.querySelectorAll("g.node").length > settings.maxNodes ||
+        old.querySelectorAll("path[data-id]").length > settings.config.maxEdges) return report("size");
     const result = await globalThis[settings.layoutBridge](source, mode);
     if (result?.kind !== "drawn") return report(result?.kind ?? "unavailable");
     if (!current(item) || source !== await sourceOf(host) || !current(item)) return;
@@ -130,6 +133,7 @@
     if (!current(item)) return;
     next.setAttribute(settings.marker, settings.version);
     old.replaceWith(next);
+    dress(next);
   }
 
   function wake(at = performance.now()) {

@@ -1,10 +1,15 @@
 import { build } from "esbuild";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
 // Exact lazy entries of the locked Mermaid release. Shared rendering,
 // parsing and typography support stay; no other diagram or layout is bundled.
 const wanted = new Set(["flowDiagram-JAYNFW54.mjs", "elk-O5DQBFGD.mjs"]);
+// A line without words is laid with no length of its own, and a dotted one is then
+// too short to be seen as dotted. The layout is told of the least it must have.
+const elk = "elk-O5DQBFGD.mjs";
+const measure = ["width: edge.width ?? 0,", "height: edge.height ?? 0,", 'text: edge.label ?? "",'];
+const least = '(edge.thickness === "invisible" ? 0 : globalThis.criomosLeastLine ?? 0)';
 const included = new Set();
 const omitted = new Set();
 const slice = {
@@ -19,6 +24,17 @@ const slice = {
       }
       omitted.add(name);
       return { path: name, namespace: "not-in-flowchart-elk" };
+    });
+    bundle.onLoad({ filter: new RegExp(elk.replace(".", "\\.") + "$") }, ({ path }) => {
+      let source = readFileSync(path, "utf8");
+      for (const given of measure) {
+        if (source.split(" " + given).length !== 2) throw Error("the Mermaid release measures its lines elsewhere");
+        const [name, value] = given.slice(0, -1).split(": ");
+        // The layout passes over words that are none.
+        source = source.replace(" " + given, () => " " + name + ": " + (name === "text"
+          ? "edge.label || (" + least + ' ? " " : "")' : "Math.max(" + value + ", " + least + ")") + ",");
+      }
+      return { loader: "js", contents: source };
     });
     bundle.onLoad({ filter: /.*/, namespace: "not-in-flowchart-elk" }, () => ({
       contents: 'throw Error("this engine holds only flowcharts and ELK");',

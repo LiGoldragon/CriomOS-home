@@ -1,5 +1,5 @@
 {
-  "version": "0.6.2",
+  "version": "0.7.0",
   "preload": ".vite/build/mainView.js",
   "origins": [
     "https://claude.ai"
@@ -10,7 +10,7 @@
   "bridge": "criomosReadDiagramSource",
   "hostSelector": "[data-mermaid]",
   "modeAttribute": "data-mermaid",
-  "chartSelector": "svg.flowchart",
+  "chartSelector": "svg[aria-roledescription]",
   "marker": "data-criomos-elk",
   "sourceTicket": "data-criomos-elk-source",
   "fiberPrefix": "__reactFiber$",
@@ -34,16 +34,311 @@
     "reserved": ["node", "default", "label", "cluster", "cluster-label", "nodeLabel", "edgeLabel", "nodes", "clusters",
       "root", "flowchart-label", "mindmap-node", "statediagram-state", "statediagram-cluster", "clickable"],
     "parts": {
-      "shape": ["> :is(rect, path, circle, polygon, ellipse, line)", "> :is(.label-container, .outer-path) > path",
-        "> g:not([class]) > :is(rect, circle)"],
-      "words": ["text", "tspan"]
+      "box": [":is({class}:not(.cluster, .statediagram-cluster), {box}) > :is(rect, path, circle, polygon, ellipse, line)",
+        ":is({class}, {box}) > :is(.label-container, .outer-path, .row-rect-odd, .row-rect-even) > :is(path, rect, circle)",
+        ":is({class}:not(.cluster, .statediagram-cluster), {box}) > g:not([class]) > :is(rect, circle)", "{shape}"],
+      "frame": [":is({class}:is(.cluster, .statediagram-cluster), {frame}) > :is(rect, path, polygon)",
+        ":is({class}:is(.cluster, .statediagram-cluster), {frame}) > g:not([class]) > :is(rect, circle)", "{field}"],
+      "title": [":is({class}:is(.cluster, .statediagram-cluster), {frame}) > .cluster-label :is(text, tspan)"],
+      "words": [":is({class}:not(.cluster, .statediagram-cluster), {box}) :is(text, tspan)", "{words}", "{words} tspan"],
+      "tint": ["{tint}"],
+      "traced": ["{traced}"],
+      "band": ["{band}"],
+      "stop": ["{stop}"],
+      "line": ["{line}"],
+      "rim": ["{rim}"],
+      "head": ["{head}"]
     },
+    "always": [["{least}", "stroke-width", "2px"], ["{line}.edge-thickness-thick", "stroke-width", "4px"],
+      ["{sheer}", "fill-opacity", "0.75"], ["{full}", "fill-opacity", "1"], ["{full}", "opacity", "1"],
+      ["g.link:has({stop}, {band})", "mix-blend-mode", { "light": "multiply", "dark": "screen" }]],
     "paint": {
-      "fill": { "part": "shape", "sets": "fill", "unless": ":not([fill=\"none\"])", "value": "^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|transparent)$" },
-      "stroke": { "part": "shape", "sets": "stroke", "unless": ":not([stroke=\"none\"])", "value": "^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|transparent)$" },
-      "stroke-width": { "part": "shape", "sets": "stroke-width", "value": "^[0-9]+(?:\\.[0-9]+)?(?:px)?$" },
-      "stroke-dasharray": { "part": "shape", "sets": "stroke-dasharray", "value": "^(?:none|[0-9.]+(?: [0-9.]+)*)$" },
-      "color": { "part": "words", "sets": "fill", "value": "^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|transparent)$" }
+      "fill": {
+        "value": "^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|transparent)$",
+        "sets": [["box", "fill", ":not([fill=\"none\"])"], ["tint", "fill"],
+          ["frame", "fill", ":not([fill=\"none\"])"], ["frame", "fill-opacity", "", "0.25"],
+          ["title", "fill", "", { "light": "#191919", "dark": "#E5E5E5" }], ["band", "stroke"], ["stop", "stop-color"]]
+      },
+      "stroke": {
+        "value": "^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|transparent)$",
+        "sets": [["box", "stroke", ":not([stroke=\"none\"])"], ["frame", "stroke"]]
+      },
+      "stroke-width": { "value": "^[0-9]+(?:\\.[0-9]+)?(?:px)?$", "sets": [["box", "stroke-width"]] },
+      "stroke-dasharray": { "value": "^(?:none|[0-9.]+(?: [0-9.]+)*)$", "sets": [["box", "stroke-dasharray"], ["frame", "stroke-dasharray"], ["line", "stroke-dasharray"]] },
+      "color": {
+        "value": "^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|transparent)$",
+        "sets": [["words", "fill"], ["words", "color"], ["traced", "stroke"]]
+      },
+      "line": {
+        "value": "^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|transparent)$",
+        "sets": [["line", "stroke"], ["frame", "stroke"], ["frame", "stroke-width", "", "2px"], ["rim", "stroke"], ["head", "fill"]]
+      }
+    }
+  },
+  "marks": {
+    "attribute": "data-criomos-look-",
+    "statement": "^[ \\t]*(?:%%[ \\t]*)?class[ \\t]+((?:\"[^\"\\r\\n]*\"|[^\\s,\"]+)(?:[ \\t]*,[ \\t]*(?:\"[^\"\\r\\n]*\"|[^\\s,\"]+))*)[ \\t]+([A-Za-z][\\w-]*(?:[ \\t,]+[A-Za-z][\\w-]*)*)[ \\t]*;?[ \\t]*\\r?$",
+    "target": "\"([^\"]*)\"|([^\\s,\"]+)",
+    "number": "^#([0-9]+)$",
+    "inline": "^[ \\t]*\"([^\"\\r\\n]+)\"[^\\r\\n]*?:::([A-Za-z][\\w-]*)[ \\t]*\\r?$",
+    "inlineKinds": ["treemap"],
+    "leastWidth": 2,
+    "platePadding": [5, 2],
+    "ends": ["marker-start", "marker-mid", "marker-end"],
+    "endShapes": "path, circle, polygon, rect, line, ellipse",
+    "items": {
+      "node": {
+        "each": "g.node",
+        "names": [{ "from": "id", "take": "^(?:flowchart|state|classId|entity)-(.+)-[0-9]+$" }, { "from": "id", "take": "^(.+)$" },
+          { "from": "data-id", "take": "^(.+)$" }],
+        "label": [{ "in": ".label text", "first": true }],
+        "parts": { "box": [{ "self": true }] }
+      },
+      "frame": {
+        "each": ":is(g.cluster, g.statediagram-cluster)",
+        "names": [{ "from": "id", "take": "^(?:state)-(.+)-[0-9]+$" }, { "from": "id", "take": "^(.+)$" },
+          { "from": "data-id", "take": "^(.+)$" }],
+        "label": [{ "in": ".cluster-label text" }],
+        "parts": { "frame": [{ "self": true }] }
+      },
+      "edge": {
+        "each": "path[data-id]",
+        "numbered": true,
+        "names": [{ "from": "data-id", "take": "^(.+)$" }],
+        "label": [{ "sharing": "g.label[data-id]", "attribute": "data-id" }],
+        "parts": { "line": [{ "self": true }] }
+      },
+      "actor": {
+        "each": "rect.actor",
+        "names": [{ "from": "name", "take": "^(.+)$" }],
+        "label": [{ "beside": "text.actor" }],
+        "parts": { "shape": [{ "self": true }], "words": [{ "beside": "text.actor" }] }
+      },
+      "figure": {
+        "each": "g.actor-man",
+        "names": [{ "from": "name", "take": "^(.+)$" }],
+        "label": [{ "in": "text" }],
+        "parts": { "shape": [{ "in": "circle" }], "line": [{ "in": "line" }] }
+      },
+      "note": {
+        "each": "g[data-et=\"note\"]",
+        "label": [{ "in": "text" }],
+        "parts": { "shape": [{ "in": "rect" }], "words": [{ "in": "text" }] }
+      },
+      "message": {
+        "each": "[data-et=\"message\"]",
+        "numbered": true,
+        "label": [{ "same": "text.messageText" }],
+        "parts": { "line": [{ "self": true }] }
+      },
+      "period": {
+        "each": "g.timeline-node",
+        "label": [{ "in": "text" }],
+        "parts": { "shape": [{ "in": "path, line" }], "words": [{ "in": "text" }] }
+      },
+      "task": {
+        "each": "rect.task",
+        "names": [{ "from": "id", "take": "^(.+)$" }],
+        "label": [{ "named": "text", "ending": "-text" }],
+        "parts": { "shape": [{ "self": true }], "words": [{ "named": "text:not([class*=\"Outside\"])", "ending": "-text" }] }
+      },
+      "commit": {
+        "each": ":is(circle, rect).commit:not(.commit-merge, [class*=\"-inner\"])",
+        "names": [{ "from": "class", "take": "^commit (.+?) commit(?:[0-9]|-)" }],
+        "parts": { "shape": [{ "self": true }] }
+      },
+      "branch": {
+        "each": "rect.branchLabelBkg",
+        "label": [{ "same": "g.branchLabel text" }],
+        "parts": { "shape": [{ "self": true }], "words": [{ "same": "g.branchLabel text" }], "line": [{ "same": "line.branch" }, { "kin": "path.arrow", "stem": "arrow", "take": "label([0-9]+)" }] }
+      },
+      "point": {
+        "each": "g.data-point",
+        "label": [{ "in": "text" }],
+        "parts": { "shape": [{ "in": "circle" }] }
+      },
+      "quarter": {
+        "each": "g.quadrant",
+        "label": [{ "in": "text" }],
+        "parts": { "field": [{ "in": "rect" }] }
+      },
+      "store": {
+        "each": "g.nodes > g.node",
+        "label": [{ "same": "g.node-labels text" }],
+        "labelTake": "^([^]*?)\\s*[0-9.,]*\\s*$",
+        "parts": { "shape": [{ "in": "rect" }], "stop": [{ "painted": "g.links stop", "attribute": "stop-color", "by": "rect" }] }
+      },
+      "flow": {
+        "each": "g.links path",
+        "numbered": true,
+        "parts": { "band": [{ "self": true }] }
+      },
+      "bar": {
+        "each": "g[class^=\"bar-plot\"] > rect",
+        "label": [{ "same": "g.bottom-axis g.label text" }, { "same": "g.left-axis g.label text" }],
+        "parts": { "shape": [{ "self": true }] }
+      },
+      "series": {
+        "each": "g[class^=\"line-plot\"] > path",
+        "numbered": true,
+        "parts": { "line": [{ "self": true }] }
+      },
+      "slice": {
+        "each": "path.pieCircle",
+        "label": [{ "alike": "g.legend", "by": "rect", "take": "text" }],
+        "parts": { "shape": [{ "self": true }], "words": [{ "same": "text.slice" }], "full": [{ "self": true }] }
+      },
+      "slice-key": {
+        "each": "g.legend",
+        "label": [{ "in": "text" }],
+        "parts": { "shape": [{ "in": "rect" }], "full": [{ "in": "rect" }] }
+      },
+      "step": {
+        "each": "rect.task",
+        "label": [{ "beside": "text.task" }],
+        "parts": { "shape": [{ "self": true }], "words": [{ "beside": "text.task" }] }
+      },
+      "stage": {
+        "each": "rect.journey-section",
+        "label": [{ "beside": "text.journey-section" }],
+        "parts": { "shape": [{ "self": true }], "words": [{ "beside": "text.journey-section" }] }
+      },
+      "field": {
+        "each": "rect.packetBlock",
+        "label": [{ "after": "text.packetLabel" }],
+        "parts": { "shape": [{ "self": true }], "words": [{ "after": "text.packetLabel" }] }
+      },
+      "service": {
+        "each": "g.architecture-service",
+        "names": [{ "from": "id", "take": "^service-(.+)$" }],
+        "label": [{ "in": "text" }],
+        "parts": { "shape": [{ "in": "svg g > rect:first-child" }], "traced": [{ "in": "svg [style*=\"stroke: #fff\"]" }],
+          "words": [{ "in": "svg [style*=\"fill: #fff\"]" }] }
+      },
+      "area": {
+        "each": "g.architecture-groups rect.node-bkg",
+        "names": [{ "from": "id", "take": "^group-(.+)$" }],
+        "label": [{ "after": "text" }],
+        "parts": { "line": [{ "self": true }], "shape": [{ "after": "svg g > rect:first-child" }],
+          "traced": [{ "after": "svg [style*=\"stroke: #fff\"]" }], "words": [{ "after": "svg [style*=\"fill: #fff\"]" }] }
+      },
+      "pipe": {
+        "each": "g.architecture-edges path.edge",
+        "numbered": true,
+        "label": [{ "beside": "text" }],
+        "parts": { "line": [{ "self": true }], "head": [{ "beside": "polygon.arrow" }] }
+      },
+      "curve": {
+        "each": "path[class^=\"radarCurve\"]",
+        "label": [{ "same": "text.radarLegendText" }],
+        "parts": { "tint": [{ "self": true }], "line": [{ "self": true }] }
+      },
+      "curve-key": {
+        "each": "rect[class^=\"radarLegendBox\"]",
+        "label": [{ "beside": "text.radarLegendText" }],
+        "parts": { "shape": [{ "self": true }] }
+      },
+      "leaf": {
+        "each": "g.treemapLeafGroup",
+        "label": [{ "in": "text.treemapLabel" }],
+        "parts": { "shape": [{ "in": "rect.treemapLeaf" }], "words": [{ "in": "text" }], "full": [{ "in": "rect.treemapLeaf" }] }
+      },
+      "plot": {
+        "each": "g.treemapSection",
+        "label": [{ "in": "text.treemapSectionLabel" }],
+        "parts": { "shape": [{ "in": "rect.treemapSection" }], "words": [{ "in": "text" }], "full": [{ "in": "rect.treemapSection" }] }
+      },
+      "relation": {
+        "each": ":is(line, path)[marker-end]",
+        "numbered": true,
+        "label": [{ "after": "text" }],
+        "parts": { "line": [{ "self": true }] }
+      },
+      "circle": {
+        "each": "g.venn-area",
+        "label": [{ "in": "text" }],
+        "parts": { "shape": [{ "in": "path" }], "sheer": [{ "in": "path" }], "words": [{ "in": "text" }] }
+      },
+      "leafword": {
+        "each": "text.treeView-node-label",
+        "label": [{ "self": true }],
+        "parts": { "plate": [{ "self": true }] }
+      },
+      "effect": {
+        "each": "g.ishikawa-head-group",
+        "label": [{ "in": "text" }],
+        "parts": { "shape": [{ "in": "path" }], "words": [{ "in": "text" }] }
+      },
+      "cause": {
+        "each": "g.ishikawa-label-group",
+        "label": [{ "in": "text" }],
+        "parts": { "shape": [{ "in": "rect" }], "words": [{ "in": "text" }] }
+      },
+      "ground": {
+        "each": "g.ishikawa-sub-group > text",
+        "label": [{ "self": true }],
+        "parts": { "plate": [{ "self": true }] }
+      },
+      "component": {
+        "each": "g.wardley-node",
+        "label": [{ "in": "text" }],
+        "parts": { "shape": [{ "in": "circle, rect" }] }
+      },
+      "link": {
+        "each": "line.wardley-link",
+        "numbered": true,
+        "parts": { "line": [{ "self": true }] }
+      },
+      "domain": {
+        "each": "rect.cynefinDomain",
+        "label": [{ "same": "text.cynefinDomainLabel" }],
+        "parts": { "field": [{ "self": true }] }
+      },
+      "case": {
+        "each": "g.cynefin-items > g",
+        "label": [{ "in": "text" }],
+        "parts": { "shape": [{ "in": "rect" }], "words": [{ "in": "text" }] }
+      },
+      "symbol": {
+        "each": ":is(g.railroad-terminal, g.railroad-nonterminal, g.railroad-special)",
+        "label": [{ "in": "text" }],
+        "parts": { "shape": [{ "in": "rect, path, polygon" }], "words": [{ "in": "text" }] }
+      }
+    },
+    "kinds": {
+      "flowchart-v2": ["node", "frame", "edge"],
+      "flowchart-elk": ["node", "frame", "edge"],
+      "swimlane": ["node", "frame", "edge"],
+      "stateDiagram": ["node", "frame", "edge"],
+      "classDiagram": ["node", "frame", "edge"],
+      "er": ["node", "frame", "edge"],
+      "requirement": ["node", "edge"],
+      "mindmap": ["node", "edge"],
+      "block": ["node", "edge"],
+      "kanban": ["node", "frame"],
+      "c4": ["node", "relation"],
+      "sequence": ["actor", "figure", "note", "message"],
+      "timeline": ["period"],
+      "gantt": ["task"],
+      "gitGraph": ["commit", "branch"],
+      "quadrantChart": ["point", "quarter"],
+      "sankey": ["store", "flow"],
+      "xychart": ["bar", "series"],
+      "pie": ["slice", "slice-key"],
+      "journey": ["step", "stage"],
+      "packet": ["field"],
+      "architecture": ["service", "area", "pipe"],
+      "radar": ["curve", "curve-key"],
+      "treemap": ["leaf", "plot"],
+      "venn": ["circle"],
+      "treeView": ["leafword"],
+      "ishikawa": ["effect", "cause", "ground"],
+      "cynefin": ["domain", "case"],
+      "wardley": ["component", "link"],
+      "railroad": ["symbol"],
+      "railroadEbnf": ["symbol"],
+      "railroadAbnf": ["symbol"],
+      "railroadPeg": ["symbol"]
     }
   },
   "links": {
@@ -81,6 +376,14 @@
     "whileDrawing": "__antMermaidGuard",
     "drawing": "^\\s*<svg\\b",
     "finished": "^\\s*<svg\\b[^>]*\\sid=\"mermaid-"
+  },
+  "lines": {
+    "least": "criomosLeastLine",
+    "bare": 1,
+    "thick": "path.edge-thickness-thick",
+    "ends": ["marker-start", "marker-end"],
+    "cross": "cross",
+    "grown": 1.6
   },
   "config": {
     "startOnLoad": false,

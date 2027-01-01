@@ -3,7 +3,7 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const [dir, settingsFile, gateFile, preload, main, engine, composePreload, composeMain,
-  loader, routine, broker, worker, drawing, words, looks, firstLooks, links] = process.argv.slice(2);
+  loader, routine, broker, worker, drawing, words, looks, firstLooks, links, marks] = process.argv.slice(2);
 const settings = JSON.parse(fs.readFileSync(settingsFile, "utf8"));
 const gate = JSON.parse(fs.readFileSync(gateFile, "utf8"));
 const read = (file) => fs.readFileSync(file, "utf8");
@@ -29,7 +29,7 @@ function make(name, patch, { engineFile = engine, loaderFile = loader } = {}) {
     layoutChannel: settings.layoutChannel + ":" + name, partition: settings.partition + "-" + name,
     looks: { ...settings.looks, channel: settings.looks.channel + ":" + name } };
   const configFile = save(name + ".json", JSON.stringify(config));
-  const suffix = execFileSync(process.execPath, [composePreload, loaderFile, routine, configFile, drawing, words, links]);
+  const suffix = execFileSync(process.execPath, [composePreload, loaderFile, routine, configFile, drawing, words, links, marks]);
   save(name + "-preload.js", Buffer.concat([native, suffix]));
   save(name + "-main.js", execFileSync(process.execPath,
     [composeMain, broker, configFile, worker, drawing, words, engineFile, looks, firstLooks]));
