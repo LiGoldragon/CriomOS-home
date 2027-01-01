@@ -1,7 +1,10 @@
+import contextlib
+import io
 import json
 from datetime import datetime, timezone
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 import tempfile
@@ -15,6 +18,7 @@ NEW = "new000"
 OLD_SESSION = "aaaaaaaa-0000-0000-0000-000000000000"
 NEW_SESSION = "bbbbbbbb-0000-0000-0000-000000000000"
 ADDRESS = "{ Psyche instance Opus }"
+MISSING_ADDRESS = "{ Psyche missing Opus }"
 DIRECTORY = "FacultyDirectory.{ [ { abcd " + ADDRESS + " { Design Instance } [] Opus None } ] }"
 ROW = "cse_fake0"
 
@@ -25,7 +29,8 @@ class SweepTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.projects = Path(tmp.name)
         self.cfg = dict(projects=self.projects, flow="flow", meta="meta", journalctl="journal", ps="ps",
-                        flowUnit="flow-fixture.service", querySeconds=2, minimumAgeSeconds=900, maximumAttempts=2)
+                        flowUnit="flow-fixture.service", querySeconds=2, minimumAgeSeconds=900, maximumAttempts=2,
+                        carrierRevision=1)
         self.now = 10_000
         self.state = {"enrolledAt": 8_000, "flows": {}, "rows": {}}
         self.replaced_at = 9_000
@@ -40,6 +45,8 @@ class SweepTest(unittest.TestCase):
         self.inspections = 0
         self.move_away = False
         self.processes = ""
+        self.inspect_other = None
+        self.recheck_reply = None
         self.write(OLD_SESSION, ROW)
 
     def write(self, session, bridge_row, at=None):
@@ -60,9 +67,17 @@ class SweepTest(unittest.TestCase):
             return self.processes
         request, = args
         if request == "Faculties":
+            if self.inspect_other is not None:
+                return DIRECTORY.replace(" ] }", " { dcba " + MISSING_ADDRESS + " { Design Missing } [] Opus None } ] }")
             return DIRECTORY
+        if request == "Inspect." + MISSING_ADDRESS:
+            if isinstance(self.inspect_other, Exception):
+                raise self.inspect_other
+            return self.inspect_other
         if request == "Inspect." + ADDRESS:
             self.inspections += 1
+            if self.inspections > 1 and self.recheck_reply is not None:
+                return self.recheck_reply
             old_in_past = "" if self.move_away and self.inspections > 1 else OLD
             return ("Inspected.{ { " + ADDRESS + f" Awake.{NEW} [ {old_in_past} ] [] }} " +
                     f"{{ Some.{{ {NEW} {self.active} Claude Unavailable Unavailable Unbound Active }} None }}" +
@@ -82,11 +97,11 @@ class SweepTest(unittest.TestCase):
         return (([("before", OLD, 1_000)] if self.receipts else [])
                 + ([(OLD, NEW, self.replaced_at)] if self.replaced_by_refresh else []))
 
-    def run_sweep(self, dry=False):
+    def run_sweep(self, dry=False, persist=lambda: None):
         self.inspections = 0
         with (patch("sweep.call", self.response), patch("sweep.gone", lambda *_: self.retired),
               patch("sweep.movements", self.moves)):
-            return sweep(self.cfg, self.state, lambda: None, lambda: self.now, dry=dry, archive=self.archive)
+            return sweep(self.cfg, self.state, persist, lambda: self.now, dry=dry, archive=self.archive)
 
     def test_requires_recorded_native_start_and_exact_gone(self):
         self.started = None
@@ -169,6 +184,77 @@ class SweepTest(unittest.TestCase):
         self.run_sweep()
         self.assertEqual(self.calls, [ROW, ROW])
         self.assertEqual(marker.read_text(), before)
+
+    def test_inspect_rejected_logs_the_address_and_does_not_fail(self):
+        self.inspect_other = "InspectRejected\n"
+        self.state["flows"][OLD] = {"session": OLD_SESSION, "goneBy": self.now - 901}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.run_sweep(), 0)
+        self.assertIn({"flow": MISSING_ADDRESS, "outcome": "InspectRejected"},
+                      [json.loads(line) for line in out.getvalue().splitlines()])
+        self.assertEqual(self.calls, [ROW])
+
+    def test_other_inspect_failures_are_not_a_typed_rejection(self):
+        for reply in ("", "Inspected.{", "InspectRejected.UnknownAddress", "InspectRejected garbage",
+                      "«InspectRejected»", "ReadEventsRejected", OSError("server gone"),
+                      subprocess.TimeoutExpired(["meta"], 2), UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad byte"),
+                      subprocess.CalledProcessError(1, ["meta"], output="InspectRejected")):
+            with self.subTest(reply=reply), contextlib.redirect_stdout(io.StringIO()):
+                self.inspect_other = reply
+                self.assertEqual(self.run_sweep(dry=True), 1)
+        self.assertFalse(self.calls)
+
+    def test_rejected_recheck_does_not_dispatch(self):
+        self.recheck_reply = "InspectRejected"
+        self.state["flows"][OLD] = {"session": OLD_SESSION, "goneBy": self.now - 901}
+        marker = self.write(OLD_SESSION, ROW)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.run_sweep(), 0)
+        self.assertIn({"flow": ADDRESS, "outcome": "InspectRejected"},
+                      [json.loads(line) for line in out.getvalue().splitlines()])
+        self.assertFalse(self.calls)
+        self.assertFalse(marker.exists())
+
+    def test_legacy_before_close_gets_one_new_budget_stamped_before_dispatch(self):
+        self.state["flows"][OLD] = {"session": OLD_SESSION, "goneBy": self.now - 901}
+        legacy = {"attempts": 2, "standing": "failed-before-close"}
+        self.state["rows"][ROW] = dict(legacy)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.run_sweep(dry=True), 0)
+        self.assertIn('"outcome": "would-archive"', out.getvalue())
+        self.assertEqual(self.state["rows"][ROW], legacy)
+        snapshots = []
+        def persist():
+            snapshots.append(dict(self.state["rows"][ROW]))
+        archive = self.archive
+        def dispatch(cfg, row):
+            self.assertEqual(self.state["rows"][ROW], snapshots[-1])
+            self.assertEqual(snapshots[-1], {"attempts": len(self.calls) + 1, "standing": "unconfirmed",
+                                            "carrierRevision": cfg["carrierRevision"]})
+            return archive(cfg, row)
+        self.archive = dispatch
+        self.outcomes = ["trust-unconfirmed", "attachment-unconfirmed"]
+        for _ in range(self.cfg["maximumAttempts"]):
+            self.assertEqual(self.run_sweep(persist=persist), 1)
+        # A later revision must not reset a row already stamped.
+        self.cfg["carrierRevision"] += 1
+        self.assertEqual(self.run_sweep(persist=persist), 0)
+        self.assertEqual(self.calls, [ROW, ROW])
+        self.assertEqual(self.state["rows"][ROW], {"attempts": 2, "standing": "failed-before-close",
+                                                   "carrierRevision": 1})
+
+    def test_other_legacy_rows_are_not_reset(self):
+        self.state["flows"][OLD] = {"session": OLD_SESSION, "goneBy": self.now - 901}
+        for standing, attempts in (("archived", 1), ("unconfirmed", 1), ("other", 2)):
+            with self.subTest(standing=standing):
+                prior = {"attempts": attempts, "standing": standing}
+                self.state["rows"][ROW] = dict(prior)
+                self.assertEqual(self.run_sweep(), 0)
+                self.assertEqual(self.state["rows"][ROW], prior)
+        self.assertFalse(self.calls)
 
     def test_no_current_or_shared_row(self):
         self.run_sweep()

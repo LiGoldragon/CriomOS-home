@@ -55,6 +55,9 @@ def gone(cfg, flow):
 
 def current(cfg, addr):
     data = call(cfg["meta"], "Inspect." + addr, timeout=cfg["querySeconds"])
+    if data.strip() == "InspectRejected":
+        log(addr, "InspectRejected")
+        return None
     meta, binding, _, _, _, _ = Datom(data).opening("Inspected")
     own, standing, past, pending = meta
     if address(own) != addr or not isinstance(standing, Variant) or standing.name != "Awake":
@@ -380,7 +383,14 @@ def sweep(cfg, state, persist, clock, target=None, dry=False, archive=carrier):
                 if row:
                     key = row["bridgeSessionId"]
                     prior = rows.get(key, {})
-                    if prior.get("standing") in {"archived", "unconfirmed"} or prior.get("attempts", 0) >= cfg["maximumAttempts"]:
+                    if prior.get("standing") in {"archived", "unconfirmed"}:
+                        continue
+                    # The unversioned carrier did not send a close for these
+                    # rows. Do not charge its failures to the declared carrier.
+                    attempts = prior.get("attempts", 0)
+                    if prior.get("standing") == "failed-before-close" and "carrierRevision" not in prior:
+                        attempts = 0
+                    if attempts >= cfg["maximumAttempts"]:
                         continue
                     _, active = bridge(projects, current_session)
                     if active and key == active["bridgeSessionId"]:
@@ -412,10 +422,11 @@ def sweep(cfg, state, persist, clock, target=None, dry=False, archive=carrier):
                         persist()
                         log(flow, "local-only-no-row")
                     continue
-                attempt = prior.get("attempts", 0) + 1
+                attempt = attempts + 1
                 # A crash after dispatch, or a close without a confirmed
                 # result, must not take up a possibly archived row again.
-                rows[key] = {"attempts": attempt, "standing": "unconfirmed"}
+                rows[key] = {"attempts": attempt, "standing": "unconfirmed",
+                             "carrierRevision": cfg["carrierRevision"]}
                 persist()
                 outcome = archive(cfg, row)
                 if outcome == "archived":

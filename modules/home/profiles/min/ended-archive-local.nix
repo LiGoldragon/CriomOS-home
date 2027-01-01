@@ -7,7 +7,7 @@ let
 in
 {
   config.criomosHome.endedArchive = lib.mkIf config.criomosHome.flowAgentStack.enable {
-    inherit (data) enable flowUnit;
+    inherit (data) carrierRevision enable flowUnit;
     carrierDirectory = "${config.home.homeDirectory}/${data.carrierDirectory}";
     legacyUnitDirectory = "${config.home.homeDirectory}/${data.legacyUnitDirectory}";
   };
