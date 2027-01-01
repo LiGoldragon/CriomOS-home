@@ -1,5 +1,5 @@
 {
-  "version": "0.6.0",
+  "version": "0.6.1",
   "preload": ".vite/build/mainView.js",
   "origins": [
     "https://claude.ai"
@@ -28,6 +28,7 @@
     "refused": "looks.refused.txt",
     "settleMs": 60,
     "channel": "criomos:flowchart-looks",
+    "modeAttributes": ["data-mode", "data-mermaid"],
     "chart": "svg[aria-roledescription]",
     "className": "^[A-Za-z][A-Za-z0-9_-]*$",
     "reserved": ["node", "default", "label", "cluster", "cluster-label", "nodeLabel", "edgeLabel", "nodes", "clusters",
@@ -53,11 +54,18 @@
     "path": "^(?![A-Za-z][A-Za-z0-9+.-]*:)(?!//)[^\\s\\\\<>\"?#]+$",
     "opener": "fileOpener",
     "resolver": "filePathResolver",
+    "shortener": "toFileMentionPath",
+    "windows": "criomosChatWindows",
+    "channel": "criomos:flowchart-links",
+    "trace": "claude-diagrams/links.txt",
+    "saidLength": 1000,
+    "saidLines": 200,
     "appLink": "[data-testid=\"file-ref-link\"]",
     "linkReach": 12,
     "reach": 1000,
     "search": 60000,
     "request": "OpenExternal",
+    "frameKey": "^sandbox-key:",
     "color": { "light": "#1757ac", "dark": "#6aabf1" }
   },
   "words": {

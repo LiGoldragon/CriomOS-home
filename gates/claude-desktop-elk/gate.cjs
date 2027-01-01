@@ -92,26 +92,28 @@ app.whenReady().then(async () => {
 
   // Each box is pressed with the mouse; what the page's stand-ins were asked to
   // open, and what was asked of a new window, is all that may have happened.
-  async function pressLinks(result, w) {
-    const c = w.webContents, windows = [];
+  async function pressLinks(result, w, windows, popped) {
+    const c = w.webContents;
     const page = (code) => c.executeJavaScript(code);
-    c.setWindowOpenHandler(({ url }) => { windows.push(url); return { action: "deny" }; });
     const pressed = result.links = {};
-    async function press(name, point) {
+    async function press(name, point, contents = c) {
       await page("openedFiles.length = spokenLinks.length = 0");
       windows.length = 0;
       const { x, y } = await page("pressPoint(" + point + ")");
       await new Promise((done) => setTimeout(done, 80));
       for (const type of ["mouseMove", "mouseDown", "mouseUp"]) {
-        w.webContents.sendInputEvent({ type, x, y, button: "left", clickCount: 1 });
+        contents.sendInputEvent({ type, x, y, button: "left", clickCount: 1 });
       }
       await new Promise((done) => setTimeout(done, gate.looksObservationMs));
       pressed[name] = JSON.stringify([await page("openedFiles"), [...windows], await page("spokenLinks")]);
     }
-    for (const [index, name] of ["chat", "pane", "nowhere"].entries()) for (const box of ["one", "two", "three", "four"]) {
+    for (const [index, name] of ["chat", "pane", "distant", "nowhere"].entries()) for (const box of ["one", "two", "three", "four"]) {
       await press(name + " " + box, index + ",undefined," + JSON.stringify(box));
     }
-    for (const [name, part] of [["port file", 0.12], ["window file", 0.37], ["port web", 0.62], ["port other", 0.87]]) await press(name, '"frame",' + part);
+    for (const [name, part] of [["port file", 0.12], ["window file", 0.37], ["port web", 0.62], ["port other", 0.87]]) {
+      await press(name, '"frame",' + part);
+      await press("popped " + name, '"popped",' + part, popped[0].webContents);
+    }
     const before = await page("openedFiles.length = 0; location.href");
     await page("pressByScript()");
     await new Promise((done) => setTimeout(done, gate.looksObservationMs));
@@ -122,19 +124,32 @@ app.whenReady().then(async () => {
       "chat three": [[["link"]], [], []], "chat four": [[], [], []],
       "pane one": [[["pane", "/home/gate/work/flows/a/spiritual/one.md"]], [], []],
       "pane two": [[], [], []], "pane three": [[], [], []], "pane four": [[], [], []],
+      "distant one": [[["distant", "flows/a/one.md"]], [], []],
+      "distant two": [[["distant", "/home/gate/work/flows/two.md"]], [], []],
+      "distant three": [[], [], []], "distant four": [[], [], []],
       "nowhere one": [[], [], []],
       "nowhere two": [[], [], []], "nowhere three": [[], [], []], "nowhere four": [[], [], []],
       "port file": [[["session", "/home/gate/work/flows/b/seven.md"]], [], []],
       "window file": [[["session", "/home/gate/work/flows/b/seven.md"]], [], []],
       "port web": [[], [], ["https://layout-probe.invalid/eight"]],
       "port other": [[], [], [gate.origin + "/b/nine.md"]],
+      "popped port file": [[["distant", "flows/b/seven.md"]], [], []],
+      "popped window file": [[["distant", "flows/b/seven.md"]], [], []],
+      "popped port web": [[], [], ["https://layout-probe.invalid/eight"]],
+      "popped port other": [[], [], [gate.origin + "/b/nine.md"]],
       "by a script": [[], [], []],
     };
+    // What became of each is written, also of what was left alone.
+    const trace = fs.readFileSync(path.join(app.getPath("appData"), settings.links.trace), "utf8");
+    result.untraced = ["listens, in a window of its own", "preview: opened flows/b/seven.md by " + settings.links.opener,
+      "chart: ../outside.md left plain: outside the folder", "chart: flows/a/one.md left plain: no " + settings.links.opener,
+      "/b/nine.md left to Claude: the page names no such file"].filter((words) => !trace.includes(words));
     result.wrong = Object.keys(expected).filter((name) => pressed[name] !== JSON.stringify(expected[name]));
     console.log("LINK", JSON.stringify({ shown: result.shown, drawn: result.drawn, outlines: result.outlines, round: result.round,
-      cut: result.cut, apart: result.apart, circles: result.circles, wrong: result.wrong.map((name) => [name, pressed[name]]) }));
+      cut: result.cut, apart: result.apart, circles: result.circles, wrong: result.wrong.map((name) => [name, pressed[name]]), untraced: result.untraced }));
     fs.writeFileSync(path.join(process.env.ELK_PICTURES, "links.png"), (await c.capturePage()).toPNG());
-    result.passed &&= !result.wrong.length && await page("location.href") === before;
+    for (const window of popped) window.destroy();
+    result.passed &&= !result.wrong.length && !result.untraced.length && await page("location.href") === before;
   }
 
   // The user's file is changed as the app runs, in each way a file is changed.
@@ -162,6 +177,7 @@ app.whenReady().then(async () => {
     const second = await settled((cards) => shows(cards, two));
     result.changedMs = Math.round(performance.now() - at);
     steps.written = Boolean(second);
+    steps.enlarged = shows(await page("readEnlarged()"), two);
     steps.sameDrawing = Boolean(second) && second.every((card, i) => card.boxes === first[i].boxes && card.markup === first[i].markup);
     steps.classlessSame = Boolean(second) && second.every((card, i) => !card.kind.startsWith("no class") || card.all === first[i].all);
     const refusals = [];
@@ -238,6 +254,17 @@ app.whenReady().then(async () => {
       if (message?.startsWith(settings.worldName + ":")) diagnostic.push(message);
       if (message === "fixture-gc:before") void checkpoint("before");
     });
+    const asked = [], popped = [];
+    if (action === "link") {
+      c.setWindowOpenHandler(({ url, frameName }) => {
+        if (url === gate.popout.blank && frameName === gate.popout.thread) {
+          return { action: "allow", overrideBrowserWindowOptions: { ...gate.window, webPreferences: { preload, sandbox: true, contextIsolation: true } } };
+        }
+        asked.push(url);
+        return { action: "deny" };
+      });
+      c.on("did-create-window", (child) => popped.push(child));
+    }
     await w.loadURL(origin + gate.pagePath);
     const bridges = [settings.bridge, settings.layoutBridge, settings.links.bridge];
     const privateWorld = await c.executeJavaScriptInIsolatedWorld(settings.world, [{
@@ -253,7 +280,7 @@ app.whenReady().then(async () => {
         pageWorld.every((kind) => kind === "undefined");
       result.passed &&= result.isolated;
     }
-    if (action === "link") await pressLinks(result, w);
+    if (action === "link") await pressLinks(result, w, asked, popped);
     if (action === "looks") await changeLooks(result, (code) => c.executeJavaScript(code));
     if (action === "fallback" || action === "no-source") {
       const picture = (await c.capturePage()).toPNG();

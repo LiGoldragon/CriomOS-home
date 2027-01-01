@@ -31,8 +31,12 @@
   });
 
   // A press of a link to a file, in a page shown in the preview.
-  try { contextBridge.executeInMainWorld({ func: fileLinks, args: [settings] }); } catch {
-    console.debug(settings.worldName + ": files of a page unavailable");
+  // What became of a link is written beside the looks.
+  const tell = (said) => {
+    if (typeof said === "string") ipcRenderer.send(settings.links.channel, said.slice(0, settings.links.saidLength));
+  };
+  try { contextBridge.executeInMainWorld({ func: fileLinks, args: [settings, null, tell] }); } catch (error) {
+    tell("preview: does not listen: " + String(error?.message ?? error));
   }
 
   // React puts its properties on the page world's DOM wrapper. This single
@@ -63,7 +67,13 @@
     contextBridge.exposeInIsolatedWorld(settings.world, settings.links.bridge, (ticket, file, open) => {
       if (typeof ticket !== "string" || !/^[0-9]+$/.test(ticket) || typeof file !== "string" || !path.test(file)) return false;
       return webFrame.executeJavaScript("(" + fileLinks.toString() + ")(" + JSON.stringify(settings) + "," +
-        JSON.stringify({ ticket, file, open: open === true }) + ")");
+        JSON.stringify({ ticket, file, open: open === true }) + ")").then((answer) => {
+        tell("chart: " + file + " " + answer.said);
+        return answer.opens;
+      }, (error) => {
+        tell("chart: " + file + " failed: " + String(error?.message ?? error));
+        return false;
+      });
     });
     contextBridge.exposeInIsolatedWorld(settings.world, settings.layoutBridge, (source, mode) => {
       if (typeof source !== "string" || source.length > settings.config.maxTextSize ||

@@ -272,6 +272,18 @@ window.runGate = async ({ gate, settings, fixtures, action, looks }) => {
       subject: paint(svg, "subject"), added: paint(svg, "added"), all: everywhere(svg), markup: svg.outerHTML,
       boxes: [...svg.querySelectorAll("*")].filter((e) => e.getBBox && !e.closest("defs, marker"))
         .map((e) => { const b = e.getBBox(); return [b.x, b.y, b.width, b.height].join(" "); }).join("\n") }));
+    // Claude's expanded view shows a copy, in a host that does not say its mode.
+    window.readEnlarged = () => cards.map(({ kind, mode, card: { svg } }) => {
+      const dialog = document.createElement("div"), stage = document.createElement("div");
+      dialog.dataset.mode = mode;
+      dialog.append(stage);
+      body.append(dialog);
+      const copy = svg.cloneNode(true);
+      stage.attachShadow({ mode: "open" }).append(copy);
+      const shown = { kind, mode, subject: paint(copy, "subject"), added: paint(copy, "added") };
+      dialog.remove();
+      return shown;
+    });
     return { passed: cards.every(({ drawn }) => drawn), count: cards.length };
   }
 
@@ -545,11 +557,17 @@ window.runGate = async ({ gate, settings, fixtures, action, looks }) => {
     app.onclick = () => opened.push(["link"]);
     app[key] = join(join(chat, { fileRef: { path: "flows/a/linked.md" } }), {});
     body.append(app);
+    // A session only shown here: its page has no folder, but shortens its paths.
+    const work = "/home/gate/work/", away = join(null, {});
+    away.stateNode = { current: away };
+    const distant = join(away, { value: { [settings.links.opener]: (...args) => opened.push(["distant", ...args]), [settings.links.resolver]: null,
+      [settings.links.shortener]: (name) => name.startsWith(work) ? name.slice(work.length) : name } });
     const source = (lines) => "flowchart LR\n a[one] -->|a few words| b[two]\n b --> c([three])\n c --o d[four]\n" + lines.join("\n");
     const cards = [];
     for (const [name, parent, lines] of [
       ["chat", chat, ['click a "flows/a/one.md"', 'click b "https://layout-probe.invalid/two?x=1"', 'click c "flows/a/linked.md"', 'click d "../outside.md"']],
       ["pane", paneOpener, ['click a "../spiritual/one.md"', 'click b "/etc/passwd"', 'click c "file:///home/gate/work/three.md"', 'click d "../../../../outside.md"']],
+      ["distant", distant, ['click a "flows/a/one.md"', 'click b "/home/gate/work/flows/two.md"', 'click c "../outside.md"', 'click d "/etc/passwd"']],
       ["nowhere", null, ['click a "flows/a/one.md"', 'click b "javascript:alert(1)"', 'click c "https://name:word@layout-probe.invalid/"', 'click d "claude://code/new"']],
     ]) {
       color(gate.modes[1]);
@@ -560,18 +578,27 @@ window.runGate = async ({ gate, settings, fixtures, action, looks }) => {
       body.append(card.host);
       cards.push([name, card, await until(() => card.elk)]);
     }
-    const frame = document.createElement("iframe");
-    frame.src = gate.origin + "/criomos-elk-frame";
-    frame.style.cssText = "width:300px;height:60px";
-    frame[key] = join(pane, { content: '<svg><a href="../../b/seven.md"></a></svg><a href="https://layout-probe.invalid/eight"></a>' });
-    body.append(frame);
-    await new Promise((done) => { frame.onload = done; });
-    window.addEventListener("message", ({ data }) => spoken.push(data.payload?.href));
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = ({ data }) => spoken.push(data.payload?.href);
-    frame.contentWindow.postMessage("port", "*", [port2]);
+    // The second page is in a chat popped out to a window of its own. This
+    // window's script hears it all the same, as Claude's does.
+    const popped = window.open(gate.popout.blank, gate.popout.thread);
+    await until(() => popped.document.body);
+    const frames = {};
+    for (const [name, page, view] of [["frame", pane, window],
+      ["popped", join(distant, { file: { filePath: "flows/a/psychic/page.md" } }), popped]]) {
+      const frame = frames[name] = view.document.createElement("iframe");
+      frame.name = "sandbox-key:" + name;
+      frame.src = gate.origin + "/criomos-elk-frame";
+      frame.style.cssText = "width:300px;height:60px";
+      frame[key] = join(page, { content: '<svg><a href="../../b/seven.md"></a></svg><a href="https://layout-probe.invalid/eight"></a>' });
+      (view === window ? body : view.document.body).append(frame);
+      await new Promise((done) => { frame.onload = done; });
+      view.addEventListener("message", ({ data }) => spoken.push(data.payload?.href));
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = ({ data }) => spoken.push(data.payload?.href);
+      frame.contentWindow.postMessage("port", "*", [port2]);
+    }
     window.pressPoint = (index, name, box) => {
-      const node = box === undefined ? index === "frame" ? frame : null :
+      const node = box === undefined ? frames[index] :
         [...cards[index][1].svg.querySelectorAll("g.node")].find((g) => g.textContent.trim() === box);
       node.scrollIntoView({ block: "center" });
       const r = node.getBoundingClientRect();

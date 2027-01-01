@@ -7,7 +7,7 @@ addEventListener("click", ({ clientX }) => {
     ["port", location.origin + "/b/seven.md"], ["window", location.origin + "/b/seven.md"],
     ["port", "https://layout-probe.invalid/eight"], ["port", location.origin + "/b/nine.md"],
   ][Math.floor(4 * clientX / innerWidth)];
-  const request = { channel: "request", method: "fixture.OpenExternal", requestId: String(performance.now()), payload: { href } };
+  const request = { channel: "request", method: "fixture.OpenExternal", requestId: name + performance.now(), payload: { href } };
   if (way === "port") port.postMessage(request);
   else parent.postMessage(request, "*");
 });

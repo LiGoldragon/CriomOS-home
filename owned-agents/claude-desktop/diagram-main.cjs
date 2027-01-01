@@ -1,5 +1,6 @@
 const { app, ipcMain, session, WebContentsView, webContents } = require("electron");
-const { readFileSync } = require("node:fs");
+const { readFileSync, writeFileSync } = require("node:fs");
+const path = require("node:path");
 
 const opened = new WeakMap();
 let tracking = false;
@@ -185,6 +186,20 @@ module.exports = (settings, workerFile, drawingFile, wordsFile, engineFile, look
       contents.once("destroyed", () => shown.delete(contents));
     }
     return { css: looks.css, edition };
+  });
+
+  // What became of each link, the last lines of it: why a press did nothing is
+  // told by the file alone. The same words stand once, at their last time.
+  const trace = path.join(app.getPath("appData"), settings.links.trace);
+  let said = [];
+  try { said = readFileSync(trace, "utf8").split("\n").filter(Boolean); } catch { /* the first */ }
+  ipcMain.on(settings.links.channel, (event, words) => {
+    if (!isChatFrame(event) || typeof words !== "string" || words.length > settings.links.saidLength) return;
+    const line = settings.version + " " + words.replace(/\s+/g, " ");
+    said = said.filter((old) => old.slice(old.indexOf(" ") + 1) !== line);
+    said.push(new Date().toISOString() + " " + line);
+    said = said.slice(-settings.links.saidLines);
+    try { writeFileSync(trace, said.join("\n") + "\n"); } catch { /* the links stand */ }
   });
 
   app.once("will-quit", () => {

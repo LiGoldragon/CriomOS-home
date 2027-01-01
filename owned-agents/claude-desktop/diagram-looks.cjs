@@ -33,7 +33,10 @@ function stylesheet(settings, source) {
         .join(",") + "{" + paint.sets + ":var(" + variable + ")!important}");
     }
   }
-  return [...names.map((mode) => "[" + settings.modeAttribute + '="' + mode + '"]{' + variables[mode].join(";") + "}"),
+  // The nearest mode counts: that of the chart, or, where Claude shows a copy of
+  // the drawing, as in its expanded view, that of the part of the page it is in.
+  return [...names.map((mode) => spec.modeAttributes.map((name) => "[" + name + '="' + mode + '"]').join(",") +
+    "{" + variables[mode].join(";") + "}"),
     ...rules].join("\n");
 }
 
@@ -74,7 +77,7 @@ module.exports = (settings, home, firstFile, changed) => {
     watched = key;
     watchers = [...places].map((place) => {
       const watcher = fs.watch(place, { persistent: false }, (_event, name) => {
-        if (name === spec.lastGood || name === spec.refused) return;
+        if ([spec.lastGood, spec.refused, path.basename(settings.links.trace)].includes(name)) return;
         clearTimeout(timer);
         timer = setTimeout(settle, spec.settleMs);
       });

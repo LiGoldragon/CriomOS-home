@@ -57,7 +57,8 @@ last good looks, also at the next start, and why it was refused stands beside it
 
 The looks reach a box in flowcharts, mindmaps, state, class, entity, block and
 requirement charts, whoever drew them, and stand above a `classDef` or `style` of
-the same box. Mermaid puts no class on an arrow, nor on anything in the other
+the same box. They hold in the expanded view too, though not in an image copied from
+it. Mermaid puts no class on an arrow, nor on anything in the other
 kinds. A chart whose boxes bear no such class is not touched.
 
 A box opens what its `click` line names:
@@ -73,15 +74,20 @@ A web address goes to the browser, as any link of a chat. A file is written from
 file the chart stands in, or, in a chat, from the folder the session works in. It
 opens as the app's own links to files do: by such a link to the same file where the
 page has one, else by the function those links call. That function stands on
-Claude's page under the names `fileOpener` and `filePathResolver`; where they are
-not found, and for a file outside that folder, the box is plain. Nothing else
-opens, and nothing opens unpressed. In a page shown in the preview, a pressed link to
-a file is taken in the same way. [The links](diagram-links.js) run in Claude's page.
+Claude's page under the name `fileOpener`, and the folder under `filePathResolver`,
+or, in a session the app only shows, as one of remote control, under
+`toFileMentionPath`. Where they are not found, and for a file outside that folder,
+the box is plain. Nothing else opens, and nothing opens unpressed. In a page shown in
+the preview, a pressed link to a file is taken in the same way, also in a chat popped
+out to a window of its own. [The links](diagram-links.js) run in Claude's page.
+
+What became of each link, and why a box is plain or a press was left to Claude, is
+written in `~/.config/claude-diagrams/links.txt`, with the time and this version.
 
 Where words stand on a line, the line is cut out. A drawing that would lose an
 outline to a limit is left to Claude.
 
-The [diagram settings 0.6.0](diagram-settings.json) hold the light/dark theme,
+The [diagram settings 0.6.1](diagram-settings.json) hold the light/dark theme,
 the quiet interval and deadline, eligible chart kinds, and limits on characters,
 nodes, edges and the returned drawing. Other diagrams, charts with
 chart-level configuration, and over-limit charts stay native.
