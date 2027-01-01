@@ -1,5 +1,5 @@
 # An explicit, separately declared Flow place. It selects no default
-# client, has no login installation, and takes no incumbent store.
+# client, has its own login policy, and takes no incumbent store.
 { config, inputs, lib, pkgs, ... }:
 let
   cfg = config.criomosHome.parallelFlow;
@@ -163,10 +163,15 @@ in
       ".local/bin/flow-meta-${stem}".source = flowClient "flow-meta" "translator-meta";
       ".local/bin/herdr-${stem}".source = herdrClient;
     };
-    systemd.user.targets.${stem}.Unit = {
-      Description = "Flow at ${stem}";
-      Wants = units;
-      After = units;
+    systemd.user.targets.${stem} = {
+      Unit = {
+        Description = "Flow at ${stem}";
+        Wants = units;
+        After = units;
+      };
+      Install = lib.optionalAttrs (declaration.loginWantedBy != [ ]) {
+        WantedBy = declaration.loginWantedBy;
+      };
     };
     systemd.user.services = {
       ${flow} = {

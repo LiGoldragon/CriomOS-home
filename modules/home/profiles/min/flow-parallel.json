@@ -2,8 +2,10 @@
   "flowEnvironment": [
     "MALLOC_ARENA_MAX=1"
   ],
+  "loginWantedBy": [ "default.target" ],
   "restart": {
     "unit": {
+      "X-SwitchMethod": "keep-old",
       "StartLimitIntervalSec": "infinity",
       "StartLimitBurst": 5
     },
