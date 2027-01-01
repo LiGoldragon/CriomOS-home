@@ -55,6 +55,9 @@ let
       };
 in
 assert !(basic.systemd.user.services ? ${unit});
+assert !(basic.systemd.user.services ? context-skills);
+assert !(basic.systemd.user.paths ? context-skills);
+assert stack.systemd.user.services ? context-skills;
 assert basic.systemd.user.packages == [ ];
 assert !(stack.systemd.user.services ? ${lib.removeSuffix ".service" data.herdrLogin.unit});
 assert builtins.length stack.systemd.user.packages == 1;

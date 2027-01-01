@@ -9,7 +9,7 @@
   options.criomosHome.curriculum = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      default = true;
+      default = config.criomosHome.flowAgentStack.enable;
       description = "Default for Context Skills on a target with retained Curriculum source checkouts.";
     };
     client = lib.mkOption {
