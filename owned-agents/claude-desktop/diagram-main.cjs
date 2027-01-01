@@ -97,7 +97,7 @@ module.exports = (settings, workerFile, drawingFile, wordsFile, engineFile) => {
     initScript ??= [
       "(" + readFileSync(workerFile, "utf8") + ")(" + JSON.stringify(settings) +
       ",(" + readFileSync(drawingFile, "utf8") + ")(" + JSON.stringify(settings) + "), () => {",
-      "(" + readFileSync(wordsFile, "utf8") + ")(" + JSON.stringify(settings.cutWords) + ");",
+      "(" + readFileSync(wordsFile, "utf8") + ")(" + JSON.stringify(settings.words) + ");",
       readFileSync(engineFile, "utf8"),
       ";const engine = globalThis.criomosFlowchartEngine; delete globalThis.criomosFlowchartEngine; return engine; })",
     ].join("\n");

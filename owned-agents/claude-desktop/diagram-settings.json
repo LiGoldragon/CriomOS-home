@@ -1,5 +1,5 @@
 {
-  "version": "0.4.0",
+  "version": "0.5.0",
   "preload": ".vite/build/mainView.js",
   "origins": [
     "https://claude.ai"
@@ -23,7 +23,14 @@
     "(?:^|;)\\s*click\\b",
     "%%\\s*\\{"
   ],
-  "cutWords": "[ \\t\\r\\n]|[\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmer}\\p{sc=Myanmar}]",
+  "words": {
+    "turns": "(?<=[ \\t\\r\\n])",
+    "cut": "[\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmer}\\p{sc=Myanmar}]",
+    "tags": "^(?:[Bb][Rr]|b|strong|i|em|u|s|small|sub|sup|mark|del|ins|code|pre|span|font|p|div|ul|ol|li|hr|a|img)$",
+    "whileDrawing": "__antMermaidGuard",
+    "drawing": "^\\s*<svg\\b",
+    "finished": "^\\s*<svg\\b[^>]*\\sid=\"mermaid-"
+  },
   "config": {
     "startOnLoad": false,
     "layout": "elk",

@@ -1,0 +1,6 @@
+flowchart TB
+    a["Option<DomainBranch>"] -- "holds Option<Edge>" --> b["Option<Title> and ⟦Option<Code>⟧"]
+    a --> c["Option<Vec<Node>>"]
+    b --> d["first<br>second"]
+    c --> e["a < b and c > d"]
+    c --> f["<T>"]

@@ -3,6 +3,7 @@
   policy.httpEquiv = "Content-Security-Policy";
   policy.content = settings.workerCsp;
   document.head.append(policy);
+  globalThis[settings.words.whileDrawing] = true;
   const engine = loadEngine();
   let violations = 0;
   document.addEventListener("securitypolicyviolation", () => { violations++; });

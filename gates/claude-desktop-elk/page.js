@@ -29,7 +29,10 @@ window.runGate = async ({ gate, settings, fixtures, action }) => {
   }
 
   async function native(text) {
-    return (await mermaid.render("native-" + ++n, text)).svg;
+    // Claude sets this global for as long as it draws a chart.
+    globalThis[settings.words.whileDrawing] = {};
+    try { return (await mermaid.render("native-" + ++n, text)).svg; }
+    finally { globalThis[settings.words.whileDrawing] = undefined; }
   }
 
   function mount(width, mode, withSource, eligible = true) {
@@ -189,8 +192,13 @@ window.runGate = async ({ gate, settings, fixtures, action }) => {
       .map((row) => row.textContent.replace(/\s+/g, " ").trim()).filter(Boolean);
     const read = (svg, names) => ({ rows: rows(svg), cut: names.filter((name) =>
       !rows(svg).some((row) => row.split(" ").some((word) => word.replace(/,$/, "") === name))) });
-    const cases = [];
+    const cases = [], ours = ["flowchart", "brackets"];
     for (const [kind, source, names, turned] of [
+      ["brackets", fixtures.find(({ name }) => name.startsWith("bracket-names")).text,
+        ["Option<DomainBranch>", "Option<Edge>", "Option<Title>", "⟦Option<Code>⟧", "Option<Vec<Node>>",
+          "first", "second", "<T>"], "first second"],
+      ["bracket mindmap", "mindmap\n  root((Option<DomainBranch>))\n    Option<Title>\n      first<br>second",
+        ["Option<DomainBranch>", "Option<Title>", "first", "second"], "first second"],
       ["flowchart", fixtures.find(({ name }) => name.startsWith("long-words")).text,
         ["⟦SendableRequest⟧", "PermaflowConfigurationRequest", "MarkdownFrontMatterDependencies",
           "RefusedUnknownPermaflow", "flow-nexus-messaging-0.2.0.md"], "is refused with RefusedUnknownPermaflow, and its sender is told"],
@@ -205,14 +213,17 @@ window.runGate = async ({ gate, settings, fixtures, action }) => {
       card.draw(source, await native(source));
       body.append(card.host);
       const item = { kind, mode, width, native: read(card.svg, names) };
-      if (kind === "flowchart" && await until(() => card.elk, gate.chartObservationMs)) item.elk = read(card.svg, names);
-      item.passed = [item.native, ...(kind === "flowchart" ? [item.elk] : [])].every((drawn) =>
+      if (ours.includes(kind) && await until(() => card.elk, gate.chartObservationMs)) item.elk = read(card.svg, names);
+      item.passed = [item.native, ...(ours.includes(kind) ? [item.elk] : [])].every((drawn) =>
         drawn && !drawn.cut.length && !drawn.rows.includes(turned));
       cases.push(item);
     }
     const cut = [...new Intl.Segmenter().segment("漢字")].length;
     const letters = [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment("word")].length;
-    return { cases, cut, letters, passed: cut === 2 && letters === 4 && cases.every((item) => item.passed) };
+    // Outside a drawing, and for a whole drawing, the page's own reading stands.
+    const plain = (text) => new DOMParser().parseFromString(text, "text/html").body.textContent;
+    const reading = plain("Option<Node>") === "Option";
+    return { cases, cut, letters, reading, passed: cut === 2 && letters === 4 && reading && cases.every((item) => item.passed) };
   }
 
   async function streaming() {

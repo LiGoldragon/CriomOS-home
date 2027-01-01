@@ -11,8 +11,8 @@
 
   // Claude's own Mermaid draws in the page world, every kind of diagram, and
   // before we do. This is the one thing changed there; it gives the page nothing.
-  try { contextBridge.executeInMainWorld({ func: keepWords, args: [settings.cutWords] }); } catch {
-    console.debug(settings.worldName + ": words may be cut");
+  try { contextBridge.executeInMainWorld({ func: keepWords, args: [settings.words] }); } catch {
+    console.debug(settings.worldName + ": words may be cut or lost");
   }
 
   // React puts its properties on the page world's DOM wrapper. This single

@@ -23,9 +23,16 @@ are not copied.
 No word is cut. A label turns at its spaces, and its box grows to its longest
 word, in every kind of diagram that Mermaid wraps this way: in Claude's own
 drawing and in ours. The [word rule](diagram-words.js) runs in the page's script
-world and in the engine's. `cutWords` in the settings names what may still be
+world and in the engine's. `words.cut` in the settings names what may still be
 cut: text in scripts written without spaces. If Claude's Mermaid comes to wrap
 another way, its words are cut as before and nothing else changes.
+
+What stands in angle brackets is drawn: `Option<Node>`, a name that is also an
+HTML tag as in `Option<Title>`, or one inside another. `words.tags` names the
+tags that go on working as tags, `<br>` among them. The rule acts in the page
+only while Claude draws a chart, which `words.whileDrawing` tells it by the
+global Claude sets then. If Claude renames that, such a name is lost as before in
+its drawing, and as ours then has other words than Claude's, Claude's stays.
 
 For shared styles use ordinary Mermaid classes, for example:
 
@@ -36,7 +43,7 @@ flowchart LR
   class b effect
 ```
 
-The [diagram settings 0.4.0](diagram-settings.json) hold the light/dark palettes,
+The [diagram settings 0.5.0](diagram-settings.json) hold the light/dark palettes,
 the quiet interval and deadline, eligible chart kinds, and limits on characters,
 nodes, edges and the returned drawing. Explicit chart class definitions take
 precedence within the allowed drawing vocabulary. Other diagrams, charts with
