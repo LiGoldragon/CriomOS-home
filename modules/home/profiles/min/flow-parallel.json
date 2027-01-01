@@ -56,5 +56,11 @@
       "mind": "Code/mind-belief",
       "field": "Code/field-belief"
     }
+  },
+  "interactiveClient": {
+    "selectionFile": "interactive-client.datom",
+    "candidateSelection": "Candidate",
+    "candidateAlias": "flow",
+    "stockAlias": "flow-old"
   }
 }
