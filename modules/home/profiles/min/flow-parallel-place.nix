@@ -9,14 +9,27 @@ let
   flow = inputs.flow-parallel.outPath;
   curriculum = inputs.curriculum-parallel.outPath;
   curriculumBin = "${cfg.curriculumPackage}/bin";
+  claudeLaunch = declaration.claudeLaunch;
+  # Give Claude the same default home layout as stock, only in its launch.
   renderPrograms = lib.replaceStrings
-    [
+    ([
       "PLACE/herdr/sessions/t/herdr.sock"
+      "Environment.{ CLAUDE_CONFIG_DIR PLACE/claude }"
+      "PLACE/claude/projects"
+      "Arguments.[ --dangerously-skip-permissions ]"
       "PLACE"
       "RUNS/../opencode"
       " Environment.{ ANTHROPIC_BASE_URL http://127.0.0.1:PORT } Environment.{ ANTHROPIC_API_KEY played }"
-    ]
-    [ (path "herdr/herdr/sessions/${cfg.name}/herdr.sock") root "${flow}/opencode" "" ];
+    ] ++ claudeLaunch.omitEffects)
+    ([
+      (path "herdr/herdr/sessions/${cfg.name}/herdr.sock")
+      "Environment.{ HOME ${config.home.homeDirectory} }"
+      "${config.home.homeDirectory}/.claude/projects"
+      "Arguments.[ --dangerously-skip-permissions ${lib.concatStringsSep " " claudeLaunch.extraArguments} ]"
+      root
+      "${flow}/opencode"
+      ""
+    ] ++ map (_: "") claudeLaunch.omitEffects);
   programs = renderPrograms (builtins.readFile "${flow}/runs/programs.datom");
   # This is the release's whole Flow tool description, also used by the gateway.
   toolText = lib.removeSuffix "»" (lib.last (lib.splitString "{ flow-mcp\n    flow\n    «"

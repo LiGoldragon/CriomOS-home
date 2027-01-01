@@ -46,14 +46,14 @@ let
     fi
   '';
   directory = suffix: "${root}/${suffix}";
-  service = suffix: {
+  service = suffix: declaration.restart.service // {
     Type = "exec";
     UMask = "0077";
     StateDirectory = "${stem}/${suffix}";
     StateDirectoryMode = "0700";
     WorkingDirectory = directory suffix;
   };
-  member = { PartOf = [ target ]; };
+  member = declaration.restart.unit // { PartOf = [ target ]; };
   herdrHome = directory "herdr";
   herdrLocation = [
     "HOME=${herdrHome}"

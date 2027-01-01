@@ -2,6 +2,24 @@
   "flowEnvironment": [
     "MALLOC_ARENA_MAX=1"
   ],
+  "restart": {
+    "unit": {
+      "StartLimitIntervalSec": "infinity",
+      "StartLimitBurst": 5
+    },
+    "service": {
+      "Restart": "on-failure",
+      "RestartSec": "2s"
+    }
+  },
+  "claudeLaunch": {
+    "extraArguments": [
+      "--remote-control"
+    ],
+    "omitEffects": [
+      " Environment.{ CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC 1 }"
+    ]
+  },
   "curriculumPackage": "curriculum",
   "curriculumFeatures": [
     "text"
