@@ -3,7 +3,7 @@
 let
   # Flow 0.67.0 at its own place, v0670, the same way.
   flow0670 = if inputs ? "flow-0670" then [ ./profiles/min/flow-0670.nix ] else [ ];
-  flowAgentStack = if inputs ? "flow-01042" then [ ./profiles/min/flow-agent-stack.nix ] else [ ];
+  flowAgentStack = if inputs ? "flow-parallel" then [ ./profiles/min/flow-agent-stack.nix ] else [ ];
 in
 
 # homeModules.default — top aggregate for the CriomOS home profile.
@@ -114,8 +114,7 @@ in
     ./profiles/min/flow-current.nix
     ./profiles/min/ended-archive.nix
     ./profiles/min/ended-archive-local.nix
-    # The Flow Nexus through the translator, at next, beside the one at main.
-    ./profiles/min/flow-nexus.nix
+    # Preserve the running place, including the names in live socket links.
     ./profiles/min/flow-parallel.nix
     ./profiles/min/flow-parallel-local.nix
     # The book commands from makeshift-tools main, in ~/.local/bin.

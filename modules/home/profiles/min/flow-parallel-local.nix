@@ -13,12 +13,5 @@ in
         _: directory: "${config.home.homeDirectory}/${directory}"
       ) place.contextDirectories;
     };
-    # Before the ordinary link changes, keep interactive flow
-    # on the same place that his already running shells use.
-    programs.zsh.initContent = lib.mkAfter ''
-      if [[ -o interactive && -z ''${FLOW_ID-} && -z ''${FLOW_SOCKET-} && -z ''${FLOW_CODEX_BINDING-} ]]; then
-        alias -- ${lib.escapeShellArg "flow=${config.home.homeDirectory}/.local/bin/flow-${place.name}"}
-      fi
-    '';
   };
 }

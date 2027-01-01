@@ -1,49 +1,6 @@
-# Flow 0.67.0 at a place of its own, v0670, beside every running version
-# and touching none of it (onbn, o2yp, 7hyg): a fresh Store, its own sockets,
-# its own Curriculum and its own Herdr session with a configuration root of
-# its own.
-#
-# The daemon runs under its own isolated roots: XDG_CONFIG_HOME, state and
-# runtime roots of its own and a PATH of its own, with the user's HOME passed
-# through, so the native session a moved Claude thread keeps under
-# ~/.claude is the one it resumes. Its place is not one of the shared
-# places, so the shared tmpfiles file is unchanged. Its Runtime is
-# /run/user/<uid>/nexus/v0670 (flow.sock, flow-meta.sock), its State
-# ~/.local/state/nexus/v0670 (flow.sema).
-#
-# The retired place no longer declares a Herdr session. Its client PATH
-# stays byte-for-byte the one stored by the surviving shared Codex client.
-#
-# Its routing to the incumbent: flow-incumbent.datom in the Runtime names the
-# incumbent's ordinary socket and a handshake timeout. The 0.67.0 clients
-# check v0670 first and fall back to the incumbent before writing a request;
-# the daemon reads the file when it opens, and refuses to start on a
-# malformed one. It is written at every activation, before units are
-# reloaded, since the Runtime is emptied at reboot; a tmpfiles rule writes
-# it again at every start of the user manager.
-#
-# Its Memory starts unconfigured. Home renders Configure.Nexus, whole, to a
-# file no daemon reads, with a helper that sends it once;
-# the owner's other definitions are replayed by hand through v0670's
-# flow-meta. The bare flow and flow-meta in ~/.local/bin are v0670's
-# clients matched to its daemon, flow-0.72.0 and flow-meta-0.72.0 (zdt7).
-#
-# The flow-only MCP configuration (mfc9): one stdio server, flow-mcp 0.2.3
-# on v0670's ordinary socket, and no flow-meta-mcp. It is the configuration
-# Book Haiku proved MCP-only send, receive and answer with at v0670 (eulw),
-# written at every activation to flowOnlyMcpFile, since its socket path
-# holds the uid, which no declaration holds. Book's v0670 harness flags name
-# that file with --mcp-config, so a launch or refresh Flow makes keeps the
-# tool; no other seat and no wrapper names it. The servers inherit the
-# thread's FLOW_ID, which Flow exports to the pane.
-#
-# Its daemon is exact Flow 0.72.0 in place (a87v, rdqb): the sealed envelope
-# flow-0720 runs at v0670's place, on its Store, sockets, Herdr and
-# Curriculum, while every client, the hook and the place clients stay 0.67.0's
-# (clientRuntime), so no pane, PATH or Herdr server changes. Admin callers
-# reach it with its matched clients, flow-0.72.0 and flow-meta-0.72.0 (udcg);
-# 0.67.0's meta client, which speaks meta 0.110, is refused by it.
-#
+# Compatibility roots for the shared Codex client. The Nexus at this
+# place is retired. Its PATH is part of the executable identity recorded
+# by the harness, not a route published to Home, MCP or any other shell.
 # Home imports this module only when it has a flow-0670 input
 # (modules/home/default.nix).
 {
@@ -364,8 +321,7 @@ in
 
     criomosHome.flow0670 = {
       inherit place daemonVersion;
-      # v0670 still supplies the inherited clients.
-      # A daemon must not be able to take the forwarded ordinary socket back.
+      # Keep the inherited Codex endpoint, not the place or its Home clients.
       runDaemon = false;
       # The daemon from exact 0.72.0; the clients, hook and place clients
       # from 0.67.0's own build.
@@ -430,10 +386,8 @@ in
       ''
     );
 
-    # The flow-only MCP configuration, written at every activation with the
-    # runtime root named; it lies outside the Runtime, so it outlives a
-    # reboot, and is read only when a Claude starts.
-    home.activation.flowOnlyMcp0670 = lib.mkIf flow.enable (
+    # Only a running place supplies an MCP configuration to its seats.
+    home.activation.flowOnlyMcp0670 = lib.mkIf (flow.enable && flow.runDaemon) (
       lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         runtimeRoot="/run/user/$(id -u)"
         mcp="$(mktemp)"
@@ -449,7 +403,7 @@ in
         "f+ %t/${runtimeHome}/flow-incumbent.datom 0600 - - - { %t/${flow.incumbent.socket} ${toString flow.incumbent.handshakeMilliseconds} }\n";
     };
 
-    home.packages = lib.mkIf flow.enable [ matchedClients ];
+    home.packages = lib.mkIf (flow.enable && flow.runDaemon) [ matchedClients ];
 
     home.file = lib.mkIf (flow.enable && flow.runDaemon) {
       "${lib.removePrefix "${home}/" bootstrapDirectory}/flow-nexus-bootstrap-${place}".source =
@@ -477,7 +431,7 @@ in
     # (flow-current.nix: ~/.local/bin and the shared Codex app-server's
     # PATH), fall back to the clients matched to v0670's daemon until a
     # stable place explicitly declares its clients.
-    criomosHome.flowCurrent = lib.mkIf flow.enable {
+    criomosHome.flowCurrent = lib.mkIf (flow.enable && flow.runDaemon) {
       directory = lib.mkDefault "${bareMatchedClients}/bin";
       flow = lib.mkDefault "flow";
       flowMeta = lib.mkDefault "flow-meta";

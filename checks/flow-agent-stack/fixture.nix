@@ -58,6 +58,7 @@ in
           stateVersion = "26.11";
         };
         criomosHome.flow0670.compatibilityHerdrPackage = pkgs.coreutils;
+        xdg.configFile."herdr/config.toml".text = "";
         criomosHome.herdr.package = pkgs.writeShellScriptBin "herdr" "exit 0";
         criomosHome.parallelFlow.herdrPackage = pkgs.writeShellScriptBin "herdr" "exit 0";
       };

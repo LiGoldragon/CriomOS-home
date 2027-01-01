@@ -192,7 +192,7 @@ in
     runDaemon = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Declare this place's daemon independently of its compatibility clients and place files.";
+      description = "Publish this place’s daemon, clients and place files. Its isolated roots may be retained independently.";
     };
     keepOld = lib.mkOption {
       type = lib.types.bool;
@@ -353,7 +353,7 @@ in
             message = "criomosHome.${optionName}.place ${cfg.place} is not one of criomosHome.nexusPlaces.places.";
           }
         ];
-    home.packages = [ clients ];
+    home.packages = lib.mkIf cfg.runDaemon [ clients ];
     # The place file the Nexus and its clients read, written at every
     # activation: it holds the user's runtime directory, /run/user/<uid>/...,
     # which no declaration holds, and with no place file the Nexus refuses to
@@ -361,7 +361,7 @@ in
     # restarts at the switch finds it. An isolated version's place file lies
     # under its roots' configuration home, an owned directory, so it is
     # written after the step that makes the owned directories.
-    home.activation.${"flowPlace${slug}"} =
+    home.activation.${"flowPlace${slug}"} = lib.mkIf cfg.runDaemon (
       lib.hm.dag.entryBetween [ "reloadSystemd" ]
         ([ "writeBoundary" ] ++ lib.optional isolated config.criomosHome.ownedDirectories.step)
         (
@@ -377,8 +377,9 @@ in
           ''}          rm -f "$placeDatom"
           ''
           + receiptWaitStep
-        );
-    home.file = lib.mkIf cfg.stableHook {
+        )
+    );
+    home.file = lib.mkIf (cfg.runDaemon && cfg.stableHook) {
       ${stableHookPath}.source = "${runtime}/bin/flow-hook";
     };
     systemd.user.services.${cfg.unit} = lib.mkIf cfg.runDaemon {

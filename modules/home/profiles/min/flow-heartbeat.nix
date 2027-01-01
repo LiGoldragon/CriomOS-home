@@ -26,7 +26,7 @@ let
   '';
   configFileName = "flow-outside-watcher/config.json";
 
-  # The watcher must reach its own place even before the ordinary client cut.
+  # Reach the running place directly, even during Home activation.
   flowClient = "${place.clients}/bin/${config.criomosHome.flowCurrent.flow}";
   place = config.criomosHome.parallelFlow;
   direction = (builtins.fromJSON (builtins.readFile ./flow-agent-stack.json)).watchAddress;

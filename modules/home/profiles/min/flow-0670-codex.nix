@@ -54,7 +54,7 @@ in
       models = cfg.models;
     };
 
-    home.file = {
+    home.file = lib.mkIf flow.runDaemon {
       # Apply by hand with v0670's meta client after comparing the full
       # SendServers family. The native executable, not its wrapper, is
       # the kernel identity checked for Codex shell-tool ancestry.

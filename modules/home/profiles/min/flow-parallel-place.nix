@@ -13,6 +13,7 @@ let
   # Give Claude the same default home layout as stock, only in its launch.
   renderPrograms = lib.replaceStrings
     ([
+      claudeLaunch.timeOfArchive.old
       "PLACE/herdr/sessions/t/herdr.sock"
       "Environment.{ CLAUDE_CONFIG_DIR PLACE/claude }"
       "PLACE/claude/projects"
@@ -22,6 +23,7 @@ let
       " Environment.{ ANTHROPIC_BASE_URL http://127.0.0.1:PORT } Environment.{ ANTHROPIC_API_KEY played }"
     ] ++ claudeLaunch.omitEffects)
     ([
+      claudeLaunch.timeOfArchive.new
       (path "herdr/herdr/sessions/${cfg.name}/herdr.sock")
       "Environment.{ HOME ${config.home.homeDirectory} }"
       "${config.home.homeDirectory}/.claude/projects"
@@ -39,15 +41,15 @@ let
     [ "PLACE/place/translator" "PLACE" "TOOL" ]
     [ (path "flow/translator") root (builtins.toJSON toolText) ]
     ("plugins:\n" + lib.last (lib.splitString "\nplugins:\n" gateway));
-  # Settings are for an empty place. Model selections and provider credentials
-  # come with the authorized first seat, not with this side-by-side start.
+  # Seed only a new place. ReadSettings owns the existing one's limits.
+  modelRecord = m: "{ ${m.name} ${m.harness} ${m.model} ${m.effort} ${toString m.limit} }";
   settings = ''
     {
       { ${path "curriculum/curriculum.sock"} ${toString site.curriculumTimeout} }
       { Outside Flow }
       [ Spirit Intent ]
       ${toString site.previousFlowsKept}
-      []
+      [ ${lib.concatMapStringsSep " " modelRecord site.models} ]
       ${toString site.aheadTokens}
       None
       ${toString site.beginningMilliseconds}

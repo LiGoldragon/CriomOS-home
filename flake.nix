@@ -128,10 +128,6 @@
     # Flow 0.67.0 at its own place, v0670, beside every running version
     # (modules/home/profiles/min/flow-0670.nix). It follows no Home input.
     flow-0670.url = "github:LiGoldragon/flow/b7202d5e5a00b9e14abf6255e06821eb27749b0d";
-    # Keep the prior graph for inputs that follow it. Main's daemon and
-    # matched clients use the independent, already serving release.
-    flow-0810.url = "github:LiGoldragon/flow/566af0e3cb3f3d7f7acf196fe3958f7b29cb5719";
-    flow-01042.url = "git+https://github.com/LiGoldragon/flow?ref=refs/heads/release/flow-0.104.12-iv9j&rev=1e82b6dc5005519a427e79df5da6524d3ca6e96a";
     # flow-mcp for v0670's Claude threads, locked at 5ac537c (0.2.3), the
     # revision whose flow-mcp-signal Flow 0.67.0 serves and whose server Book
     # proved MCP-only send, receive and answer with (eulw). Only Book names
@@ -171,13 +167,8 @@
       flake = false;
     };
 
-    # The Flow Nexus through the translator, at next
-    # (modules/home/profiles/min/flow-nexus.nix). It builds with its own pins:
-    # Home overrides none of its inputs.
-    flow-nexus.url = "github:LiGoldragon/flow/3cdd797bad044c8e36a803391f512ca2024f05f1";
-
     # The separate parallel Flow place keeps its Flow and Curriculum contracts paired.
-    flow-parallel.url = "github:LiGoldragon/flow/c7726455be5a9c69899eb8094742d3e8742721ca";
+    flow-parallel.url = "github:LiGoldragon/flow/d1a4b24410ede3c9c3d2706c07e0a7b719057c77";
     curriculum-parallel.url = "github:LiGoldragon/curriculum/4ae2b382ea7adfaa2027630bdd45a3f7ce90d7a0";
     hermes-parallel.url = "github:NousResearch/hermes-agent/d8778557d325ba4ad5c7da02ec9717c7e7b72e66";
 

@@ -15,6 +15,7 @@
     }
   },
   "claudeLaunch": {
+    "timeOfArchive": { "old": "date -u +%FT%TZ", "new": "date -u +%FT%T.%3NZ" },
     "extraArguments": [
       "--remote-control"
     ],
@@ -41,6 +42,16 @@
     "curriculumTimeout": 30000,
     "previousFlowsKept": 3,
     "aheadTokens": 20000,
+    "models": [
+      {"name": "Fable", "harness": "Claude", "model": "claude-fable-5-2", "effort": "Native.high", "limit": 300500},
+      {"name": "Opus", "harness": "Claude", "model": "claude-opus-5-6", "effort": "Native.medium", "limit": 258000},
+      {"name": "Sonnet", "harness": "Claude", "model": "claude-sonnet-5-6", "effort": "Native.medium", "limit": 190000},
+      {"name": "Haiku", "harness": "Claude", "model": "claude-haiku-5-5", "effort": "Native.medium", "limit": 100000},
+      {"name": "Astra", "harness": "Codex", "model": "gpt-6.3-astra", "effort": "Native.medium", "limit": 232500},
+      {"name": "Sol", "harness": "Codex", "model": "gpt-6.2-sol", "effort": "Native.high", "limit": 251200},
+      {"name": "Luna", "harness": "Codex", "model": "gpt-6-luna", "effort": "Native.medium", "limit": 232500},
+      {"name": "Terra", "harness": "Codex", "model": "gpt-6.1-terra", "effort": "Native.low", "limit": 251200}
+    ],
     "beginningMilliseconds": 15000,
     "pauseMilliseconds": 250,
     "curriculumLimits": [
