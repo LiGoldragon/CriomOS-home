@@ -23,6 +23,10 @@ in
       type = lib.types.str;
       description = "The local Flow service whose journal witnesses completed Claude launches.";
     };
+    carrierDirectory = lib.mkOption {
+      type = lib.types.str;
+      description = "An existing Claude working directory whose workspace trust has already been granted.";
+    };
     legacyUnitDirectory = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -37,7 +41,7 @@ in
       type = lib.types.attrsOf lib.types.anything;
       description = "Sweep paths, programs, and timing.";
       default = {
-        inherit (cfg) flowUnit;
+        inherit (cfg) flowUnit carrierDirectory;
         flow = "${current.directory}/${current.flow}";
         meta = "${current.directory}/${current.flowMeta}";
         journalctl = "${pkgs.systemd}/bin/journalctl";

@@ -1,4 +1,6 @@
 import json
+from datetime import datetime, timezone
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -29,7 +31,9 @@ class SweepTest(unittest.TestCase):
         self.replaced_at = 9_000
         self.retired = True
         self.receipts = True
+        self.replaced_by_refresh = True
         self.started = OLD_SESSION
+        self.pending = False
         self.active = NEW_SESSION
         self.calls = []
         self.outcomes = ["archived"]
@@ -38,13 +42,18 @@ class SweepTest(unittest.TestCase):
         self.processes = ""
         self.write(OLD_SESSION, ROW)
 
-    def write(self, session, bridge_row):
+    def write(self, session, bridge_row, at=None):
         path = self.projects / "fixture" / f"{session}.jsonl"
         path.parent.mkdir(exist_ok=True)
         row = dict(type="bridge-session", sessionId=session, bridgeSessionId=bridge_row,
                    ownerAccountUuid="account", ownerOrganizationUuid="org")
-        path.write_text(json.dumps(row) + "\n")
+        stamp = {"type": "system", "sessionId": session, "timestamp": datetime.fromtimestamp(at, timezone.utc).isoformat()} if at else None
+        path.write_text("".join(json.dumps(item) + "\n" for item in (row, stamp) if item))
         return path.with_suffix("") / "archived.json"
+
+    def append(self, session, **record):
+        with (self.projects / "fixture" / f"{session}.jsonl").open("a") as stream:
+            stream.write(json.dumps(dict(sessionId=session, **record)) + "\n")
 
     def response(self, binary, *args, timeout):
         if binary == "ps":
@@ -59,7 +68,10 @@ class SweepTest(unittest.TestCase):
                     f"{{ Some.{{ {NEW} {self.active} Claude Unavailable Unavailable Unbound Active }} None }}" +
                     " [] [] None Released }")
         if request == f"ReadEvents.{OLD}":
-            return f"EventsRead.{{ {OLD} [ Started.Some.{self.started} Stopped.{{ Some.{self.started} None [] }} ] }}"
+            if self.started is None:
+                return f"EventsRead.{{ {OLD} [] }}"
+            pending = f"PromptSubmitted.{{ Some.{self.started} None fixture }}" if self.pending else ""
+            return f"EventsRead.{{ {OLD} [ Started.Some.{self.started} Stopped.{{ Some.{self.started} None [] }} {pending} ] }}"
         raise AssertionError(request)
 
     def archive(self, cfg, row):
@@ -67,23 +79,70 @@ class SweepTest(unittest.TestCase):
         return self.outcomes.pop(0)
 
     def moves(self, _):
-        return ([("before", OLD, 1_000)] if self.receipts else []) + [(OLD, NEW, self.replaced_at)]
+        return (([("before", OLD, 1_000)] if self.receipts else [])
+                + ([(OLD, NEW, self.replaced_at)] if self.replaced_by_refresh else []))
 
     def run_sweep(self, dry=False):
         self.inspections = 0
         with (patch("sweep.call", self.response), patch("sweep.gone", lambda *_: self.retired),
               patch("sweep.movements", self.moves)):
-            sweep(self.cfg, self.state, lambda: None, lambda: self.now, dry=dry, archive=self.archive)
+            return sweep(self.cfg, self.state, lambda: None, lambda: self.now, dry=dry, archive=self.archive)
 
-    def test_requires_birth_and_exact_gone(self):
-        self.receipts = False  # spare/adopted or no Flow launch receipt
+    def test_requires_recorded_native_start_and_exact_gone(self):
+        self.started = None
         self.run_sweep()
         self.assertFalse(self.state["flows"])
-        self.receipts = True
+        self.started = OLD_SESSION
         self.retired = False
         self.run_sweep()
         self.assertFalse(self.state["flows"])
         self.assertFalse(self.calls)
+
+    def test_start_then_refresh_needs_no_refresh_birth(self):
+        self.receipts = False
+        self.run_sweep()
+        self.now += 901
+        self.assertEqual(self.run_sweep(), 0)
+        self.assertEqual(self.calls, [ROW])
+
+    def test_takedown_then_start_uses_local_activity_and_gone(self):
+        self.receipts = False
+        self.replaced_by_refresh = False
+        self.write(OLD_SESSION, ROW, at=7_999)
+        self.run_sweep()
+        self.assertFalse(self.state["flows"])
+        self.write(OLD_SESSION, ROW, at=8_999)
+        self.run_sweep()
+        self.assertFalse(self.calls)
+        self.now += 901
+        self.assertEqual(self.run_sweep(), 0)
+        self.assertEqual(self.calls, [ROW])
+
+    def test_unanswered_flow_event_survives_the_sweep(self):
+        marker = self.write(OLD_SESSION, ROW)
+        self.run_sweep()
+        self.now += 901
+        self.pending = True
+        self.assertEqual(self.run_sweep(), 0)
+        self.assertFalse(marker.exists())
+        self.assertFalse(self.calls)
+
+    def test_nonsuccessor_answer_does_not_settle_the_native_prompt(self):
+        marker = self.write(OLD_SESSION, ROW)
+        self.append(OLD_SESSION, type="user", uuid="word", message={"content": "An unanswered word"})
+        self.append(OLD_SESSION, type="assistant", uuid="other", parentUuid="another-branch",
+                    message={"content": "A reply on another branch", "stop_reason": "end_turn"})
+        self.run_sweep()
+        self.now += 901
+        self.run_sweep()
+        self.assertFalse(marker.exists())
+        self.assertFalse(self.calls)
+        self.append(OLD_SESSION, type="assistant", uuid="answer", parentUuid="word",
+                    message={"content": "A reply to the word", "stop_reason": "end_turn"})
+        self.run_sweep()
+        self.now += 901
+        self.run_sweep()
+        self.assertEqual(self.calls, [ROW])
 
     def test_strict_fifteen_minutes_and_success_is_not_replayed(self):
         self.run_sweep()
@@ -104,9 +163,9 @@ class SweepTest(unittest.TestCase):
         marker.parent.mkdir()
         before = '{"archived": true, "by":"sdk"}'
         marker.write_text(before)
-        self.run_sweep()
+        self.assertEqual(self.run_sweep(), 1)
         self.assertEqual(self.calls, [ROW])
-        self.run_sweep()
+        self.assertEqual(self.run_sweep(), 1)
         self.run_sweep()
         self.assertEqual(self.calls, [ROW, ROW])
         self.assertEqual(marker.read_text(), before)
@@ -168,7 +227,7 @@ class SweepTest(unittest.TestCase):
         self.outcomes = ["archive-unconfirmed"]
         self.run_sweep()
         self.now += 901
-        self.run_sweep()
+        self.assertEqual(self.run_sweep(), 1)
         self.run_sweep()
         self.assertEqual(self.calls, [ROW])
         self.assertEqual(self.state["rows"][ROW]["standing"], "unconfirmed")
@@ -180,21 +239,45 @@ class SweepTest(unittest.TestCase):
         self.run_sweep()
         self.assertFalse(self.calls)
 
+    def test_other_running_native_session_with_same_row_is_left(self):
+        self.run_sweep()
+        self.now += 901
+        other = "cccccccc-0000-0000-0000-000000000000"
+        self.write(other, ROW)
+        self.processes = "claude --remote-control --resume=" + other
+        self.run_sweep()
+        self.assertFalse(self.calls)
+
+    def test_local_mark_failure_is_reported_and_account_not_touched(self):
+        self.run_sweep()
+        self.now += 901
+        with patch("sweep.archive_local", side_effect=PermissionError):
+            self.assertEqual(self.run_sweep(), 1)
+        self.assertFalse(self.calls)
+
 
 @unittest.skipUnless(shutil.which("tmux") and shutil.which("env"), "needs a private tmux server")
 class CarrierTest(unittest.TestCase):
-    def trial(self, shown, return_code):
+    def trial(self, shown, return_code, trust=False):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             projects = root / "projects"
             projects.mkdir()
+            cwd = root / "trusted"
+            cwd.mkdir()
+            profile = projects / re.sub(r"[^A-Za-z0-9]", "-", str(cwd))
+            profile.mkdir()
+            unrelated = profile / "other-session.jsonl"
+            unrelated.write_text("keep me")
             sentinel = root / "exit-entered"
             fake = root / "claude"
+            banner = "Trust this folder?" if trust else "remote-control is active\nhttps://claude.ai/code/session_" + shown
             fake.write_text(
                 f"#!{sys.executable}\n"
                 "import sys\n"
                 "from pathlib import Path\n"
-                f"print('remote-control is active\\nhttps://claude.ai/code/session_{shown}', flush=True)\n"
+                f"assert Path.cwd() == Path({str(cwd)!r})\n"
+                f"print({banner!r}, flush=True)\n"
                 "if input().strip() == '/exit':\n"
                 f"    Path({str(sentinel)!r}).touch()\n"
                 "    log = Path(sys.argv[sys.argv.index('--debug-file') + 1])\n"
@@ -202,13 +285,14 @@ class CarrierTest(unittest.TestCase):
             )
             fake.chmod(0o700)
             standing = carrier({
-                "projects": str(projects), "scratch": name, "model": "played",
+                "projects": str(projects), "scratch": name, "carrierDirectory": str(cwd), "model": "played",
                 "transcriptVersion": "2.1.358", "claude": str(fake),
                 "tmux": shutil.which("tmux"), "env": shutil.which("env"),
                 "columns": 150, "lines": 40,
                 "querySeconds": 3, "carrierSeconds": 3, "pollSeconds": 0.12,
             }, {"type": "bridge-session", "bridgeSessionId": ROW, "ownerAccountUuid": "played"})
-            self.assertFalse(list(projects.iterdir()))
+            self.assertEqual(list(profile.iterdir()), [unrelated])
+            self.assertEqual(unrelated.read_text(), "keep me")
             return standing, sentinel.exists()
 
     def test_archives_only_the_exact_active_row(self):
@@ -217,6 +301,9 @@ class CarrierTest(unittest.TestCase):
 
     def test_submitted_close_without_200_is_unconfirmed(self):
         self.assertEqual(self.trial("fake0", 500), ("archive-unconfirmed", True))
+
+    def test_trust_prompt_is_not_accepted(self):
+        self.assertEqual(self.trial("fake0", 200, trust=True), ("trust-unconfirmed", False))
 
 
 if __name__ == "__main__":

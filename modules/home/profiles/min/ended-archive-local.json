@@ -1,5 +1,6 @@
 {
   "enable": true,
   "flowUnit": "flow-nexus-main.service",
+  "carrierDirectory": "primary/flows/weaving/archive-session/carrier",
   "legacyUnitDirectory": "primary/flows/weaving/archive-session"
 }
