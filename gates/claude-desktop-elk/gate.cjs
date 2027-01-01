@@ -189,6 +189,8 @@ app.whenReady().then(async () => {
       (w.reason === null || w.reason === "clean-exit")) &&
     stopped.workers.length === 3 && stopped.workers.every((w) => w.pid && w.pid !== stopped.chatPid) &&
     stopped.cases.every((c) => c.gapMs <= gate.maxHeartbeatGapMs);
+  const words = await scenario("whole words", "released", "words");
+  const wordsNegative = await scenario("word rule absent", "native", "words");
   const limits = await scenario("size limits", "released", "limits");
   const link = await scenario("forbidden link", "released", "link");
   const linkNegative = await scenario("link guard removed", "no-link-filter", "link");
@@ -219,22 +221,22 @@ app.whenReady().then(async () => {
     load.workers.every((w) => w.ended && w.processExited && w.rssKiB <= gate.maxWorkerRssKiB));
   const queue = load.queue && load.peak === 1 && load.order[0] === load.batch.first[0] &&
     load.order.length === load.batch.afterScroll.length + load.churn && load.grid.nodes === gate.gridSide ** 2;
-  const negative = !linkNegative.passed && linkNegative.calls > 0 && !scopeNegative.passed &&
+  const negative = wordsNegative.cases.every((item) => item.native.cut.length > 0) && !linkNegative.passed && linkNegative.calls > 0 && !scopeNegative.passed &&
     scopeNegative.privateWorld.every((kind) => kind === "function");
   const passed = corpus.passed && streaming.passed && immediate.passed && warm.passed && stock.passed &&
-    Object.values(failures).every((result) => result.passed) && stopped.passed && limits.passed &&
+    Object.values(failures).every((result) => result.passed) && stopped.passed && words.passed && limits.passed &&
     link.passed && scope.passed && negative && Object.values(probes).every((r) => r.passed) &&
     baseline.passed && load.passed && fullGrid.passed && heartbeat && memory && queue && refused.length === 0;
   const summary = { passed, heartbeat, memory, queue, negative, failed: {
     guards: !negative, corpus: !corpus.passed, streaming: !streaming.passed, immediate: !immediate.passed, warm: !warm.passed,
     failures: Object.entries(failures).filter(([, r]) => !r.passed).map(([name]) => name),
-    stopped: !stopped.passed, limits: !limits.passed, link: !link.passed, scope: !scope.passed,
+    stopped: !stopped.passed, words: !words.passed, limits: !limits.passed, link: !link.passed, scope: !scope.passed,
     probes: Object.entries(probes).filter(([, r]) => !r.passed).map(([name]) => name),
     baseline: !baseline.passed, load: !load.passed, fullGrid: !fullGrid.passed, refused,
   } };
   console.log("Summary", JSON.stringify(summary));
   fs.writeFileSync(process.env.ELK_RESULT, JSON.stringify({
-    ...summary, corpus, streaming, immediate, warm, stock, failures, stopped, limits, link, scope, linkNegative,
+    ...summary, corpus, streaming, immediate, warm, stock, failures, stopped, words, wordsNegative, limits, link, scope, linkNegative,
     scopeNegative, probes, baseline, load, fullGrid,
   }, null, 2) + "\n");
   app.exit(passed ? 0 : 1);

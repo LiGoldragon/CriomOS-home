@@ -1,0 +1,6 @@
+flowchart TB
+    a["each address named"] -- "receives, in one prompt" --> p["⟦SendableRequest⟧"]
+    sn["the sendings naming it"] -- "fill, in written order" --> p
+    p -- "PermaflowConfigurationRequest" --> m["MarkdownFrontMatterDependencies"]
+    p --> r["is refused with RefusedUnknownPermaflow, and its sender is told"]
+    r --> f["flow-nexus-messaging-0.2.0.md"]

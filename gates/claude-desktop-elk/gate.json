@@ -14,7 +14,7 @@
     "light",
     "dark"
   ],
-  "fixtureCount": 24,
+  "fixtureCount": 25,
   "settleTimeoutMs": 12000,
   "failureObservationMs": 1000,
   "streamIntervalMs": 35,

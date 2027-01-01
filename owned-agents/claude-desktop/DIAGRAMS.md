@@ -20,6 +20,13 @@ plain SVG shapes and text is reconstructed, with local references and a
 restricted set of paint and typography properties. Effects such as filters
 are not copied.
 
+No word is cut. A label turns at its spaces, and its box grows to its longest
+word, in every kind of diagram that Mermaid wraps this way: in Claude's own
+drawing and in ours. The [word rule](diagram-words.js) runs in the page's script
+world and in the engine's. `cutWords` in the settings names what may still be
+cut: text in scripts written without spaces. If Claude's Mermaid comes to wrap
+another way, its words are cut as before and nothing else changes.
+
 For shared styles use ordinary Mermaid classes, for example:
 
 ```mermaid
@@ -29,7 +36,7 @@ flowchart LR
   class b effect
 ```
 
-The [diagram settings 0.3.3](diagram-settings.json) hold the light/dark palettes,
+The [diagram settings 0.4.0](diagram-settings.json) hold the light/dark palettes,
 the quiet interval and deadline, eligible chart kinds, and limits on characters,
 nodes, edges and the returned drawing. Explicit chart class definitions take
 precedence within the allowed drawing vocabulary. Other diagrams, charts with

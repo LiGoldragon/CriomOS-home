@@ -1,5 +1,5 @@
 {
-  "version": "0.3.3",
+  "version": "0.4.0",
   "preload": ".vite/build/mainView.js",
   "origins": [
     "https://claude.ai"
@@ -23,6 +23,7 @@
     "(?:^|;)\\s*click\\b",
     "%%\\s*\\{"
   ],
+  "cutWords": "[ \\t\\r\\n]|[\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmer}\\p{sc=Myanmar}]",
   "config": {
     "startOnLoad": false,
     "layout": "elk",

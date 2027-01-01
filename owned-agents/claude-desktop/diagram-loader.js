@@ -1,6 +1,6 @@
 // Appended to Anthropic's existing sandboxed preload. The layout code and its
 // engine run in neither this privileged preload nor the page's JS world.
-(settings, isolatedScript) => {
+(settings, isolatedScript, keepWords) => {
   if (!process.isMainFrame || !settings.origins.includes(window.origin)) return;
   const { contextBridge, ipcRenderer, webFrame } = require("electron");
   const direct = location.origin === window.origin && location.href.startsWith(window.origin + "/");
@@ -8,6 +8,12 @@
   // scope check, not authorization; the broker uses Chromium's opener.
   if (!direct && !(location.href === settings.detachedUrl &&
       contextBridge.executeInMainWorld({ func: () => Boolean(window.opener) }))) return;
+
+  // Claude's own Mermaid draws in the page world, every kind of diagram, and
+  // before we do. This is the one thing changed there; it gives the page nothing.
+  try { contextBridge.executeInMainWorld({ func: keepWords, args: [settings.cutWords] }); } catch {
+    console.debug(settings.worldName + ": words may be cut");
+  }
 
   // React puts its properties on the page world's DOM wrapper. This single
   // reader returns chart source only; there is no arbitrary code or IPC API

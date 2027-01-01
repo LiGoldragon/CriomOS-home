@@ -65,11 +65,11 @@ let
   diagramEngine = pkgs.callPackage ./diagram-engine { };
   diagramPreload = pkgs.runCommand "claude-desktop-elk-preload" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
     node ${./compose-preload.cjs} ${./diagram-loader.js} ${./diagram-routine.js} ${diagramSettings} \
-      ${./diagram-svg.js} > "$out"
+      ${./diagram-svg.js} ${./diagram-words.js} > "$out"
   '';
   diagramMain = pkgs.runCommand "claude-desktop-elk-main" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
     node ${./compose-main.cjs} ${./diagram-main.cjs} ${diagramSettings} ${./diagram-worker.js} \
-      ${./diagram-svg.js} ${diagramEngine}/flowchart-elk.js > "$out"
+      ${./diagram-svg.js} ${./diagram-words.js} ${diagramEngine}/flowchart-elk.js > "$out"
   '';
   detachedTitle = ./detached-title.json;
   detachedTitleSettings = builtins.fromJSON (builtins.readFile detachedTitle);

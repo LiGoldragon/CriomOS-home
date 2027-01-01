@@ -19,7 +19,7 @@ function watchOpeners(contents) {
   });
 }
 
-module.exports = (settings, workerFile, drawingFile, engineFile) => {
+module.exports = (settings, workerFile, drawingFile, wordsFile, engineFile) => {
   if (!tracking) {
     tracking = true;
     webContents.getAllWebContents().forEach(watchOpeners);
@@ -97,6 +97,7 @@ module.exports = (settings, workerFile, drawingFile, engineFile) => {
     initScript ??= [
       "(" + readFileSync(workerFile, "utf8") + ")(" + JSON.stringify(settings) +
       ",(" + readFileSync(drawingFile, "utf8") + ")(" + JSON.stringify(settings) + "), () => {",
+      "(" + readFileSync(wordsFile, "utf8") + ")(" + JSON.stringify(settings.cutWords) + ");",
       readFileSync(engineFile, "utf8"),
       ";const engine = globalThis.criomosFlowchartEngine; delete globalThis.criomosFlowchartEngine; return engine; })",
     ].join("\n");

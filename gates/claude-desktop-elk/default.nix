@@ -39,7 +39,8 @@ pkgs.runCommand "claude-desktop-elk"
       ${package.diagramPreload} ${package.diagramMain} "$engine" \
       ${claude + "/compose-preload.cjs"} ${claude + "/compose-main.cjs"} \
       ${claude + "/diagram-loader.js"} ${claude + "/diagram-routine.js"} \
-      ${claude + "/diagram-main.cjs"} ${claude + "/diagram-worker.js"} ${claude + "/diagram-svg.js"}
+      ${claude + "/diagram-main.cjs"} ${claude + "/diagram-worker.js"} ${claude + "/diagram-svg.js"} \
+      ${claude + "/diagram-words.js"}
     cp ${package.diagramEngine}/bundle.json "$out/bundle.json"
 
     for entry in "$desktop"/*; do

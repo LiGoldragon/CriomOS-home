@@ -183,6 +183,38 @@ window.runGate = async ({ gate, settings, fixtures, action }) => {
         cases.every((item) => item.passed) && notice.blankFrames === 0 };
   }
 
+  // A word is whole when one drawn row holds it; a text of several still turns.
+  async function words() {
+    const rows = (svg) => [...svg.querySelectorAll("text > tspan, text:not(:has(tspan))")]
+      .map((row) => row.textContent.replace(/\s+/g, " ").trim()).filter(Boolean);
+    const read = (svg, names) => ({ rows: rows(svg), cut: names.filter((name) =>
+      !rows(svg).some((row) => row.split(" ").some((word) => word.replace(/,$/, "") === name))) });
+    const cases = [];
+    for (const [kind, source, names, turned] of [
+      ["flowchart", fixtures.find(({ name }) => name.startsWith("long-words")).text,
+        ["⟦SendableRequest⟧", "PermaflowConfigurationRequest", "MarkdownFrontMatterDependencies",
+          "RefusedUnknownPermaflow", "flow-nexus-messaging-0.2.0.md"], "is refused with RefusedUnknownPermaflow, and its sender is told"],
+      ["kept native", 'flowchart LR\n a["⟦SendableRequest⟧"] --> b["a text of several words that turns"]\n' +
+        ' click a "https://claude.ai/"', ["⟦SendableRequest⟧"], "a text of several words that turns"],
+      ["state", "stateDiagram-v2\n state \"MarkdownFrontMatterDependenciesOfModule\" as s\n s --> [*]",
+        ["MarkdownFrontMatterDependenciesOfModule"]],
+    ]) for (const mode of gate.modes) for (const width of gate.widths) {
+      body.replaceChildren();
+      color(mode);
+      const card = mount(width, mode, true);
+      card.draw(source, await native(source));
+      body.append(card.host);
+      const item = { kind, mode, width, native: read(card.svg, names) };
+      if (kind === "flowchart" && await until(() => card.elk, gate.chartObservationMs)) item.elk = read(card.svg, names);
+      item.passed = [item.native, ...(kind === "flowchart" ? [item.elk] : [])].every((drawn) =>
+        drawn && !drawn.cut.length && !drawn.rows.includes(turned));
+      cases.push(item);
+    }
+    const cut = [...new Intl.Segmenter().segment("漢字")].length;
+    const letters = [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment("word")].length;
+    return { cases, cut, letters, passed: cut === 2 && letters === 4 && cases.every((item) => item.passed) };
+  }
+
   async function streaming() {
     const width = gate.widths[0], mode = gate.modes[0], dark = gate.modes[1];
     const states = ["First", "Second", "Third", "Final"].map((name) =>
@@ -441,6 +473,7 @@ window.runGate = async ({ gate, settings, fixtures, action }) => {
   const sample = fixtures.find(({ name }) => name === "chart-1.mmd").text;
   if (action === "corpus") return corpus();
   if (["load", "stock-load", "generous-load"].includes(action)) return load();
+  if (action === "words") return words();
   if (action === "limits") return limits();
   if (action === "stopped") return stopped();
   if (action === "link") return links();
