@@ -68,13 +68,14 @@ let
     ++ lib.optional (cfg.hermes != null) cfg.hermes.package
   );
   detection = "${herdrHome}/herdr/agent-detection";
+  additions = lib.mapAttrs (_: file: ./. + "/${file}") declaration.agentDetectionAdditions;
   prepareHerdr = pkgs.writeShellScript "${stem}-prepare-herdr" ''
     set -eu
     ${pkgs.coreutils}/bin/install -d -m0700 ${lib.escapeShellArg detection}
     ${lib.concatMapStringsSep "\n" (name: ''
       ${pkgs.coreutils}/bin/cat \
         ${herdrSource}/src/detect/manifests/${name}.toml \
-        ${flowSource}/runs/${name}.toml > ${lib.escapeShellArg "${detection}/${name}.toml"}
+        ${flowSource}/runs/${name}.toml ${lib.optionalString (additions ? ${name}) "${additions.${name}}"} > ${lib.escapeShellArg "${detection}/${name}.toml"}
     '') declaration.agentDetection}
   '';
   removeSockets = names: "${pkgs.coreutils}/bin/rm -f -- ${lib.escapeShellArgs names}";
