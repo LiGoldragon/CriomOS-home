@@ -1769,17 +1769,17 @@
         "base": "base_9"
       },
       "locked": {
-        "lastModified": 1798239164,
-        "narHash": "sha256-FRT3RuJIUvoRfcZDiT+8XG5dV+UvcVghzRJoSSZ7tEo=",
+        "lastModified": 1798793262,
+        "narHash": "sha256-v6cEU8C0CHcSPl44PXf6/QE3Vo538B6jgM9IYF2ctp4=",
         "owner": "LiGoldragon",
         "repo": "energy-nexus",
-        "rev": "416befc86269bb9f7b2407a64fd89caf25913697",
+        "rev": "5b1c2b82cab7659350f931be792bd92d7f3b1e9a",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "energy-nexus",
-        "rev": "416befc86269bb9f7b2407a64fd89caf25913697",
+        "rev": "5b1c2b82cab7659350f931be792bd92d7f3b1e9a",
         "type": "github"
       }
     },
