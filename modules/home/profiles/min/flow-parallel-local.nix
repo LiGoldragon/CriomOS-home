@@ -1,14 +1,8 @@
-# Select the candidate beside the existing AgentStack.
+# The running place remains where its open sessions and links were made.
 { config, lib, ... }:
 let
   declaration = builtins.fromJSON (builtins.readFile ./flow-parallel.json);
   place = declaration.agentStackPlace;
-  stock = (builtins.fromJSON (builtins.readFile ./flow-agent-stack.json)).clients.ordinary;
-  interactive = declaration.interactiveClient;
-  selection = lib.escapeShellArg "${config.xdg.stateHome}/${place.name}/${interactive.selectionFile}";
-  clientAlias =
-    name: executable:
-    lib.escapeShellArg "${name}=${lib.escapeShellArg "${config.home.homeDirectory}/.local/bin/${executable}"}";
 in
 {
   config = lib.mkIf config.criomosHome.flowAgentStack.enable {
@@ -19,11 +13,11 @@ in
         _: directory: "${config.home.homeDirectory}/${directory}"
       ) place.contextDirectories;
     };
+    # Before the ordinary link changes, keep interactive flow
+    # on the same place that his already running shells use.
     programs.zsh.initContent = lib.mkAfter ''
-      if [[ -o interactive && -z ''${FLOW_ID-} && -z ''${FLOW_SOCKET-} && -z ''${FLOW_CODEX_BINDING-} &&
-            -r ${selection} && "$(<${selection})" == ${lib.escapeShellArg interactive.candidateSelection} ]]; then
-        alias -- ${clientAlias interactive.candidateAlias "flow-${place.name}"}
-        alias -- ${clientAlias interactive.stockAlias stock}
+      if [[ -o interactive && -z ''${FLOW_ID-} && -z ''${FLOW_SOCKET-} && -z ''${FLOW_CODEX_BINDING-} ]]; then
+        alias -- ${lib.escapeShellArg "flow=${config.home.homeDirectory}/.local/bin/flow-${place.name}"}
       fi
     '';
   };

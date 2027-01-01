@@ -82,8 +82,6 @@ in
     xdg.configFile."nexus/flow.datom".text = ''
       { ${cfg.place} }
     '';
-    home.file.".local/bin/flow-${cfg.place}".source = "${package}/bin/flow";
-    home.file.".local/bin/flow-meta-${cfg.place}".source = "${package}/bin/flow-meta";
 
     systemd.user.services."flow-nexus-${cfg.place}" = {
       Unit = {
@@ -113,7 +111,7 @@ in
         Restart = "on-failure";
         RestartSec = "2s";
       };
-      Install.WantedBy = [ "default.target" ];
+      # No login edge to this pair. Its separate graphical server keeps its shell.
     };
 
     # Started with the graphical session, whose environment its panes' shells

@@ -23,6 +23,8 @@ in
     (profile + "/context-skills.nix")
     (profile + "/flow-current.nix")
     (profile + "/flow-agent-stack.nix")
+    (profile + "/flow-parallel.nix")
+    (profile + "/flow-parallel-local.nix")
     ../../modules/home/core-packages.nix
     {
       options.criomosHome = {
@@ -57,6 +59,7 @@ in
         };
         criomosHome.flow0670.compatibilityHerdrPackage = pkgs.coreutils;
         criomosHome.herdr.package = pkgs.writeShellScriptBin "herdr" "exit 0";
+        criomosHome.parallelFlow.herdrPackage = pkgs.writeShellScriptBin "herdr" "exit 0";
       };
     }
   ]

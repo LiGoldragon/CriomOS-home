@@ -13,6 +13,7 @@
     "after": ["niri.service"]
   },
   "matrixFile": "flow.sema",
+  "watchAddress": "{ Direction System }",
   "clients": {
     "ordinary": "flow",
     "meta": "flow-meta"

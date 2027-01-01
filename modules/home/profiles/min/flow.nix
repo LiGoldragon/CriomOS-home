@@ -10,10 +10,9 @@ let
   cfg = config.criomosHome.flow;
   system = pkgs.stdenv.hostPlatform.system;
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
-  flowThreadsPython = pkgs.python3.withPackages (packages: [ packages.websockets ]);
   flowThreads = pkgs.writeShellScriptBin "flow-threads" ''
     unset PYTHONPATH
-    exec ${flowThreadsPython}/bin/python3 -s ${../../../../lib/flow-threads.py} "$@"
+    exec ${pkgs.python3}/bin/python3 -I ${../../../../lib/flow-threads.py} ${config.criomosHome.parallelFlow.clients}/bin "$@"
   '';
   claudeAgentDescription = ../../../../lib/claude-flow-agent-description;
   installClaudeAgentDescription = pkgs.writeShellApplication {

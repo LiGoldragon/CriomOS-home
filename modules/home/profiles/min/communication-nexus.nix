@@ -15,11 +15,10 @@ let
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   package = inputs.communication-nexus.packages.${pkgs.stdenv.hostPlatform.system}.default;
   state = "%S/nexus/${cut.place}";
-  oldFlowPlace = (builtins.fromJSON (builtins.readFile ./flow-agent-stack.json)).place;
-  mainFlow = lib.optional config.criomosHome.flowAgentStack.enable
-    "flow-nexus-${lib.removePrefix "v" oldFlowPlace}.service";
-  referenceFlows = mainFlow ++ lib.optional (config.criomosHome.flowNexus.enable or false)
-    "flow-nexus-${config.criomosHome.flowNexus.place}.service";
+  flow = config.criomosHome.parallelFlow;
+  # Keep the route at the active place. Neither former server should be
+  # pulled back in when Communication starts on its own.
+  referenceFlows = lib.optional (flow.enable or false) "${flow.name}-nexus.service";
   rootStorePaths = lib.escapeShellArgs [
     (import ../../../../lib/matrix-store-roots.nix { inherit lib pkgs; })
     "${state}/communication.store-roots"
@@ -108,9 +107,9 @@ in
     systemd.user.services = {
       ${translator} = start translator [ "translator" "translator-meta" "tuning" ];
       ${cfg.unit} = lib.recursiveUpdate (start cfg.unit [ "nexus" "nexus-meta" ]) {
-        Unit.After = [ places.unit "${translator}.service" ] ++ mainFlow;
+        Unit.After = [ places.unit "${translator}.service" ] ++ referenceFlows;
         Unit.Requires = [ "${translator}.service" ];
-        Unit.Wants = mainFlow;
+        Unit.Wants = referenceFlows;
         Service.ExecStartPre = [
           (start cfg.unit [ "nexus" "nexus-meta" ]).Service.ExecStartPre
           rootStorePaths

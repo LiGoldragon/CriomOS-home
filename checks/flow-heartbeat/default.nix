@@ -26,7 +26,7 @@ let
   settings = builtins.fromJSON (
     plain enabled.xdg.configFile."flow-outside-watcher/config.json".text
   );
-  stackClient = "${enabled.criomosHome.flowAgentStack.clientDirectory}/${enabled.criomosHome.flowCurrent.flow}";
+  stackClient = "${enabled.criomosHome.parallelFlow.clients}/bin/${enabled.criomosHome.flowCurrent.flow}";
 
   checks = [
     {
@@ -69,7 +69,7 @@ let
     {
       ok =
         settings.systemd.onCalendar == "*-*-* *:19,39,59:00"
-        && settings.helper.env.WATCHER_HERDR_BIN == plain "${enabled.criomosHome.herdr.package}/bin/herdr"
+        && settings.helper.env.WATCHER_HERDR_BIN == plain "${enabled.criomosHome.parallelFlow.clients}/bin/herdr"
         && !(settings.helper.env ? WATCHER_XDG_CONFIG_HOME)
         && !(settings.helper.env ? WATCHER_HERDR_SESSION)
         && hasPrefix "/nix/store/" settings.helper.path
@@ -77,6 +77,9 @@ let
         && !(settings ? operatorBeat)
         && !(settings.commands ? journalctl)
         && !(settings.panes ? operatorTitle)
+        && settings.flow.probe == "MetaflowsWithIds"
+        && settings.flow.okPrefix == "ListedWithIds."
+        && settings.panes.directionTitle == "{ Direction System }"
         && settings.commands.flow == plain stackClient
         && hasInfix stackClient settings.outside.prompt
         && hasInfix stackClient settings.outside.testPrompt;
@@ -96,7 +99,7 @@ if failures != [ ] then
   throw (lib.concatMapStringsSep "\n" (check: check.msg) failures)
 else
   pkgs.runCommand "flow-heartbeat" { } ''
-    grep -F -- 'exec /home/fixture/alternate-state/nexus/main/current/bin/flow "$@"' ${stackClient}
+    grep -F -- '/flow/translator' ${stackClient}
     test -f ${../../modules/home/profiles/min/flow-heartbeat/watcher.py}
     test -x ${../../modules/home/profiles/min/flow-heartbeat/herdr-watch}
     ${pkgs.python3}/bin/python3 -B ${./next_route.py} \

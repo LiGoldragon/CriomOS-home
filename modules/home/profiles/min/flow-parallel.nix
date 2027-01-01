@@ -95,6 +95,11 @@ in
   imports = [ ./flow-parallel-place.nix ];
 
   options.criomosHome.parallelFlow = {
+    clients = mkOption {
+      type = types.package;
+      readOnly = true;
+      description = "The two matched clients and the Herdr client of this running place.";
+    };
     enable = lib.mkEnableOption "a separately declared Flow place";
     name = mkOption {
       type = types.strMatching "[a-z][a-z0-9-]*";
@@ -158,6 +163,12 @@ in
   };
 
   config = mkIf cfg.enable {
+    criomosHome.parallelFlow.clients = pkgs.runCommand "flow-clients-${stem}" { } ''
+      mkdir -p "$out/bin"
+      ln -s ${flowClient "flow" "translator"} "$out/bin/flow"
+      ln -s ${flowClient "flow-meta" "translator-meta"} "$out/bin/flow-meta"
+      ln -s ${herdrClient} "$out/bin/herdr"
+    '';
     home.file = {
       ".local/bin/flow-${stem}".source = flowClient "flow" "translator";
       ".local/bin/flow-meta-${stem}".source = flowClient "flow-meta" "translator-meta";

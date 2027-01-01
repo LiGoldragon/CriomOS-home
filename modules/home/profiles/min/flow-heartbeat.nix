@@ -26,8 +26,10 @@ let
   '';
   configFileName = "flow-outside-watcher/config.json";
 
-  flowClient = "${stack.clientDirectory}/${config.criomosHome.flowCurrent.flow}";
-  flowMetaClient = "${stack.clientDirectory}/${config.criomosHome.flowCurrent.flowMeta}";
+  # The watcher must reach its own place even before the ordinary client cut.
+  flowClient = "${place.clients}/bin/${config.criomosHome.flowCurrent.flow}";
+  place = config.criomosHome.parallelFlow;
+  direction = (builtins.fromJSON (builtins.readFile ./flow-agent-stack.json)).watchAddress;
 
   unitNames = [
     "field-operator-heartbeat.service"
@@ -36,7 +38,7 @@ let
     "flow-outside-watcher.timer"
   ];
 
-  # The settings the outside watcher read from its hand-made config.json.
+  # Keep the probe and its only escalation on one declared place.
   defaultSettings = {
     paths = {
       state = "${home}/.local/state/flow-outside-watcher/state.json";
@@ -52,15 +54,15 @@ let
       commandTimeoutSeconds = 20;
     };
     flow = {
-      probe = "Current.{ Psyche direction Opus }";
-      okPrefix = "Current.";
+      probe = "MetaflowsWithIds";
+      okPrefix = "ListedWithIds.";
       timeoutSeconds = 20;
     };
     panes = {
-      directionTitle = "{ Psyche direction Opus";
+      directionTitle = direction;
     };
     messages = {
-      directionPrompt = "This is the outside watcher of the Flow Nexus. Flow has not answered its Current probe. Please look at it.";
+      directionPrompt = "This is the outside watcher of the Flow Nexus. Flow has not answered its directory probe. Please look at it.";
     };
     outside = {
       model = "haiku";
@@ -70,10 +72,8 @@ let
         "Bash(${helperName} agent list*)"
         "Bash(${helperName} agent read*)"
         "Bash(${helperName} agent prompt*)"
-        "Bash(${flowClient} 'Current.*)"
-        "Bash(${flowClient} 'Queues')"
-        "Bash(${flowMetaClient} 'Inspect.*)"
-        "Bash(${flowMetaClient} 'DebugDelivery.*)"
+        "Bash(${flowClient} 'Read.*)"
+        "Bash(${flowClient} 'MetaflowsWithIds')"
         "Read"
       ];
       prompt = ''
@@ -81,15 +81,15 @@ let
 
         The failure that woke you: {failure}
         What to do:
-        1. Read Flow's state: run ${flowClient} 'Current.{ Psyche direction Opus }' and ${flowClient} 'Queues'.
+        1. Read Flow's state: run ${flowClient} 'Read.${direction}' and ${flowClient} 'MetaflowsWithIds'.
         2. Find Direction's pane by the title containing '{direction_title}': run {helper} agent list, then {helper} agent read <pane>. Never use a remembered id.
         3. If Direction needs to know the probe failed, send that pane at most one {helper} agent prompt <pane> "<text>", saying that you are the outside watcher's helper, bound to no flow.
         4. Never stop, close, kill or restart anything. Use no command but the allowed ones.
         5. End with a one-paragraph report of what you saw and did.'';
-      testPrompt = "Read only. Run {helper} agent list and ${flowClient} 'Current.{ Psyche direction Opus }'. Prompt nobody. Report in exactly two lines: line one what agent list showed (pane count and statuses), line two what Current answered.";
+      testPrompt = "Read only. Run {helper} agent list and ${flowClient} 'Read.${direction}'. Prompt nobody. Report in exactly two lines: line one what agent list showed (pane count and statuses), line two what Flow answered.";
       testAllowedTools = [
         "Bash(${helperName} agent list*)"
-        "Bash(${flowClient} 'Current.*)"
+        "Bash(${flowClient} 'Read.*)"
       ];
       testMaxTurns = 8;
       removeEnvPrefixes = [
@@ -112,7 +112,7 @@ let
     helper = {
       path = "${helperBin}/bin/${helperName}";
       env = {
-        WATCHER_HERDR_BIN = "${config.criomosHome.herdr.package}/bin/herdr";
+        WATCHER_HERDR_BIN = "${place.clients}/bin/herdr";
       };
     };
     # Read by `watcher.py install` only; the units below are declared by Home.

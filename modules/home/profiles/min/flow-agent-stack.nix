@@ -197,9 +197,10 @@ in
           place
         ];
       };
-      Install.WantedBy = [ "default.target" ];
+      # Declared but not pulled in at login during the observation period.
     };
 
+    # The operator hands the stable link over after both old processes stop.
     criomosHome.flowCurrent = {
       directory = cfg.clientDirectory;
       flow = data.clients.ordinary;
@@ -267,8 +268,12 @@ in
               errorEcho "AgentStack: current is not a symbolic link."
               exit 1
             fi
-            if [[ ! -L $current || $(readlink -- "$current") != ${q "${runtime}"} ]]; then
-              ${core}/ln -s -- ${q "${runtime}"} "$stage/current"
+            # Never overwrite a live route during this first activation.
+            # The final sweep still speaks the old protocol. After the two
+            # stops the operator replaces this link atomically. A fresh
+            # state with no link starts on the only place with a login edge.
+            if [[ ! -L $current ]]; then
+              ${core}/ln -s -- ${q (toString config.criomosHome.parallelFlow.clients)} "$stage/current"
               ${core}/mv -T -- "$stage/current" "$current"
             fi
 

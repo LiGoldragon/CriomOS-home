@@ -105,7 +105,10 @@ assert !(matching "${state}/${data.place}/${data.storeBackup.directory}" stack.c
 assert stack.xdg.configFile.${backupTmpfiles}.text == "d ${expectedBackups} 0700 - - -\n";
 assert lib.hasInfix (lib.escapeShellArg expectedBackups) stack.home.activation.flowAgentStackBindings.data;
 assert (svc.Unit.X-SwitchMethod or null) == "keep-old";
-assert svc.Install.WantedBy == [ "default.target" ];
+assert (svc.Install.WantedBy or []) == [];
+assert lib.hasInfix "if [[ ! -L $current ]]; then" stack.home.activation.flowAgentStackBindings.data;
+assert lib.hasInfix (plain (toString stack.criomosHome.parallelFlow.clients)) stack.home.activation.flowAgentStackBindings.data;
+assert !(lib.hasInfix "flow-old" (stack.programs.zsh.initContent or ""));
 assert stack.xdg.configFile."nexus/${data.clientSelector}".text == "{ ${data.place} }\n";
 assert
   svc.Unit.Wants == [ "${curriculum.unit}.service" ];
