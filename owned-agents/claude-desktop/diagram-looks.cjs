@@ -7,13 +7,30 @@ const path = require("node:path");
 // From the looks to the one stylesheet. It sets paint alone, so no text is
 // measured anew and nothing in a drawing can move.
 function stylesheet(settings, source) {
-  const { looks: spec, modes } = settings;
+  const { looks: spec, marks, modes } = settings;
   const looks = JSON.parse(source);
   const plain = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
   if (!plain(looks)) throw Error("the file is not an object of classes");
   const className = new RegExp(spec.className), names = Object.keys(modes);
   const variables = Object.fromEntries(names.map((mode) => [mode, []]));
-  const rules = [];
+  // What is not the same in each mode is set by a variable of the mode.
+  const byMode = (variable, values) => {
+    for (const mode of names) variables[mode].push(variable + ":" + values[mode]);
+    return "var(" + variable + ")";
+  };
+  let fixed = 0;
+  const given = (value) => plain(value) ? byMode("--criomos-fixed-" + ++fixed, value) : value;
+  // The browser sets a rule aside for every element whose own name it does not
+  // bear, but tries one that ends in a choice of names on each element of the page.
+  const spread = (selector) => {
+    const [, before, choice] = /^(.*):is\(([^()]*)\)$/.exec(selector) ?? [];
+    return choice ? choice.split(",").map((one) => before + one.trim()) : [selector];
+  };
+  // A part without a name is that part in any look.
+  const place = (selector, name) => selector.replace(/\{(\w+)\}/g, (_all, part) => part === "class" ? "g." + name :
+    "[" + marks.attribute + part + (name === undefined ? "" : '~="' + name + '"') + "]");
+  const rules = spec.always.map(([part, sets, value]) =>
+    spec.chart + " " + place(part) + "{" + sets + ":" + given(value) + "!important}");
   for (const [name, look] of Object.entries(looks)) {
     if (!className.test(name)) throw Error(name + ": not a class name");
     if (spec.reserved.includes(name)) throw Error(name + ": Mermaid's own name");
@@ -21,16 +38,15 @@ function stylesheet(settings, source) {
     for (const [property, value] of Object.entries(look)) {
       const paint = Object.hasOwn(spec.paint, property) && spec.paint[property];
       if (!paint) throw Error(name + ": " + property + " is not one of " + Object.keys(spec.paint).join(", "));
-      const variable = "--criomos-look-" + name + "-" + property;
-      for (const mode of names) {
-        const given = plain(value) ? value[mode] : value;
-        if (typeof given !== "string" || !new RegExp(paint.value).test(given)) {
-          throw Error(name + ": " + property + ", " + mode + ": " + JSON.stringify(given ?? null) + " cannot be used");
-        }
-        variables[mode].push(variable + ":" + given);
+      const values = Object.fromEntries(names.map((mode) => [mode, plain(value) ? value[mode] : value]));
+      for (const mode of names) if (typeof values[mode] !== "string" || !new RegExp(paint.value).test(values[mode])) {
+        throw Error(name + ": " + property + ", " + mode + ": " + JSON.stringify(values[mode] ?? null) + " cannot be used");
       }
-      rules.push(spec.parts[paint.part].map((part) => spec.chart + " g." + name + " " + part + (paint.unless ?? ""))
-        .join(",") + "{" + paint.sets + ":var(" + variable + ")!important}");
+      const shown = byMode("--criomos-look-" + name + "-" + property, values);
+      for (const [part, sets, unless = "", value = shown] of paint.sets) {
+        rules.push(spec.parts[part].flatMap(spread).map((one) => spec.chart + " " + place(one, name) + unless).join(",") +
+          "{" + sets + ":" + given(value) + "!important}");
+      }
     }
   }
   // The nearest mode counts: that of the chart, or, where Claude shows a copy of

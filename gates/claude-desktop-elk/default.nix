@@ -42,7 +42,7 @@ pkgs.runCommand "claude-desktop-elk"
       ${claude + "/diagram-main.cjs"} ${claude + "/diagram-worker.js"} ${claude + "/diagram-svg.js"} \
       ${claude + "/diagram-words.js"} \
       ${claude + "/diagram-looks.cjs"} ${claude + "/diagram-looks.json"} \
-      ${claude + "/diagram-links.js"}
+      ${claude + "/diagram-links.js"} ${claude + "/diagram-marks.js"}
     cp ${package.diagramEngine}/bundle.json "$out/bundle.json"
 
     for entry in "$desktop"/*; do
@@ -86,6 +86,7 @@ pkgs.runCommand "claude-desktop-elk"
       ELK_MAIN=${package.diagramMain} \
       ELK_SETTINGS=${package.diagramSettings} \
       ELK_FIXTURES=${./fixtures} \
+      ELK_MARKS=${./marks.json} \
       ELK_NATIVE_MERMAID="$gate_dir/package/dist/mermaid.min.js" \
       ELK_PAGE=${./page.js} \
       ELK_FRAME=${./frame.js} \

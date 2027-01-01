@@ -1,4 +1,4 @@
-window.runGate = async ({ gate, settings, fixtures, action, looks }) => {
+window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
   const body = document.body;
   body.style.cssText = "margin:12px;font-family:Arial,sans-serif";
   const waitFrame = () => new Promise(requestAnimationFrame);
@@ -254,7 +254,7 @@ window.runGate = async ({ gate, settings, fixtures, action, looks }) => {
       cards.push({ kind, mode, card, drawn });
     }
     const paint = (svg, name) => {
-      const g = svg.querySelector("g." + name);
+      const g = svg.querySelector("g.node." + name);
       if (!g) return null;
       // Some kinds paint the ground and the border as two outlines.
       const outlines = [...g.querySelectorAll(":scope > rect, :scope > path, :scope > circle, :scope > polygon, " +
@@ -285,6 +285,51 @@ window.runGate = async ({ gate, settings, fixtures, action, looks }) => {
       return shown;
     });
     return { passed: cards.every(({ drawn }) => drawn), count: cards.length };
+  }
+
+  // A class by name in every kind: how many shapes and lines take its look, and
+  // the words of the shapes that did.
+  async function marked() {
+    const shown = {};
+    const rgb = (hex) => { const probe = new Option().style; probe.color = hex; return probe.color; };
+    for (const mode of gate.modes) for (const [kind, source] of Object.entries(marks)) {
+      color(mode);
+      const card = mount(gate.widths[1], mode, true);
+      card.draw(source, await native(source));
+      body.append(card.host);
+      card.host.scrollIntoView({ block: "center" });
+      const ours = source.startsWith("flowchart") && !source.includes("%%{");
+      const count = () => {
+        const shapes = [...card.svg.querySelectorAll("rect, path, circle, ellipse, polygon, line, stop")]
+          .filter((e) => !e.closest("defs, marker, clipPath"));
+        const having = (part, value) => shapes.filter((e) => getComputedStyle(e)[part] === rgb(value)).length;
+        const ends = [...card.svg.querySelectorAll("marker *")].filter((e) => [getComputedStyle(e).fill, getComputedStyle(e).stroke]
+          .includes(rgb(looks.effect.line[mode]))).length;
+        return [having("fill", looks.subject.fill[mode]), having("stroke", looks.effect.line[mode]), ends,
+          [...card.svg.querySelectorAll("text")].filter((e) => getComputedStyle(e).fill === rgb(looks.subject.color[mode])).length > 0];
+      };
+      if (ours) await until(() => card.elk, gate.chartObservationMs);
+      const empty = JSON.stringify(gate.marks[kind]) === "[0,0,0]";
+      if (empty) await wait(gate.looksObservationMs);
+      else await until(() => count()[0] + count()[1] > 0, gate.chartObservationMs);
+      await wait(20);
+      (shown[kind] ??= []).push(count().slice(0, 3));
+      card.host.remove();
+    }
+    // A line without words has a length of its own, and the cross of a thick line is the larger.
+    color(gate.modes[0]);
+    const source = "flowchart LR\n a[one] -.-> b[two]\n b ==x c[three]\n c --x d[four]";
+    const card = mount(gate.widths[0], gate.modes[0], true);
+    card.draw(source, await native(source));
+    body.append(card.host);
+    card.host.scrollIntoView({ block: "center" });
+    await until(() => card.elk, gate.chartObservationMs);
+    const lines = [...card.svg.querySelectorAll("path[data-id]")];
+    const length = lines[0].getTotalLength();
+    const size = (line) => Number(card.svg.querySelector("#" + CSS.escape(/#(.*?)\)/.exec(line.getAttribute("marker-end"))[1])).getAttribute("markerWidth"));
+    const crosses = [size(lines[1]), size(lines[2])];
+    const wrong = Object.keys(marks).filter((kind) => shown[kind].some((one) => JSON.stringify(one) !== JSON.stringify(gate.marks[kind])));
+    return { shown, wrong, length, crosses, passed: !wrong.length && length >= gate.leastLinePx && crosses[0] > crosses[1] };
   }
 
   async function streaming() {
@@ -647,6 +692,7 @@ window.runGate = async ({ gate, settings, fixtures, action, looks }) => {
   if (["load", "stock-load", "generous-load"].includes(action)) return load();
   if (action === "words") return words();
   if (action === "looks") return classes();
+  if (action === "marks") return marked();
   if (action === "limits") return limits();
   if (action === "stopped") return stopped();
   if (action === "link") return links();

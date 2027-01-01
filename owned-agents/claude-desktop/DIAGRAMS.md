@@ -48,18 +48,51 @@ The looks stand outside the build, in the user's own file
 of a change by the file system; the charts already on the screen take the new look.
 When the file is missing as the app starts, it is made from the
 [first looks](diagram-looks.json). A look sets `fill`, `stroke`, `stroke-width`,
-`stroke-dasharray` and `color`, the last being that of the words; each value is one
+`stroke-dasharray`, `color`, which is that of the words, and `line`, the colour that
+a line takes with its end; each value is one
 text, or one for `light` and one for `dark`. Nothing else may stand there, for
 anything else would move the words. Of two classes on one box, the later in the
 file wins where both set the same thing. A file that cannot be read leaves the
 last good looks, also at the next start, and why it was refused stands beside it in
 `looks.refused.txt`.
 
-The looks reach a box in flowcharts, mindmaps, state, class, entity, block and
-requirement charts, whoever drew them, and stand above a `classDef` or `style` of
-the same box. They hold in the expanded view too, though not in an image copied from
-it. Mermaid puts no class on an arrow, nor on anything in the other
-kinds. A chart whose boxes bear no such class is not touched.
+In flowcharts, mindmaps, state, class, entity, block and requirement charts a class is
+given as Mermaid has it. It is given in every kind of chart by a line that Mermaid
+reads as a comment, so that the chart stays whole where this script is not:
+
+```mermaid
+sequenceDiagram
+  participant A as an asker
+  participant B as the one asked
+  A->>B: a question
+  B-->>A: an answer
+  %% class A subject
+  %% class "a question" effect
+  %% class #2 effect
+```
+
+What is named is a name in the chart, or its words in quotes, or, for a line, its
+number, the first being `#1`; several stand with commas between them, and several
+classes after one another. In a flowchart a line also bears a name of its own, as
+`l1` in `a l1@--> b`, and then `class l1 effect` serves without the comment. A name that
+is not in the chart is passed over.
+
+[The marks](diagram-marks.js) find the parts in the finished drawing and tell them
+apart by attributes, which the one stylesheet then reaches, also in the expanded view.
+`marks` in the settings says for each kind where its boxes, lines and words stand;
+a kind not named there, as the event model, takes no class. Where Claude's Mermaid
+comes to draw a kind another way, that kind is plain and nothing else changes. Of a
+line the look sets the colour; whether it is solid, dotted or thick stays its own, and
+a thin one is drawn wide enough for its colour to show. A frame, a column and a field
+of a chart take the colour faintly and its border in full, since what stands in them
+has words of its own. Words that stand on no box, as in a tree, are given one.
+
+The looks stand above a `classDef` or `style` of the same box. They are not in an image
+copied from the expanded view. What bears no class is not touched.
+
+In a flowchart of ours a line without words is as long as one with the smallest word,
+so that a dotted one shows its dots, and the cross of a thick line is larger than that
+of a thin one. `lines` in the settings holds both.
 
 A box opens what its `click` line names:
 
@@ -91,7 +124,7 @@ written in `~/.config/claude-diagrams/links.txt`, with the time and this version
 Where words stand on a line, the line is cut out. A drawing that would lose an
 outline to a limit is left to Claude.
 
-The [diagram settings 0.6.2](diagram-settings.json) hold the light/dark theme,
+The [diagram settings 0.7.0](diagram-settings.json) hold the light/dark theme,
 the quiet interval and deadline, eligible chart kinds, and limits on characters,
 nodes, edges and the returned drawing. Other diagrams, charts with
 chart-level configuration, and over-limit charts stay native.

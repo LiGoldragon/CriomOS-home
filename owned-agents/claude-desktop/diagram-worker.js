@@ -4,6 +4,8 @@
   policy.content = settings.workerCsp;
   document.head.append(policy);
   globalThis[settings.words.whileDrawing] = true;
+  // A line without words is laid as long as one whose words are this small.
+  globalThis[settings.lines.least] = settings.lines.bare;
   const engine = loadEngine();
   let violations = 0;
   document.addEventListener("securitypolicyviolation", () => { violations++; });
@@ -12,6 +14,23 @@
     ...settings.config,
     themeVariables: { ...settings.modes[mode].themeVariables, fontFamily: settings.config.fontFamily },
   });
+  // A cross is drawn for a thin line. On a thick one it gets a larger one.
+  function clearCrosses(svg) {
+    const { thick, ends, cross, grown } = settings.lines;
+    for (const line of svg.querySelectorAll(thick)) for (const end of ends) {
+      const id = /#([^"')]+)["']?\)$/.exec(line.getAttribute(end) ?? "")?.[1];
+      const marker = id && svg.querySelector("#" + CSS.escape(id));
+      if (!marker?.classList.contains(cross)) continue;
+      const large = id + "-thick";
+      if (!svg.querySelector("#" + CSS.escape(large))) {
+        const own = marker.cloneNode(true);
+        own.id = large;
+        for (const size of ["markerWidth", "markerHeight"]) own.setAttribute(size, grown * own.getAttribute(size));
+        marker.after(own);
+      }
+      line.setAttribute(end, "url(#" + large + ")");
+    }
+  }
   globalThis.criomosLayout = async ({ source, mode, id }) => {
     const before = violations;
     const staging = document.createElement("div");
@@ -30,6 +49,7 @@
       if (next.localName !== "svg") return { kind: "drawing differs" };
       const mounted = document.importNode(next, true);
       staging.replaceChildren(mounted);
+      clearCrosses(mounted);
       const value = drawing.encode(mounted, id);
       if (new TextEncoder().encode(JSON.stringify(value)).length > settings.maxOutputBytes) return { kind: "size" };
       // Policy violation events are delivered asynchronously.
