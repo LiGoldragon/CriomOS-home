@@ -1,5 +1,5 @@
 {
-  "version": "0.6.1",
+  "version": "0.6.2",
   "preload": ".vite/build/mainView.js",
   "origins": [
     "https://claude.ai"
@@ -50,12 +50,18 @@
     "bridge": "criomosOpenFile",
     "ticket": "data-criomos-elk-file",
     "file": "data-criomos-file",
+    "drawing": "data-criomos-drawing",
+    "drawingName": "^[0-9a-f-]{36}$",
+    "stillPx": 4,
+    "kept": 500,
     "web": "^https?://[^\\s<>\"]+$",
     "path": "^(?![A-Za-z][A-Za-z0-9+.-]*:)(?!//)[^\\s\\\\<>\"?#]+$",
     "opener": "fileOpener",
     "resolver": "filePathResolver",
     "shortener": "toFileMentionPath",
-    "windows": "criomosChatWindows",
+    "dialog": "[role=\"dialog\"]",
+    "closeKey": "Escape",
+    "shared": "criomosChatLinks",
     "channel": "criomos:flowchart-links",
     "trace": "claude-diagrams/links.txt",
     "saidLength": 1000,

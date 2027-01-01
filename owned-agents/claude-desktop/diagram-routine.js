@@ -34,14 +34,17 @@
   }
   const sourceOf = (host) => ask(host, settings.sourceTicket, (ticket) => globalThis[settings.bridge](ticket));
 
+  const reach = (host, drawing, file, open) => ask(host, settings.links.ticket,
+    (ticket) => globalThis[settings.links.bridge](ticket, drawing, file, open));
+
   // A box that opens something says so by its words; one that could open
   // nothing from here stays a plain box.
   async function join(host, svg, mode) {
-    const { links } = settings;
+    const { links } = settings, name = crypto.randomUUID();
+    svg.setAttribute(links.drawing, name);
     for (const link of [...svg.querySelectorAll("a")]) {
       const file = link.getAttribute(links.file);
-      const reach = (open) => ask(host, links.ticket, (ticket) => globalThis[links.bridge](ticket, file, open));
-      if (!link.hasAttribute("href") && (file === null || await reach(false) !== true)) {
+      if (!link.hasAttribute("href") && (file === null || await reach(host, name, file, false) !== true)) {
         // The engine has given the link the place of the box.
         const plain = document.createElementNS(svg.namespaceURI, "g");
         for (const { name, value } of link.attributes) if (name !== links.file) plain.setAttribute(name, value);
@@ -62,14 +65,41 @@
       }
       link.setAttribute("role", "link");
       link.setAttribute("tabindex", "0");
-      const press = (event) => {
-        if (!event.isTrusted || (event.type === "keydown" && event.key !== "Enter")) return;
-        event.preventDefault();
-        reach(true).catch(() => report("file unavailable"));
-      };
-      link.addEventListener("click", press);
-      link.addEventListener("keydown", press);
     }
+  }
+
+  // A press is heard by the document, so that a copy of a drawing, as Claude's
+  // expanded view shows one, is pressed as the drawing is.
+  function listen() {
+    const { links } = settings;
+    const drawingOf = (link) => link.closest("svg[" + links.drawing + "]");
+    const linkOf = (event) => event.composedPath().find((part) => part.localName === "a" && drawingOf(part));
+    const open = (event, link) => {
+      if (!link.hasAttribute(links.file)) return;
+      event.preventDefault();
+      reach(link.getRootNode().host, drawingOf(link).getAttribute(links.drawing), link.getAttribute(links.file), true)
+        .catch(() => report("file unavailable"));
+    };
+    let down = null;
+    document.addEventListener("pointerdown", (event) => {
+      down = event.isTrusted ? { link: linkOf(event), x: event.clientX, y: event.clientY } : null;
+    }, true);
+    document.addEventListener("click", (event) => {
+      if (!event.isTrusted) return;
+      const from = down, link = linkOf(event);
+      down = null;
+      if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > links.stillPx) return;
+      if (link) return open(event, link);
+      // A view that can be dragged takes the press to itself.
+      const taken = from?.link;
+      if (!taken?.isConnected || !event.target.contains(taken.getRootNode().host)) return;
+      if (taken.hasAttribute("href")) taken.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true }));
+      else open(event, taken);
+    }, true);
+    document.addEventListener("keydown", (event) => {
+      const link = event.isTrusted && event.key === "Enter" && linkOf(event);
+      if (link) open(event, link);
+    }, true);
   }
 
   function identity(svg) {
@@ -202,6 +232,7 @@
     }
   }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: [settings.modeAttribute] });
   document.addEventListener("visibilitychange", () => wake());
+  listen();
   document.querySelectorAll(settings.hostSelector).forEach(observe);
   return true;
 }

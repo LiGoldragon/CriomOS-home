@@ -63,11 +63,12 @@
       return webFrame.executeJavaScript("(" + readChart.toString() + ")(" +
         args.map((arg) => JSON.stringify(arg)).join(",") + ")");
     });
-    const path = new RegExp(settings.links.path);
-    contextBridge.exposeInIsolatedWorld(settings.world, settings.links.bridge, (ticket, file, open) => {
-      if (typeof ticket !== "string" || !/^[0-9]+$/.test(ticket) || typeof file !== "string" || !path.test(file)) return false;
+    const path = new RegExp(settings.links.path), drawingName = new RegExp(settings.links.drawingName);
+    contextBridge.exposeInIsolatedWorld(settings.world, settings.links.bridge, (ticket, drawing, file, open) => {
+      if (typeof ticket !== "string" || !/^[0-9]+$/.test(ticket) || typeof file !== "string" || !path.test(file) ||
+          typeof drawing !== "string" || !drawingName.test(drawing)) return false;
       return webFrame.executeJavaScript("(" + fileLinks.toString() + ")(" + JSON.stringify(settings) + "," +
-        JSON.stringify({ ticket, file, open: open === true }) + ")").then((answer) => {
+        JSON.stringify({ ticket, drawing, file, open: open === true }) + ")").then((answer) => {
         tell("chart: " + file + " " + answer.said);
         return answer.opens;
       }, (error) => {

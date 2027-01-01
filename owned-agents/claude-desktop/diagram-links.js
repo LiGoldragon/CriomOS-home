@@ -1,6 +1,7 @@
 // Runs in the page world, where Claude's own React keeps the function its chat
 // links open a file with. Asked about one file of one chart, it says whether that
-// file can be opened from there, and opens it when it is pressed. Without a
+// file can be opened from there, and opens it when it is pressed, in the chart or
+// in the copy of it that Claude shows expanded. Without a
 // question it takes, from a page shown in the preview, the press of a link to a
 // file, which Claude would else read as a web address. It opens nothing unpressed
 // and nothing outside the folder the session works in. Where it steps aside it
@@ -116,19 +117,35 @@
     return "by " + links.opener;
   }
 
-  if (ask) {
-    const host = document.querySelector(settings.hostSelector + "[" + links.ticket + '="' + ask.ticket + '"]');
-    const found = host ? place(host, ask.file) : { why: "the chart is gone" };
-    if (found.why) return { opens: false, said: "left plain: " + found.why };
-    return { opens: true, said: ask.open ? "opened " + found.whole + " " + follow(host, found) : "can open " + found.whole + ", folder by " + found.by };
-  }
-
   // The chats popped out to windows of their own are drawn by the first window's
-  // script, and their frames speak to it. So every window adds its document here.
+  // script, and their frames speak to it. So every window adds its document here,
+  // and the files its drawings can open.
   let first = window;
   try { while (first.opener && first.opener.origin === window.origin) first = first.opener; } catch { /* the last one */ }
-  if (!Object.hasOwn(first, links.windows)) Object.defineProperty(first, links.windows, { value: new Set() });
-  const documents = first[links.windows];
+  if (!Object.hasOwn(first, links.shared)) Object.defineProperty(first, links.shared, { value: { documents: new Set(), kept: new Map() } });
+  const { documents, kept } = first[links.shared];
+
+  // The expanded view may stand elsewhere in Claude's tree than its chart, and
+  // outlast it. So a file is found from the chart, and what was found is kept.
+  if (ask) {
+    const host = document.querySelector("[" + links.ticket + '="' + ask.ticket + '"]');
+    const key = ask.drawing + " " + ask.file, before = ask.open ? kept.get(key) : undefined;
+    const chart = ask.open ? before?.chart.deref() : host;
+    const found = !host || (ask.open && !before) ? { why: "the chart is gone" } : chart?.isConnected ? place(chart, ask.file) : before.found;
+    if (found.why) return { opens: false, said: (ask.open ? "not opened: " : "left plain: ") + found.why };
+    if (!ask.open) {
+      kept.set(key, { chart: new WeakRef(host), found });
+      if (kept.size > links.kept) kept.delete(kept.keys().next().value);
+      return { opens: true, said: "can open " + found.whole + ", folder by " + found.by };
+    }
+    const how = follow(host, found);
+    if (host.matches(settings.hostSelector)) return { opens: true, said: "opened " + found.whole + " " + how };
+    // What opens stands behind a view in a dialog, which closes as by its key. The
+    // key goes to nothing else: in a chat it would stop the work that is running.
+    const dialog = host.closest(links.dialog);
+    dialog?.dispatchEvent(new KeyboardEvent("keydown", { key: links.closeKey, code: links.closeKey, bubbles: true, cancelable: true }));
+    return { opens: true, said: "opened " + found.whole + " " + how + ", from the expanded view" + (dialog ? "" : ", beside the chat") };
+  }
   documents.add(document);
 
   // The frames just pressed in, and of them the one that asks: a window's message

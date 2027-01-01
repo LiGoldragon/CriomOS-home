@@ -81,13 +81,17 @@ the box is plain. Nothing else opens, and nothing opens unpressed. In a page sho
 the preview, a pressed link to a file is taken in the same way, also in a chat popped
 out to a window of its own. [The links](diagram-links.js) run in Claude's page.
 
+In the expanded view of a chart its boxes open the same, also where it is zoomed in
+and can be dragged: a press that does not move is a press of the box. A file closes
+the view where it is a dialog, since it opens behind it.
+
 What became of each link, and why a box is plain or a press was left to Claude, is
 written in `~/.config/claude-diagrams/links.txt`, with the time and this version.
 
 Where words stand on a line, the line is cut out. A drawing that would lose an
 outline to a limit is left to Claude.
 
-The [diagram settings 0.6.1](diagram-settings.json) hold the light/dark theme,
+The [diagram settings 0.6.2](diagram-settings.json) hold the light/dark theme,
 the quiet interval and deadline, eligible chart kinds, and limits on characters,
 nodes, edges and the returned drawing. Other diagrams, charts with
 chart-level configuration, and over-limit charts stay native.

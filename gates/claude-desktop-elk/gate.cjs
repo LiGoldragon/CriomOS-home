@@ -96,13 +96,16 @@ app.whenReady().then(async () => {
     const c = w.webContents;
     const page = (code) => c.executeJavaScript(code);
     const pressed = result.links = {};
-    async function press(name, point, contents = c) {
+    async function press(name, point, contents = c, drag = 0) {
       await page("openedFiles.length = spokenLinks.length = 0");
       windows.length = 0;
       const { x, y } = await page("pressPoint(" + point + ")");
       await new Promise((done) => setTimeout(done, 80));
       for (const type of ["mouseMove", "mouseDown", "mouseUp"]) {
         contents.sendInputEvent({ type, x, y, button: "left", clickCount: 1 });
+        if (type === "mouseDown" && drag) contents.sendInputEvent({ type: "mouseMove", x: x + drag, y, button: "left", modifiers: ["leftButtonDown"] });
+        if (type === "mouseDown" && drag) contents.sendInputEvent({ type: "mouseUp", x: x + drag, y, button: "left", clickCount: 1 });
+        if (type === "mouseDown" && drag) break;
       }
       await new Promise((done) => setTimeout(done, gate.looksObservationMs));
       pressed[name] = JSON.stringify([await page("openedFiles"), [...windows], await page("spokenLinks")]);
@@ -114,6 +117,11 @@ app.whenReady().then(async () => {
       await press(name, '"frame",' + part);
       await press("popped " + name, '"popped",' + part, popped[0].webContents);
     }
+    await page("expand(0, true); expand(2, false)");
+    for (const [index, name, boxes] of [[0, "chat", ["one", "two", "four"]], [2, "distant", ["one", "three"]]]) for (const box of boxes) {
+      await press("expanded " + name + " " + box, index + ",undefined," + JSON.stringify(box) + ",true", index ? popped[0].webContents : c);
+    }
+    await press("expanded and dragged", '0,undefined,"one",true', c, 20);
     const before = await page("openedFiles.length = 0; location.href");
     await page("pressByScript()");
     await new Promise((done) => setTimeout(done, gate.looksObservationMs));
@@ -137,11 +145,16 @@ app.whenReady().then(async () => {
       "popped window file": [[["distant", "flows/b/seven.md"]], [], []],
       "popped port web": [[], [], ["https://layout-probe.invalid/eight"]],
       "popped port other": [[], [], [gate.origin + "/b/nine.md"]],
+      "expanded chat one": [[["session", "/home/gate/work/flows/a/one.md"], ["key", "Escape"]], [], []],
+      "expanded chat two": [[], ["https://layout-probe.invalid/two?x=1"], []], "expanded chat four": [[], [], []],
+      "expanded distant one": [[["distant", "flows/a/one.md"]], [], []], "expanded distant three": [[], [], []],
+      "expanded and dragged": [[], [], []],
       "by a script": [[], [], []],
     };
     // What became of each is written, also of what was left alone.
     const trace = fs.readFileSync(path.join(app.getPath("appData"), settings.links.trace), "utf8");
     result.untraced = ["listens, in a window of its own", "preview: opened flows/b/seven.md by " + settings.links.opener,
+      "opened flows/a/one.md by " + settings.links.opener + ", from the expanded view, beside the chat",
       "chart: ../outside.md left plain: outside the folder", "chart: flows/a/one.md left plain: no " + settings.links.opener,
       "/b/nine.md left to Claude: the page names no such file"].filter((words) => !trace.includes(words));
     result.wrong = Object.keys(expected).filter((name) => pressed[name] !== JSON.stringify(expected[name]));

@@ -597,9 +597,26 @@ window.runGate = async ({ gate, settings, fixtures, action, looks }) => {
       port1.onmessage = ({ data }) => spoken.push(data.payload?.href);
       frame.contentWindow.postMessage("port", "*", [port2]);
     }
-    window.pressPoint = (index, name, box) => {
+    // Claude's expanded view: a copy, elsewhere in its tree, in a part that takes
+    // a press to itself so that it can be dragged. One outlasts its chart, and
+    // stands beside the chat in the window of its own.
+    const expanded = {};
+    for (const page of [document, popped.document]) page.addEventListener("keydown", ({ key }) => opened.push(["key", key]));
+    window.expand = (index, chartStays) => {
+      const page = chartStays ? document : popped.document;
+      const view = page.createElement("div"), stage = page.createElement("div");
+      view.append(stage);
+      view.onpointerdown = (event) => { if (event.target !== view) view.setPointerCapture(event.pointerId); };
+      const svg = cards[index][1].svg.cloneNode(true);
+      stage.attachShadow({ mode: "open" }).append(svg);
+      if (chartStays) view.setAttribute("role", "dialog");
+      expanded[index] = [null, { svg }];
+      (chartStays ? body : page.body).append(view);
+      if (!chartStays) cards[index][1].host.remove();
+    };
+    window.pressPoint = (index, name, box, inCopy) => {
       const node = box === undefined ? frames[index] :
-        [...cards[index][1].svg.querySelectorAll("g.node")].find((g) => g.textContent.trim() === box);
+        [...(inCopy ? expanded : cards)[index][1].svg.querySelectorAll("g.node")].find((g) => g.textContent.trim() === box);
       node.scrollIntoView({ block: "center" });
       const r = node.getBoundingClientRect();
       return { x: Math.round(r.x + r.width * (name ?? 0.5)), y: Math.round(r.y + r.height / 2) };
