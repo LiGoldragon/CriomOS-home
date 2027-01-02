@@ -1,41 +1,5 @@
-# The Energy Nexus at its place (vision:nexus-v1, "A Nexus starts in its
-# place"; vision:energy-nexus-v1). Its two processes are two units, each
-# started with the place's name and its two directories:
-# - energy-nexus, the daemon: energy.sock and energy-meta.sock in
-#   $XDG_RUNTIME_DIR/nexus/<place>/, its memory energy.rkyv in
-#   $XDG_STATE_HOME/nexus/<place>/.
-# - energy-translator, the translator, its own process: energy-translator.sock,
-#   energy-meta-translator.sock and energy-emission.sock. It keeps no Memory;
-#   the daemon supplies the provider settings on each emission.
-# Each process sends READY=1 once its sockets listen, so each unit is
-# Type=notify. Energy reads a provider on events, never on an interval; one
-# of them is a turn ending, from the Flow Nexus at the same place, which the
-# daemon subscribes to through the translator. So the order is Flow, then
-# the translator, then the daemon:
-# - the translator wants Flow's unit and is ordered after it, and is not
-#   bound to it: Energy keeps running when Flow stops, and the translator
-#   subscribes again when Flow's socket is moved to its name at the place
-#   (inotify IN_MOVED_TO, which Flow does only once the socket listens;
-#   never a timer), as Curriculum is wanted by Flow and reconnected to when
-#   it returns;
-# - the daemon is ordered after the translator, bound to it and wanted by
-#   it: it starts once the translator serves, and holds Flow's turn ends
-#   open through it across Flow going and coming back. The first opening
-#   is the daemon's first reading.
-#
-# The place is shared with every other Nexus at it and declared by
-# nexus-places.nix, so neither unit names a RuntimeDirectory or
-# StateDirectory, and both are ordered after the unit that makes the place.
-# The Energy processes never make the place: one whose place is absent does
-# not start. Stopped, each removes its own sockets and nothing else.
-#
-# The clients are on PATH: energy-nexus, energy-nexus-meta and energy-pace,
-# each taking the datom and nothing else (vision:nexus-v1): `energy-nexus
-# '<query>'`, `energy-pace [Claude|Codex]`. Their place is read from
-# ~/.config/nexus/energy-nexus.datom, `{ <place> }`, declared here; no place
-# is typed. Energy's configuration (thresholds, Codex executable, Claude
-# credentials, reminders and targets) is kept in the daemon's Memory and set
-# through energy-nexus-meta.
+# Keep the unit names: the switch stops both release processes before
+# starting the transfer. Only the legacy state directory is shared.
 {
   config,
   inputs,
@@ -47,23 +11,28 @@
 let
   cfg = config.criomosHome.energyNexus;
   places = config.criomosHome.nexusPlaces;
-  flow = lib.optional (cfg.flowUnit != null) "${cfg.flowUnit}.service";
+  runtime = import ../../../../lib/user-runtime-activation.nix;
+  source = "%S/nexus/${cfg.place}";
+  place = "${source}/energy";
+  flow = "%S/${config.criomosHome.parallelFlow.name}/flow/nexus";
+  transfer = "energy-import.service";
+  system = pkgs.stdenv.hostPlatform.system;
+  say = inputs.energy-say.packages.${system}.translator;
   sizeAtLeast = (import ../../../../lib/horizon-user.nix { inherit lib; }).sizeAtLeast user.size;
   package = inputs.energy-nexus.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  # The place's name and its two directories, as each process takes them.
-  placeArguments = "${cfg.place} %t/nexus/${cfg.place} %S/nexus/${cfg.place}";
-  # The commands a person runs; the daemon and the translator run only as
-  # the units below.
   clients = pkgs.runCommand "energy-nexus-clients" { } ''
     mkdir -p $out/bin
-    for client in energy-nexus energy-nexus-meta energy-pace; do
+    ln -s ${say}/bin/say $out/bin/say
+    for client in energy-transfer energy-pace; do
       ln -s ${package}/bin/$client $out/bin/$client
     done
   '';
-  service = binary: {
+  service = binary: sockets: {
     Type = "notify";
     UMask = "0077";
-    ExecStart = "${package}/bin/${binary} ${placeArguments}";
+    WorkingDirectory = place;
+    ExecStartPre = "${pkgs.coreutils}/bin/rm -f -- ${lib.concatStringsSep " " sockets}";
+    ExecStart = "${package}/bin/${binary}";
     Restart = "on-failure";
     RestartSec = "2s";
   };
@@ -91,12 +60,6 @@ in
       default = "energy-translator";
       description = "The translator's unit; the daemon's is bound to it.";
     };
-    flowUnit = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      # No Flow runs at main since 0.60.7 was retired (oxlu, hz1u).
-      default = null;
-      description = "The unit of the Flow Nexus at this place, whose turn ends Energy reads on: the translator wants it and is ordered after it, and keeps running when it stops. Null when no Flow runs at the place.";
-    };
     package = lib.mkOption {
       type = lib.types.package;
       readOnly = true;
@@ -106,7 +69,7 @@ in
       type = lib.types.package;
       readOnly = true;
       default = clients;
-      description = "energy-nexus, energy-nexus-meta and energy-pace, on PATH.";
+      description = "say, energy-transfer and energy-pace, on PATH.";
     };
   };
 
@@ -118,17 +81,52 @@ in
       }
     ];
     home.packages = [ clients ];
-    # The clients' configuration: the place they reach.
-    xdg.configFile."nexus/energy-nexus.datom".text = ''
-      { ${cfg.place} }
-    '';
+    xdg.configFile."user-tmpfiles.d/energy-nexus.conf" = {
+      text = "d ${place} 0700 - - -\n";
+      onChange = ''
+        (
+          ${runtime.root}
+          ${runtime.whenAvailable ''
+            if [[ -S $runtimeRoot/bus ]]; then
+              run env XDG_RUNTIME_DIR="$runtimeRoot" \
+                ${pkgs.systemd}/bin/systemd-run --user --wait --pipe --collect --quiet --service-type=exec -- \
+                ${pkgs.systemd}/bin/systemd-tmpfiles --user --create "${config.xdg.configHome}/user-tmpfiles.d/energy-nexus.conf"
+            fi
+          ''}
+        )
+      '';
+    };
+    systemd.user.services.energy-import = {
+      Unit = {
+        Description = "Admit Energy version six at ${cfg.place}";
+        After = [ places.unit ];
+        ConditionPathExists = "!${place}/matrix.signal";
+        Before = [
+          "${cfg.translatorUnit}.service"
+          "${cfg.unit}.service"
+        ];
+      };
+      Service = {
+        Type = "oneshot";
+        WorkingDirectory = place;
+        UMask = "0077";
+        ExecStart = "${package}/bin/energy-transfer import ${source} ${flow}";
+      };
+    };
     systemd.user.services.${cfg.translatorUnit} = {
       Unit = {
         Description = "Energy Nexus translator at ${cfg.place}";
-        After = [ places.unit ] ++ flow;
-        Wants = flow;
+        After = [
+          places.unit
+          transfer
+        ];
+        Requires = [ transfer ];
       };
-      Service = service "energy-translator";
+      Service = service "energy-translator" [
+        "translator"
+        "translator-meta"
+        "tuning"
+      ];
       Install.WantedBy = [ "default.target" ];
     };
     systemd.user.services.${cfg.unit} = {
@@ -136,11 +134,21 @@ in
         Description = "Energy Nexus daemon at ${cfg.place}";
         After = [
           places.unit
+          transfer
           "${cfg.translatorUnit}.service"
         ];
+        Requires = [ transfer ];
         BindsTo = [ "${cfg.translatorUnit}.service" ];
       };
-      Service = service "energy-nexus-daemon";
+      Service =
+        service "energy-nexus-daemon" [
+          "nexus"
+          "nexus-meta"
+        ]
+        // {
+          # Keep the source locked against a concurrent release start.
+          ExecStart = "${pkgs.util-linux}/bin/flock --no-fork --nonblock ${source}/energy.lock ${package}/bin/energy-nexus-daemon";
+        };
       Install.WantedBy = [
         "default.target"
         "${cfg.translatorUnit}.service"
