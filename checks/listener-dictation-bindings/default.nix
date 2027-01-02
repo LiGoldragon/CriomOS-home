@@ -139,12 +139,12 @@ pkgs.runCommand "listener-dictation-bindings" { } ''
   flat() { tr '\n' ' ' | tr -s ' '; }
   created="$(timeout 5 ${meta} Configuration | flat)"
   [[ "$created" == Configuration.* ]]
-  [[ "$created" == *'[ realtime-gpt-transcribe ] Pasted Copied AsRecorded'* ]]
+  [[ "$created" == *'[ realtime-gpt-transcribe openai-file ] Pasted Copied AsRecorded'* ]]
   [[ "$created" == *'realtime OpenAiRealtimeTranscription.{ 24000 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-live-transcribe openai/api-key en '* ]]
   [[ "$created" == *'realtime-gpt-transcribe OpenAiRealtimeTranscription.{ 24000 100 } wss://api.openai.com/v1/realtime?intent=transcription gpt-transcribe openai/api-key en '* ]]
   [[ "$created" == *'openai-file OpenAiTranscription https://api.openai.com gpt-transcribe openai/api-key '* ]]
   [[ "$created" == *'[ Mentci Criome CriomOS Lojix Psyche psychic Soma edition Criad ]'* ]]
-  [[ "$created" == *"$place/audio"*' 5 2 5 { Default Listener 48000 Mono'* ]]
+  [[ "$created" == *"$place/audio"*' 60 2 5 { Default Listener 48000 Mono'* ]]
   [[ "$created" == *'SyncEachPage Interrupt 50 }'* ]]
 
   # The same clients that drive the four bindings and both widget streams

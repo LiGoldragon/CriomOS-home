@@ -35,6 +35,25 @@ Old Gemini entries, dangling order names and obsolete settings do not carry
 forward. Retained backend order, kept text, audio references and recorded
 failed attempts do. The upgrade does not rewrite audio.
 
+## Two settings, on his word
+
+The initial settings of a new Matrix name `openai-file` after
+`realtime-gpt-transcribe`, so that a broken answer has a next service to go
+to. If the recording file stops growing for 60 seconds instead of 5,
+live transcription ends. Once recording finishes, the same service
+transcribes the whole file. The first service's response timeout remains
+180 seconds.
+
+Existing stores keep their settings unless explicitly changed.
+
+```sh
+listener-meta 'Configure.Order.[ realtime-gpt-transcribe openai-file ]'
+listener-meta Configure.Stall.60
+```
+
+Each answers `Configured`. `listener-meta Configuration` shows them, and the
+same commands with the earlier values take them back.
+
 ## His history first
 
 The new Listener changes the store at its first open, and an older one
