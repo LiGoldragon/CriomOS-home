@@ -38,9 +38,7 @@
     "codex",
     "opencode"
   ],
-  "agentDetectionAdditions": {
-    "codex": "codex-working.toml"
-  },
+  "agentDetectionAdditions": {},
   "settings": {
     "curriculumTimeout": 30000,
     "previousFlowsKept": 3,

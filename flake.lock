@@ -2727,17 +2727,17 @@
         "logos-zero": "logos-zero"
       },
       "locked": {
-        "lastModified": 1798827344,
-        "narHash": "sha256-61e3ZSy3zFyHlYfTNhEvRikyMB4j2uKIDZb3SqJJpZU=",
+        "lastModified": 1798873159,
+        "narHash": "sha256-19sbPPw/Fw6jrWBOCDizu7GmZ9KKRpGKMdG3ep23Log=",
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "d1a4b24410ede3c9c3d2706c07e0a7b719057c77",
+        "rev": "613137663a2234c07b87af5343a23a2935a22e85",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "flow",
-        "rev": "d1a4b24410ede3c9c3d2706c07e0a7b719057c77",
+        "rev": "613137663a2234c07b87af5343a23a2935a22e85",
         "type": "github"
       }
     },

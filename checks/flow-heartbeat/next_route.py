@@ -17,7 +17,7 @@ with TemporaryDirectory() as root:
     state_path.write_text(json.dumps(legacy_state))
     assert watcher["load_state"]({"paths": {"state": state_path}}) == {"flow": None}
 
-healthy = Mock(return_value=(0, "ListedWithIds.[ { { Direction System } Awake.abc123 } ]", ""))
+healthy = Mock(return_value=(0, "ListedWithIds.[ { { Main Direction System } Awake.abc123 } ]", ""))
 outside = Mock()
 with patch.dict(run_watch.__globals__, {
     "run": healthy,

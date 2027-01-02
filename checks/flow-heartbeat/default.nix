@@ -79,7 +79,7 @@ let
         && !(settings.panes ? operatorTitle)
         && settings.flow.probe == "MetaflowsWithIds"
         && settings.flow.okPrefix == "ListedWithIds."
-        && settings.panes.directionTitle == "{ Direction System }"
+        && settings.panes.directionTitle == "{ Main Direction System }"
         && settings.commands.flow == plain stackClient
         && hasInfix stackClient settings.outside.prompt
         && hasInfix stackClient settings.outside.testPrompt;

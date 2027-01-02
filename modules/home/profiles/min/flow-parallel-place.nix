@@ -46,7 +46,7 @@ let
   settings = ''
     {
       { ${path "curriculum/curriculum.sock"} ${toString site.curriculumTimeout} }
-      { Outside Flow }
+      { Main Outside Flow }
       [ Spirit Intent ]
       ${toString site.previousFlowsKept}
       [ ${lib.concatMapStringsSep " " modelRecord site.models} ]

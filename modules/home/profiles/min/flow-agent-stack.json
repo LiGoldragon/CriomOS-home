@@ -11,7 +11,7 @@
     "target": "graphical-session.target",
     "after": ["niri.service"]
   },
-  "watchAddress": "{ Direction System }",
+  "watchAddress": "{ Main Direction System }",
   "clients": {
     "ordinary": "flow",
     "meta": "flow-meta"

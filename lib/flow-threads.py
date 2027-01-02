@@ -107,7 +107,7 @@ def index(rows):
         if not isinstance(row, tuple) or len(row) != 2 or not isinstance(row[0], tuple):
             raise Unavailable("invalid listing")
         address, state = row
-        if len(address) != 2 or not all(isinstance(part, str) and re.fullmatch(
+        if len(address) not in (2, 3) or not all(isinstance(part, str) and re.fullmatch(
                 r"[A-Za-z][A-Za-z0-9]*", part) for part in address) or address in result:
             raise Unavailable("invalid or duplicate address")
         if state == "Asleep":
@@ -132,17 +132,14 @@ def detail(row, address, seat):
     if not isinstance(row, tuple) or len(row) != 9 or some(row[1]) != address:
         raise Unavailable("unmatched declaration")
     conf, current = row[2], some(row[4])
-    if not isinstance(conf, tuple) or len(conf) != 7:
+    if not isinstance(conf, tuple) or len(conf) != 6:
         raise Unavailable("invalid Flow configuration")
-    purpose = some(conf[2])
-    if purpose is not None and not isinstance(purpose, str):
-        raise Unavailable("invalid purpose")
     # The seat could have been refreshed between the listing and its Read.
     if current is None and seat is None:
-        return purpose, "asleep", None
+        return "asleep", None
     if not isinstance(current, tuple) or len(current) != 8 or current[0] != seat or not seat:
-        return purpose, "unknown", None
-    return purpose, "unknown", current[2]
+        return "unknown", None
+    return "unknown", current[2]
 
 
 def agents(clients):
@@ -180,21 +177,17 @@ def directory(clients):
             return detail(reply(clients, "Read.{ " + " ".join(address) + " }", "Permaflow"),
                           address, rows[address])
         except (OSError, ValueError, subprocess.SubprocessError):
-            return None, "unknown", None
+            return "unknown", None
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         answers = {address: pool.submit(describe, address) for address in rows}
         snapshot = agents(clients)
         for address, future in sorted(answers.items()):
-            purpose, status, pane = future.result()
+            status, pane = future.result()
             seat = rows[address]
             if pane and counts[seat] == 1:
                 status = activity(seat, pane, snapshot)
-            yield " ".join(address), status, purpose
-
-
-def one_line(text):
-    return "".join(glyph if glyph.isprintable() or glyph == " " else ascii(glyph)[1:-1] for glyph in text)
+            yield " ".join(address), status
 
 
 def main():
@@ -202,8 +195,8 @@ def main():
         print("usage: flow-threads", file=sys.stderr)
         return 2
     try:
-        for name, status, purpose in directory(Path(sys.argv[1])):
-            print(f"{name} — {status} — {one_line(purpose) if purpose else '(no purpose)'}")
+        for name, status in directory(Path(sys.argv[1])):
+            print(f"{name} — {status}")
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(f"flow-threads: directory unavailable: {error}", file=sys.stderr)
         return 1

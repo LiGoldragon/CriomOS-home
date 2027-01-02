@@ -168,7 +168,7 @@
     };
 
     # The separate parallel Flow place keeps its Flow and Curriculum contracts paired.
-    flow-parallel.url = "github:LiGoldragon/flow/d1a4b24410ede3c9c3d2706c07e0a7b719057c77";
+    flow-parallel.url = "github:LiGoldragon/flow/613137663a2234c07b87af5343a23a2935a22e85";
     curriculum-parallel.url = "github:LiGoldragon/curriculum/4ae2b382ea7adfaa2027630bdd45a3f7ce90d7a0";
     hermes-parallel.url = "github:NousResearch/hermes-agent/d8778557d325ba4ad5c7da02ec9717c7e7b72e66";
 
