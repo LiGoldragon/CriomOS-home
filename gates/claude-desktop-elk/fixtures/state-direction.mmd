@@ -1,0 +1,10 @@
+stateDiagram-v2
+    direction LR
+    state Kept {
+        On --> Off: stop
+        Off --> On: resume
+        On --> On: restart
+        Off --> Off: restart
+    }
+    [*] --> On: start
+    Kept --> [*]: end

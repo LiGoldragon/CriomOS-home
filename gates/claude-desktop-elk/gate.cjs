@@ -123,11 +123,15 @@ app.whenReady().then(async () => {
       await press("expanded " + name + " " + box, index + ",undefined," + JSON.stringify(box) + ",true", index ? popped[0].webContents : c);
     }
     await press("expanded and dragged", '0,undefined,"one",true', c, 20);
+    await press("state one", '4,undefined,"one"');
+    await press("state two", '4,undefined,"two"');
     const before = await page("openedFiles.length = 0; location.href");
     await page("pressByScript()");
     await new Promise((done) => setTimeout(done, gate.looksObservationMs));
     pressed["by a script"] = JSON.stringify([await page("openedFiles"), [], []]);
     const expected = {
+      "state one": [[["session", "/home/gate/work/flows/a/one.md"]], [], []],
+      "state two": [[], ["https://layout-probe.invalid/two?x=1"], []],
       "chat one": [[["session", "/home/gate/work/flows/a/one.md"]], [], []],
       "chat two": [[], ["https://layout-probe.invalid/two?x=1"], []],
       "chat three": [[["link"]], [], []], "chat four": [[], [], []],

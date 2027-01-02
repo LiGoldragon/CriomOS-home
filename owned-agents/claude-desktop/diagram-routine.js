@@ -102,7 +102,104 @@
     }, true);
   }
 
-  function identity(svg) {
+  // Measure in the drawing's units, not in chat pixels. The same viewBox
+  // must work in the chat and when the drawing is opened at full size.
+  function nativeLayout(svg) {
+    const kind = svg.getAttribute("aria-roledescription");
+    const spec = Object.hasOwn(settings.nativeLayout, kind) && settings.nativeLayout[kind];
+    if (!spec) return;
+    const view = svg.viewBox.baseVal;
+    const back = svg.getScreenCTM().inverse();
+    const bounds = (item) => {
+      const box = item.getBoundingClientRect();
+      const a = new DOMPoint(box.left, box.top).matrixTransform(back);
+      const b = new DOMPoint(box.right, box.bottom).matrixTransform(back);
+      return { left: a.x, right: b.x, top: a.y, bottom: b.y };
+    };
+    const changes = [];
+    if (kind === "sequence") {
+      const words = [...svg.querySelectorAll(spec.words)].filter((t) => t.textContent.trim()).map(bounds);
+      // Keep the dash pattern and the line's identity. The label may be
+      // transparent, so remove the ink instead of painting over it.
+      for (const line of svg.querySelectorAll(spec.line)) {
+        const x = line.x1.baseVal.value, end = line.y2.baseVal.value;
+        let cursor = line.y1.baseVal.value;
+        const runs = [];
+        for (const box of words.filter((b) => b.left - spec.gap < x && x < b.right + spec.gap)
+          .sort((a, b) => a.top - b.top)) {
+          if (box.bottom <= cursor || box.top >= end) continue;
+          if (box.top - spec.gap > cursor) runs.push([cursor, box.top - spec.gap]);
+          cursor = Math.max(cursor, box.bottom + spec.gap);
+        }
+        if (cursor < end) runs.push([cursor, end]);
+        if (runs.length === 1 && runs[0][0] === line.y1.baseVal.value && runs[0][1] === end) continue;
+        const pieces = runs.map(([a, b], index) => {
+          const piece = line.cloneNode(false);
+          if (index) piece.removeAttribute("id");
+          piece.setAttribute("y1", a);
+          piece.setAttribute("y2", b);
+          return piece;
+        });
+        changes.push(() => line.replaceWith(...pieces));
+      }
+      const foot = Math.max(...words.map((b) => b.bottom)) + spec.foot;
+      if (foot > view.y + view.height) changes.push(() => { view.height = foot - view.y; });
+    } else if (kind === "kanban") {
+      // Each card stays centred under its column. Give the column the
+      // greatest extra width any card needs, carrying later columns along.
+      const columns = [...svg.querySelectorAll(spec.column)].map((group) => {
+        const face = group.querySelector(spec.face);
+        return { group, face, box: bounds(face), cards: [], extra: 0 };
+      });
+      for (const card of svg.querySelectorAll(spec.card)) {
+        const face = card.querySelector(spec.face), box = bounds(face);
+        const center = (box.left + box.right) / 2;
+        const column = columns.find((c) => c.box.left < center && center < c.box.right);
+        if (!column) return;
+        const extra = Math.max(0, ...[...card.querySelectorAll("text")].filter((t) => t.textContent.trim())
+          .map((t) => bounds(t).right + spec.inset - box.right));
+        column.cards.push({ card, face, extra });
+        column.extra = Math.max(column.extra, extra);
+      }
+      let shift = 0;
+      const move = (item, dx) => {
+        const transform = item.getAttribute("transform") ?? "";
+        changes.push(() => item.setAttribute("transform", "translate(" + dx + ",0) " + transform));
+      };
+      for (const { group, face, cards, extra } of columns) {
+        if (shift) move(group, shift);
+        if (extra) {
+          changes.push(() => { face.width.baseVal.value += extra; });
+          move(group.querySelector(".cluster-label"), extra / 2);
+        }
+        for (const { card, face, extra: grow } of cards) {
+          if (shift || extra) move(card, shift + extra / 2);
+          if (grow) {
+            changes.push(() => { face.x.baseVal.value -= grow / 2; face.width.baseVal.value += grow; });
+            for (const label of card.querySelectorAll(":scope > g.label")) {
+              move(label, Math.sign(label.transform.baseVal.getItem(0).matrix.e) * grow / 2);
+            }
+          }
+        }
+        shift += extra;
+      }
+      if (shift) changes.push(() => {
+        view.width += shift;
+        svg.style.maxWidth = view.width + "px";
+      });
+    }
+    for (const apply of changes) apply();
+  }
+
+  const stateSource = new RegExp(settings.stateSource);
+  function identity(svg, state) {
+    if (state) {
+      // State ids contain renderer counters. Compare the words by part instead.
+      const labels = [...svg.querySelectorAll("text")].map((part) =>
+        part.textContent.replace(/\s/g, "")).filter(Boolean).sort();
+      return JSON.stringify([labels, svg.querySelectorAll("g.node").length,
+        svg.querySelectorAll("path.transition").length]);
+    }
     const words = (element) => [...element.querySelectorAll("tspan")]
       .filter((part) => !part.querySelector("tspan"))
       .map((part) => part.textContent).join("").replace(/\s/g, "");
@@ -121,6 +218,7 @@
     if (!current(item)) return;
     const dress = (svg) => { try { marks.dress(svg, source); } catch { report("classes unavailable"); } };
     dress(old);
+    nativeLayout(old);
     if (!start.test(source) || excluded.some((pattern) => pattern.test(source))) return;
     if (old.querySelectorAll("g.node").length > settings.maxNodes ||
         old.querySelectorAll("path[data-id]").length > settings.config.maxEdges) return report("size");
@@ -128,7 +226,8 @@
     if (result?.kind !== "drawn") return report(result?.kind ?? "unavailable");
     if (!current(item) || source !== await sourceOf(host) || !current(item)) return;
     const next = drawing.decode(result.value);
-    if (!next || identity(next) !== identity(old)) return report("drawing differs");
+    const state = stateSource.test(source);
+    if (!next || identity(next, state) !== identity(old, state)) return report("drawing differs");
     await join(host, next, mode);
     if (!current(item)) return;
     next.setAttribute(settings.marker, settings.version);

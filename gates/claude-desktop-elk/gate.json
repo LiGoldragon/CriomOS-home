@@ -49,7 +49,10 @@
     "light",
     "dark"
   ],
-  "fixtureCount": 26,
+  "fixtureCount": 32,
+  "stateInsetPx": 1,
+  "statePaddingPx": 18,
+  "stateContrast": 4.5,
   "looksObservationMs": 400,
   "settleTimeoutMs": 12000,
   "failureObservationMs": 1000,

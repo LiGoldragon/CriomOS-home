@@ -1,0 +1,9 @@
+stateDiagram-v2
+    state Turn {
+        [*] --> Waiting
+        Waiting --> Written
+        --
+        [*] --> Unasked
+        Unasked --> Asked: a question arrives
+        Asked --> Unasked: its answer is sent
+    }

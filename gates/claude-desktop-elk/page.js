@@ -97,6 +97,64 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
     return { crossings, through, overlaps, height: svg.getBoundingClientRect().height };
   }
 
+  // Check the shipped SVG after reconstruction, not the theme's declarations.
+  // A group is painted behind its children, not their DOM ancestor.
+  function statePaint(svg, mode, name) {
+    const all = (selector) => [...svg.querySelectorAll(selector)];
+    const box = (e) => e.getBoundingClientRect();
+    const inside = (r, p) => r.left <= p.x && p.x <= r.right && r.top <= p.y && p.y <= r.bottom;
+    const luminance = (rgb) => {
+      const channels = rgb.match(/[\d.]+/g).slice(0, 3).map((c) => c / 255)
+        .map((c) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+    };
+    const frames = all(settings.states.frame).map(box);
+    const grounds = all("rect, .statediagram-note path").filter((shape) => {
+      const style = getComputedStyle(shape);
+      return !shape.closest("defs, marker") && style.fill !== "none" && !style.fill.endsWith(", 0)") &&
+        parseFloat(style.fillOpacity) * parseFloat(style.opacity) > 0;
+    }).map((shape) => ({ at: box(shape), fill: getComputedStyle(shape).fill }));
+    const failures = [];
+    for (const text of all("text > tspan, text:not(:has(tspan))")) {
+      if (!text.textContent.trim()) continue;
+      const b = box(text), centre = { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+      const ground = grounds.findLast(({ at }) => inside(at, centre))?.fill ?? getComputedStyle(body).backgroundColor;
+      const ink = luminance(getComputedStyle(text).fill), paper = luminance(ground);
+      const ratio = (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05);
+      if (!(ratio >= gate.stateContrast)) failures.push(["contrast", text.textContent, ground, ratio]);
+    }
+    const paths = all("path.transition[data-id]");
+    const end = (path, head) => path.getPointAtLength(head ? path.getTotalLength() : 0).matrixTransform(path.getScreenCTM());
+    // Measure names and the two arrow landings before the host scales them.
+    const scale = svg.getScreenCTM().a;
+    for (const text of all(settings.states.label)) {
+      const card = box(text.closest("g.node").querySelector(":scope > rect"));
+      const rows = [...text.querySelectorAll(settings.states.row)].map(box);
+      if (!rows.length || card.width - Math.max(...rows.map((r) => r.width)) > gate.statePaddingPx * scale)
+        failures.push(["card width", text.textContent]);
+      if (rows.some((r) => Math.abs(r.left + r.width / 2 - card.left - card.width / 2) > gate.stateInsetPx * scale))
+        failures.push(["name not centred", text.textContent]);
+    }
+    if (name.startsWith("state-direction")) {
+      const [a, b] = paths;
+      const landed = end(a, true), leaves = end(b, false);
+      if (Math.hypot(landed.x - leaves.x, landed.y - leaves.y) < gate.endpointTolerancePx * scale)
+        failures.push(["return heads meet"]);
+    }
+    for (const text of all("g.edgeLabel text")) {
+      const path = paths.find((p) => p.dataset.id === text.closest("[data-id]").dataset.id);
+      if (!text.textContent.trim()) continue;
+      if (!path) { failures.push(["missing transition", text.textContent]); continue; }
+      const bounds = box(text);
+      for (const frame of frames) {
+        if (!inside(frame, end(path, false)) || !inside(frame, end(path, true))) continue;
+        if (bounds.left < frame.left || bounds.right > frame.right || bounds.top < frame.top || bounds.bottom > frame.bottom)
+          failures.push(["outside state", text.textContent]);
+      }
+    }
+    return failures;
+  }
+
   function contents(svg) {
     const labels = (selector) => [...svg.querySelectorAll(selector)].map((element) =>
       element.textContent.replace(/\s/g, "")).filter(Boolean).sort();
@@ -136,7 +194,7 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
       scrollTo(0, 0);
       color(mode);
       const pairs = [];
-      for (const fixture of fixtures.filter(({ name }) => !name.startsWith("sequence-"))) {
+      for (const fixture of fixtures.filter(({ name }) => !name.startsWith("sequence-") && !name.startsWith("kanban-"))) {
         const svg = await native(fixture.text);
         const control = mount(width, mode, false, false);
         const newChart = mount(width, mode, true);
@@ -167,7 +225,8 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
         const test = { name, width, mode, before: a, after: b,
           same: contents(control.svg) === contents(newChart.svg),
           redrawn: newChart.elk, untouched: !control.elk };
-        test.passed = test.same && test.redrawn && test.untouched;
+        if (name.startsWith("state-")) test.paint = statePaint(newChart.svg, mode, name);
+        test.passed = test.same && test.redrawn && test.untouched && !test.paint?.length;
         cases.push(test);
         for (const key of Object.keys(a)) {
           summary[key] ??= { before: 0, after: 0 };
@@ -192,7 +251,7 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
       .map((row) => row.textContent.replace(/\s+/g, " ").trim()).filter(Boolean);
     const read = (svg, names) => ({ rows: rows(svg), cut: names.filter((name) =>
       !rows(svg).some((row) => row.split(" ").some((word) => word.replace(/,$/, "") === name))) });
-    const cases = [], ours = ["flowchart", "brackets"];
+    const cases = [], ours = ["flowchart", "brackets", "state"];
     for (const [kind, source, names, turned] of [
       ["brackets", fixtures.find(({ name }) => name.startsWith("bracket-names")).text,
         ["Option<DomainBranch>", "Option<Edge>", "Option<Title>", "⟦Option<Code>⟧", "Option<Vec<Node>>",
@@ -218,12 +277,35 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
         drawn && !drawn.cut.length && !drawn.rows.includes(turned));
       cases.push(item);
     }
+    const placed = [];
+    for (const fixture of fixtures.filter(({ name }) => /^(sequence-foot|kanban-wide)/.test(name))) {
+      body.replaceChildren();
+      const card = mount(gate.widths[0], gate.modes[0], true);
+      card.draw(fixture.text, await native(fixture.text));
+      body.append(card.host);
+      const svg = card.svg;
+      const tested = () => {
+        const frame = svg.getBoundingClientRect();
+        return [...svg.querySelectorAll("text")].filter((t) => t.textContent.trim()).every((t) => {
+          const r = t.getBoundingClientRect();
+          if (r.bottom > frame.bottom + 1) return false;
+          const face = t.closest("g.node")?.querySelector(":scope > rect")?.getBoundingClientRect();
+          if (face && r.right > face.right + 1) return false;
+          return [...svg.querySelectorAll("line.actor-line")].every((line) => {
+            const l = line.getBoundingClientRect();
+            return l.left <= r.left || l.left >= r.right || l.top >= r.bottom || l.bottom <= r.top;
+          });
+        });
+      };
+      placed.push({ kind: fixture.name, passed: await until(tested, gate.chartObservationMs) && card.svg === svg });
+    }
     const cut = [...new Intl.Segmenter().segment("漢字")].length;
     const letters = [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment("word")].length;
     // Outside a drawing, and for a whole drawing, the page's own reading stands.
     const plain = (text) => new DOMParser().parseFromString(text, "text/html").body.textContent;
     const reading = plain("Option<Node>") === "Option";
-    return { cases, cut, letters, reading, passed: cut === 2 && letters === 4 && reading && cases.every((item) => item.passed) };
+    return { cases, placed, cut, letters, reading, passed: placed.every((item) => item.passed) &&
+      cut === 2 && letters === 4 && reading && cases.every((item) => item.passed) };
   }
 
   // One chart of every kind that bears a class, drawn by Claude or by us, and two
@@ -249,7 +331,7 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
       card.draw(source, await native(source));
       body.append(card.host);
       card.host.scrollIntoView({ block: "center" });
-      const ours = source.startsWith("flowchart") && !source.includes("%%{");
+      const ours = (source.startsWith("flowchart") || source.startsWith("stateDiagram")) && !source.includes("%%{");
       const drawn = !ours || await until(() => card.elk, gate.chartObservationMs);
       cards.push({ kind, mode, card, drawn });
     }
@@ -298,7 +380,7 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
       card.draw(source, await native(source));
       body.append(card.host);
       card.host.scrollIntoView({ block: "center" });
-      const ours = source.startsWith("flowchart") && !source.includes("%%{");
+      const ours = (source.startsWith("flowchart") || source.startsWith("stateDiagram")) && !source.includes("%%{");
       const count = () => {
         const shapes = [...card.svg.querySelectorAll("rect, path, circle, ellipse, polygon, line, stop")]
           .filter((e) => !e.closest("defs, marker, clipPath"));
@@ -375,7 +457,7 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
       return rgb;
     });
 
-    const plain = fixtures.find(({ name }) => name.startsWith("sequence-")).text;
+    const plain = fixtures.find(({ name }) => name.startsWith("sequence-untouched")).text;
     const skipped = [
       plain,
       'flowchart LR\n a@{ shape: cyl, label: "store" } --> b',
@@ -623,6 +705,13 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
       body.append(card.host);
       cards.push([name, card, await until(() => card.elk)]);
     }
+    const state = fixtures.find(({ name }) => name.startsWith("state-link")).text;
+    const linked = mount(gate.widths[0], gate.modes[1], true);
+    linked.draw(state, await native(state));
+    linked.host[key] = { return: join(chat, { code: state }) };
+    body.append(linked.host);
+    linked.host.scrollIntoView({ block: "center" });
+    cards.push(["state", linked, await until(() => linked.elk)]);
     // The second page is in a chat popped out to a window of its own. This
     // window's script hears it all the same, as Claude's does.
     const popped = window.open(gate.popout.blank, gate.popout.thread);
@@ -669,6 +758,7 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
     window.pressByScript = () => void cards[0][1].svg.querySelector("a[role=link]").dispatchEvent(new MouseEvent("click", { bubbles: true }));
     const shown = (svg) => [...svg.querySelectorAll("g.node")].filter((node) => node.closest("a"))
       .map((node) => node.textContent.trim() + (getComputedStyle(node.querySelector("tspan") ?? node.querySelector("text")).fill)).join(" ");
+    const sameInk = shown(cards[0][1].svg).startsWith(shown(linked.svg)) && shown(linked.svg).length > 0;
     const outlines = cards.every(([, { svg }]) => [...svg.querySelectorAll("path")].every((path) => path.hasAttribute("d")));
     const round = cards.every(([, { svg }]) => [...svg.querySelectorAll("marker circle")].every((circle) =>
       2 * circle.r.baseVal.value + parseFloat(getComputedStyle(circle).strokeWidth) <= circle.closest("marker").viewBox.baseVal.width));
@@ -685,7 +775,7 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
       return boxes.every((a, i) => boxes.slice(i + 1).every((b) => a.right < b.left || b.right < a.left || a.bottom < b.top || b.bottom < a.top));
     });
     return { apart, drawn: cards.map(([, , done]) => done), shown: cards.map(([, { svg }]) => shown(svg)), outlines, round, cut,
-      circles: cards[0][1].svg.querySelectorAll("marker circle").length, passed: cards.every(([, , done]) => done) && outlines && round && cut && apart };
+      circles: cards[0][1].svg.querySelectorAll("marker circle").length, passed: sameInk && cards.every(([, , done]) => done) && outlines && round && cut && apart };
   }
   const sample = fixtures.find(({ name }) => name === "chart-1.mmd").text;
   if (action === "corpus") return corpus();
