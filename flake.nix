@@ -179,7 +179,7 @@
 
     # The Energy Nexus at its place (modules/home/profiles/min/energy-nexus.nix).
     # It builds with its own pins: Home overrides none of its inputs.
-    energy-nexus.url = "github:LiGoldragon/energy-nexus/5b1c2b82cab7659350f931be792bd92d7f3b1e9a";
+    energy-nexus.url = "github:LiGoldragon/energy-nexus/fb4fd980e6440681ccc9278f19f19f4e546d0583";
 
     # The Communication Nexus at its place
     # (modules/home/profiles/min/communication-nexus.nix). It builds with its
