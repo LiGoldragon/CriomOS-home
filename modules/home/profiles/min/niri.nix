@@ -226,8 +226,6 @@ in
         scale = 1.0;
       };
 
-      workspaces.criomos-agent-tests = { };
-
       layout = {
         gaps = 8;
         default-column-width.proportion = 1.0;
@@ -263,13 +261,6 @@ in
               bottom-right = r;
             };
           clip-to-geometry = true;
-        }
-        {
-          matches = [
-            { app-id = "^org\\.criome\\.AgentTestWindow$"; }
-          ];
-          open-on-workspace = "criomos-agent-tests";
-          open-focused = false;
         }
         {
           matches = [
