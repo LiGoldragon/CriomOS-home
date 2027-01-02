@@ -1,0 +1,27 @@
+--- a/src/dbus/bluetooth/bluetooth_service.cpp
++++ b/src/dbus/bluetooth/bluetooth_service.cpp
+@@ -370,14 +370,10 @@
+         kLog.debug("adapter Powered -> {}", next.powered);
+         origin = self.consumePoweredChangeOrigin(next.powered);
+       }
+-      const bool poweredOn = poweredChanged && next.powered;
+       if (next != self.m_state) {
+         self.m_state = std::move(next);
+         self.emitState(origin);
+       }
+-      if (poweredOn) {
+-        self.scheduleAutoReconnect();
+-      }
+       return;
+     }
+     if (interfaceName == kDeviceInterface) {
+@@ -564,9 +560,6 @@
+         m_hasStateSnapshot = true;
+         emitState(origin);
+         emitDevices();
+-        if (m_state.powered) {
+-          scheduleAutoReconnect();
+-        }
+       });
+ }
+ 
