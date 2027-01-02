@@ -184,7 +184,7 @@
     # The Communication Nexus at its place
     # (modules/home/profiles/min/communication-nexus.nix). It builds with its
     # own pins: Home overrides none of its inputs.
-    communication-nexus.url = "github:LiGoldragon/communication-nexus/d06bfcc7e504c954a9f620a5f8f3b083d6cff1f4";
+    communication-nexus.url = "github:LiGoldragon/communication-nexus/838585b7cf767fcec6aea8c74d019ccb81266ea2";
 
     # The retired messenger prototype, kept only for the Field monitors that
     # still name its hm-* commands (off unless enabled). Flows send through
