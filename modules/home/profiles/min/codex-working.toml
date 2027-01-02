@@ -23,7 +23,7 @@ priority = 1200
 region = "whole_recent"
 visible_blocker = true
 regex = ['\A\s*[^\r\n]*×[ \t]+\+[ \t]+›[ \t]*(?:[\r\n]|\z)']
-not = [{ regex = ['(?m)^─{8,}│[^\r\n]*\r?\n›', '│(?:[^\r\n│]* focus sidebar)?\s*\z'] }]
+not = [{ regex = ['(?m)^─{8,}│[^\r\n]*\r?\n[›!]', '│(?:[^\r\n│]* focus sidebar)?\s*\z'] }]
 
 # The Command Center of its agents is open (←, /agents): each letter is a command
 # there, and ctrl+c ends Codex. Its heading is the first line of the window.
@@ -31,6 +31,17 @@ not = [{ regex = ['(?m)^─{8,}│[^\r\n]*\r?\n›', '│(?:[^\r\n│]* focus si
 id = "flow_agents"
 state = "blocked"
 priority = 1200
-region = "top_non_empty_lines(1)"
+region = "whole_recent"
 visible_blocker = true
-line_regex = ['^\s*(?:Agent command center|Command Center)\s']
+regex = ['\A\s*(?:Agent command center|Command Center)\s[^\n]*\n\s*All \d']
+not = [{ regex = ['\A[^\n]*\n\s*All 1\s', '\^x a focus Comm[^\n│]*(?:│[^\n]*)?\s*\z'] }]
+
+# He has taken the thread there, the only one: the column stays beside it, and the
+# thread is at the right of it.
+[[rules]]
+id = "flow_working_beside"
+state = "working"
+priority = 1040
+region = "whole_recent"
+visible_working = true
+regex = ['\A\s*Command Center\s[\s\S]*│ ?─{8,}[^\n]*\n(?:[^\n─]*\n)*[^\n│─]*│(?:[^\n│─]*·)?[ \t]*(?:Starting|Working|Thinking|Waiting|Undoing)[ \t]*(?:[·│][^\n─]*)?(?:\n[^\n─]*)*\z']
