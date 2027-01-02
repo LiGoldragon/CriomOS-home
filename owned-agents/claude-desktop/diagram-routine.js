@@ -158,7 +158,7 @@
         if (!column) return;
         const extra = Math.max(0, ...[...card.querySelectorAll("text")].filter((t) => t.textContent.trim())
           .map((t) => bounds(t).right + spec.inset - box.right));
-        column.cards.push({ card, face, extra });
+        column.cards.push({ card, face });
         column.extra = Math.max(column.extra, extra);
       }
       let shift = 0;
@@ -172,12 +172,12 @@
           changes.push(() => { face.width.baseVal.value += extra; });
           move(group.querySelector(".cluster-label"), extra / 2);
         }
-        for (const { card, face, extra: grow } of cards) {
+        for (const { card, face } of cards) {
           if (shift || extra) move(card, shift + extra / 2);
-          if (grow) {
-            changes.push(() => { face.x.baseVal.value -= grow / 2; face.width.baseVal.value += grow; });
+          if (extra) {
+            changes.push(() => { face.x.baseVal.value -= extra / 2; face.width.baseVal.value += extra; });
             for (const label of card.querySelectorAll(":scope > g.label")) {
-              move(label, Math.sign(label.transform.baseVal.getItem(0).matrix.e) * grow / 2);
+              move(label, Math.sign(label.transform.baseVal.getItem(0).matrix.e) * extra / 2);
             }
           }
         }

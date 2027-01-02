@@ -186,6 +186,19 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
     return () => { stop = true; return result; };
   }
 
+  function framePaint(svg, mode, name) {
+    const frames = [...svg.querySelectorAll("g.cluster > rect")].map((face) => getComputedStyle(face));
+    if (frames.length !== 2) return ["missing frames"];
+    if (name.startsWith("frame-order")) {
+      const probe = new Option().style;
+      probe.color = looks.sol.fill[mode];
+      return frames.filter((f) => f.fill !== probe.color).map((f) => f.fill);
+    }
+    const boxes = [...svg.querySelectorAll("g.node > rect")].map((face) => getComputedStyle(face));
+    return boxes.length && frames.every((f) => f.strokeWidth === looks.subject["stroke-width"] &&
+      boxes.every((b) => b.strokeWidth === f.strokeWidth)) ? [] : ["frame and box borders differ"];
+  }
+
   async function corpus() {
     const cases = [], rounds = [];
     let notice;
@@ -226,6 +239,7 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
           same: contents(control.svg) === contents(newChart.svg),
           redrawn: newChart.elk, untouched: !control.elk };
         if (name.startsWith("state-")) test.paint = statePaint(newChart.svg, mode, name);
+        if (name.startsWith("frame-")) test.paint = framePaint(newChart.svg, mode, name);
         test.passed = test.same && test.redrawn && test.untouched && !test.paint?.length;
         cases.push(test);
         for (const key of Object.keys(a)) {
@@ -286,6 +300,11 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
       const svg = card.svg;
       const tested = () => {
         const frame = svg.getBoundingClientRect();
+        if (fixture.name.startsWith("kanban-wide")) {
+          const spec = settings.nativeLayout.kanban;
+          const widths = [...svg.querySelectorAll(spec.card)].map((card) => card.querySelector(spec.face).width.baseVal.value);
+          if (widths.length !== 3 || widths[0] !== widths[1] || widths[1] <= widths[2]) return false;
+        }
         return [...svg.querySelectorAll("text")].filter((t) => t.textContent.trim()).every((t) => {
           const r = t.getBoundingClientRect();
           if (r.bottom > frame.bottom + 1) return false;

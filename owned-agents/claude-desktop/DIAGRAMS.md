@@ -32,8 +32,8 @@ of an invisible group. The title strip, the ground and notes have their own
 light and dark colours under `states.theme`.
 
 In sequences the script interrupts lifelines where the words stand and extends
-the view to include the last name. On a kanban board it widens the card and
-its column together, moving the columns to the right along with them.
+the view to include the last name. On a kanban board it widens every card in
+the column to match the widest, moving the columns to the right along with them.
 
 No word is cut. A label turns at its spaces, and its box grows to its longest
 word, in every kind of diagram that Mermaid wraps this way: in Claude's own
@@ -102,6 +102,8 @@ a thin one is drawn wide enough for its colour to show. A frame, a column and a 
 of a chart take the fill faintly and the stroke in full, since what stands in them
 has words of its own. Words that stand on no box, as in a tree, are given one.
 
+A flowchart frame keeps its class whether a connector names it before or after
+the class declaration. Its border takes the same `stroke-width` as a box.
 A frame border and the body of a stick figure take `stroke`, not `line`.
 The built-in looks include sol, luna, mars, mercury, jupiter, venus and saturn.
 
@@ -156,7 +158,7 @@ written in `~/.config/claude-diagrams/links.txt`, with the time and this version
 Where words stand on a line, the line is cut out. A drawing that would lose an
 outline to a limit is left to Claude.
 
-The [diagram settings 0.8.1](diagram-settings.json) hold the light/dark theme,
+The [diagram settings 0.8.2](diagram-settings.json) hold the light/dark theme,
 the quiet interval and deadline, eligible chart kinds, and limits on characters,
 nodes, edges and the returned drawing. Other diagrams, charts with
 chart-level configuration, and over-limit charts stay native.

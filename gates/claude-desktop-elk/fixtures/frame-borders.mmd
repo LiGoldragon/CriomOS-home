@@ -1,0 +1,10 @@
+flowchart TB
+    subgraph r["a subject"]
+        a[owner]:::subject --> b[reader]:::subject
+    end
+    subgraph p["an effect"]
+        c[lit]:::subject --> d[dark]:::subject
+    end
+    class r subject
+    class p effect
+    %% class p subject

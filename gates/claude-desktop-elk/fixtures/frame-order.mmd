@@ -1,0 +1,11 @@
+flowchart LR
+    subgraph f["a frame"]
+        a[one] --> b[two]
+    end
+    class f sol
+    s[source] --> f
+    subgraph h["another frame"]
+        c[three] --> d[four]
+    end
+    s --> h
+    class h sol

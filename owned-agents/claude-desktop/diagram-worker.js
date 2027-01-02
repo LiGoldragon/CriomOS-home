@@ -80,7 +80,8 @@
       if (!Number.isInteger(nodes) || nodes > settings.maxNodes || edges > settings.config.maxEdges) {
         return { kind: "size" };
       }
-      const { svg } = await engine.render("criomos-elk-" + id, source, staging);
+      const chartId = settings.renderPrefix + id;
+      const { svg } = await engine.render(chartId, source, staging);
       if (new TextEncoder().encode(svg).length > settings.maxOutputBytes) return { kind: "size" };
       const next = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
       if (next.localName !== "svg") return { kind: "drawing differs" };
@@ -93,6 +94,13 @@
         for (const node of mounted.querySelectorAll(settings.marks.items.node.each)) {
           const name = new RegExp(settings.marks.items.node.names[0].take).exec(node.id)?.[1];
           if (name) node.setAttribute("data-id", name);
+        }
+      } else {
+        // A connector can replace a frame's classes. Keep its source name
+        // so the class declaration still finds it after SVG ids change.
+        const prefix = chartId + "-";
+        for (const frame of mounted.querySelectorAll(settings.marks.items.frame.each)) {
+          if (frame.id.startsWith(prefix)) frame.setAttribute("data-id", frame.id.slice(prefix.length));
         }
       }
       clearCrosses(mounted);
