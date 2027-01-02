@@ -1,5 +1,5 @@
 {
-  "version": "0.8.2",
+  "version": "0.8.3",
   "preload": ".vite/build/mainView.js",
   "origins": [
     "https://claude.ai"
@@ -44,6 +44,13 @@
   "stateRole": "stateDiagram",
   "stateSource": "^\\s*(?:%%[^\\n]*\\n\\s*)*stateDiagram(?:-v2)?\\b",
   "nativeLayout": {
+    "mindmap": {
+      "node": "g.nodes > g.mindmap-node", "nodeId": "-node_([0-9]+)$",
+      "edge": "g.edgePaths > path[data-id]", "name": "data-id", "edgeId": "^edge_([0-9]+)_([0-9]+)$",
+      "face": ":scope > :is(circle, rect, path, polygon, ellipse)", "round": "circle, ellipse",
+      "words": "text", "points": "data-points", "gap": 4, "margin": 10,
+      "detour": 28, "epsilon": 0.01, "rounds": 3, "penalty": 90
+    },
     "sequence": { "line": "line.actor-line", "words": "text", "gap": 3, "foot": 8 },
     "kanban": { "column": "g.sections > g.cluster", "card": "g.items > g.node", "face": ":scope > rect", "inset": 10 }
   },

@@ -31,6 +31,11 @@ as well as for the children. A note is measured once, not again as the title
 of an invisible group. The title strip, the ground and notes have their own
 light and dark colours under `states.theme`.
 
+In a mind map the script leaves the native SVG alone when the boxes are
+clear of one another. Otherwise the root stays put. A box moves with its
+descendants, and the lines that join them keep their classes. The minimum
+gap and the view margin are in `nativeLayout.mindmap`, in drawing units.
+
 In sequences the script interrupts lifelines where the words stand and extends
 the view to include the last name. On a kanban board it widens every card in
 the column to match the widest, moving the columns to the right along with them.
@@ -158,7 +163,7 @@ written in `~/.config/claude-diagrams/links.txt`, with the time and this version
 Where words stand on a line, the line is cut out. A drawing that would lose an
 outline to a limit is left to Claude.
 
-The [diagram settings 0.8.2](diagram-settings.json) hold the light/dark theme,
+The [diagram settings 0.8.3](diagram-settings.json) hold the light/dark theme,
 the quiet interval and deadline, eligible chart kinds, and limits on characters,
 nodes, edges and the returned drawing. Other diagrams, charts with
 chart-level configuration, and over-limit charts stay native.

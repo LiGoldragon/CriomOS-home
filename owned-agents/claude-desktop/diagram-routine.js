@@ -102,6 +102,176 @@
     }, true);
   }
 
+  // Mermaid's spring layout can stop with two faces on top of each
+  // other. Keep its tree, its root and the offsets inside each branch.
+  function separate(svg, spec, bounds) {
+    const nodes = new Map(), edges = [];
+    const nodeId = new RegExp(spec.nodeId), edgeId = new RegExp(spec.edgeId);
+    for (const group of svg.querySelectorAll(spec.node)) {
+      const key = nodeId.exec(group.id)?.[1];
+      const face = group.querySelector(spec.face);
+      if (!key || !face) return;
+      const box = bounds(group);
+      nodes.set(key, { group, box, face: bounds(face), round: face.matches(spec.round),
+        children: [], dx: 0, dy: 0 });
+    }
+    for (const line of svg.querySelectorAll(spec.edge)) {
+      const match = edgeId.exec(line.getAttribute(spec.name));
+      const from = nodes.get(match?.[1]), to = nodes.get(match?.[2]);
+      if (!from || !to) return;
+      from.children.push(to);
+      to.parent = from;
+      edges.push({ from, to, line });
+    }
+    const tree = [...nodes.values()];
+    const gap = spec.gap - spec.epsilon;
+    const apart = (a, b) => a.right + gap <= b.left || b.right + gap <= a.left ||
+      a.bottom + gap <= b.top || b.bottom + gap <= a.top;
+    if (tree.every((a, i) => tree.slice(0, i).every((b) => apart(a.box, b.box)))) return;
+
+    const offset = (box, x, y) => ({ left: box.left + x, right: box.right + x,
+      top: box.top + y, bottom: box.bottom + y });
+    const move = (node, x, y) => {
+      node.dx += x;
+      node.dy += y;
+      node.box = offset(node.box, x, y);
+      node.face = offset(node.face, x, y);
+    };
+    const middle = ({ left, right, top, bottom }) => ({ x: (left + right) / 2, y: (top + bottom) / 2 });
+    // The straight line from one centre to the other, ending at each rim.
+    const rim = ({ face, round }, other) => {
+      const a = middle(face), b = middle(other.face);
+      const x = b.x - a.x, y = b.y - a.y;
+      const w = (face.right - face.left) / 2, h = (face.bottom - face.top) / 2;
+      const length = round ? Math.hypot(x / w, y / h) : Math.max(Math.abs(x / w), Math.abs(y / h));
+      return { x: a.x + x / length, y: a.y + y / length };
+    };
+    // Clip the segment's parameter interval to the two strips of the label.
+    function crosses(a, b, box) {
+      let low = 0, high = 1;
+      for (const [start, end, min, max] of [[a.x, b.x, box.left, box.right], [a.y, b.y, box.top, box.bottom]]) {
+        if (start === end) {
+          if (start < min || start > max) return false;
+        } else {
+          const p = (min - start) / (end - start), q = (max - start) / (end - start);
+          low = Math.max(low, Math.min(p, q));
+          high = Math.min(high, Math.max(p, q));
+        }
+      }
+      return low < high;
+    }
+    for (const node of tree) node.words = [...node.group.querySelectorAll(spec.words)].map(bounds);
+    // Only lines crossing the boundary of the moving branch can change
+    // their relation to its words, or to the words outside it.
+    function cuts(branch, x, y) {
+      let count = 0;
+      for (const { from, to } of edges) {
+        const a = middle(from.face), b = middle(to.face);
+        if (branch.has(from)) { a.x += x; a.y += y; }
+        if (branch.has(to)) { b.x += x; b.y += y; }
+        for (const node of tree) {
+          if (node === from || node === to) continue;
+          const dx = branch.has(node) ? x : 0, dy = branch.has(node) ? y : 0;
+          if (node.words.some((box) => crosses(a, b, offset(box, node.dx + dx, node.dy + dy)))) count++;
+        }
+      }
+      return count;
+    }
+
+    // Parents precede their children. Once placed, a box stays put.
+    const root = tree.find((node) => !node.parent);
+    const placed = [], pending = new Set(), priority = new Map();
+    const room = ({ box: a }) => {
+      const b = root.box;
+      return Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);
+    };
+    function place(node) {
+      if (placed.some((other) => !apart(node.box, other.box))) {
+        const branch = new Set([node]);
+        for (const part of branch) for (const child of part.children) branch.add(child);
+        // Each fixed box forbids a rectangle of translations. The nearest
+        // free point lies on a side, or where two such sides meet.
+        const a = node.box, xs = new Set([0]), ys = new Set([0]);
+        for (const { box: b } of placed) {
+          xs.add(b.left - a.right - spec.gap).add(b.right - a.left + spec.gap);
+          ys.add(b.top - a.bottom - spec.gap).add(b.bottom - a.top + spec.gap);
+        }
+        const near = (values) => [...values].sort((u, v) => Math.abs(u) - Math.abs(v));
+        const rows = near(ys);
+        const outside = tree.filter((part) => !branch.has(part));
+        const before = cuts(branch, 0, 0);
+        let limit = Infinity, best;
+        for (const x of near(xs)) {
+          if (Math.abs(x) > limit) break;
+          for (const y of rows) {
+            const distance = Math.hypot(x, y);
+            if (distance > limit) break;
+            const box = offset(a, x, y);
+            if (placed.some((other) => !apart(box, other.box))) continue;
+            limit = Math.min(limit, distance + spec.detour);
+            const hits = Math.max(0, cuts(branch, x, y) - before);
+            let clashes = 0;
+            for (const part of branch) {
+              const shifted = offset(part.box, x, y);
+              for (const other of outside) if (!apart(shifted, other.box) && apart(part.box, other.box)) clashes++;
+            }
+            if (!best || hits < best.hits || (hits === best.hits && (clashes < best.clashes ||
+              (clashes === best.clashes && distance < best.distance)))) best = { x, y, distance, hits, clashes };
+          }
+        }
+        for (const part of branch) move(part, best.x, best.y);
+      }
+      placed.push(node);
+      for (const child of node.children) pending.add(child);
+    }
+    // In a crowded fork, a leaf may have to go a long way because a
+    // neighbour has already taken the only gap. Give the most displaced
+    // branches first choice on another pass, always from the native drawing.
+    const native = tree.map((node) => ({ ...node }));
+    const before = cuts(new Set(), 0, 0);
+    let best;
+    for (let pass = 0; pass < spec.rounds; pass++) {
+      placed.length = 0;
+      tree.forEach((node, i) => Object.assign(node, native[i]));
+      pending.add(root);
+      while (pending.size) {
+        const first = [...pending].sort((a, b) => priority.get(b) - priority.get(a) ||
+          (pass ? room(a) - room(b) : 0))[0];
+        pending.delete(first);
+        place(first);
+      }
+      const distance = Math.hypot(...tree.flatMap(({ dx, dy }) => [dx, dy]));
+      const extra = Math.max(0, cuts(new Set(), 0, 0) - before);
+      const cost = distance + spec.penalty * extra;
+      if (!best || cost < best.cost) best = { cost, layout: tree.map((node) => ({ ...node })) };
+      if (!extra && distance <= spec.detour) break;
+      priority.clear();
+      for (const node of tree) for (let p = node; p; p = p.parent) {
+        priority.set(p, Math.max(priority.get(p) || 0, Math.hypot(node.dx, node.dy)));
+      }
+    }
+    tree.forEach((node, i) => Object.assign(node, best.layout[i]));
+
+    for (const { group, dx, dy } of tree) if (dx || dy) {
+      group.setAttribute("transform", "translate(" + dx + "," + dy + ") " + group.getAttribute("transform"));
+    }
+    for (const { line, from, to } of edges) {
+      if (from.dx === to.dx && from.dy === to.dy) {
+        if (from.dx || from.dy) line.setAttribute("transform", "translate(" + from.dx + "," + from.dy + ")");
+      } else {
+        const a = rim(from, to), b = rim(to, from);
+        line.setAttribute("d", "M" + a.x + "," + a.y + "L" + b.x + "," + b.y);
+        line.setAttribute(spec.points, btoa(JSON.stringify([a, b])));
+      }
+    }
+    const box = svg.getBBox(), view = svg.viewBox.baseVal;
+    view.x = box.x - spec.margin;
+    view.y = box.y - spec.margin;
+    view.width = box.width + 2 * spec.margin;
+    view.height = box.height + 2 * spec.margin;
+    svg.style.maxWidth = view.width + "px";
+  }
+
   // Measure in the drawing's units, not in chat pixels. The same viewBox
   // must work in the chat and when the drawing is opened at full size.
   function nativeLayout(svg) {
@@ -116,6 +286,7 @@
       const b = new DOMPoint(box.right, box.bottom).matrixTransform(back);
       return { left: a.x, right: b.x, top: a.y, bottom: b.y };
     };
+    if (kind === "mindmap") return separate(svg, spec, bounds);
     const changes = [];
     if (kind === "sequence") {
       const words = [...svg.querySelectorAll(spec.words)].filter((t) => t.textContent.trim()).map(bounds);

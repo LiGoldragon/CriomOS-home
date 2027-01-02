@@ -207,7 +207,7 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
       scrollTo(0, 0);
       color(mode);
       const pairs = [];
-      for (const fixture of fixtures.filter(({ name }) => !name.startsWith("sequence-") && !name.startsWith("kanban-"))) {
+      for (const fixture of fixtures.filter(({ name }) => !name.startsWith("sequence-") && !name.startsWith("kanban-") && !name.startsWith("mindmap-"))) {
         const svg = await native(fixture.text);
         const control = mount(width, mode, false, false);
         const newChart = mount(width, mode, true);
@@ -291,7 +291,37 @@ window.runGate = async ({ gate, settings, fixtures, action, looks, marks }) => {
         drawn && !drawn.cut.length && !drawn.rows.includes(turned));
       cases.push(item);
     }
+    // Spring layouts depend on font rounding. Recreate the bad stop
+    // at any zoom: put the second branch over the root before observation.
+    const maps = fixtures.filter(({ name }) => name.startsWith("mindmap-"));
     const placed = [];
+    for (const fixture of maps) for (const mode of gate.modes) {
+      body.replaceChildren();
+      color(mode);
+      const card = mount(gate.widths[0], mode, true);
+      const svg = card.draw(fixture.text, await native(fixture.text));
+      const spec = settings.nativeLayout.mindmap;
+      const nodes = [...svg.querySelectorAll(spec.node)], lines = [...svg.querySelectorAll(spec.edge)];
+      const root = nodes[0].getAttribute("transform");
+      const leaf = nodes[2], line = lines[1], original = line.getAttribute("d");
+      leaf.setAttribute("transform", root);
+      body.append(card.host);
+      const free = () => {
+        const rects = nodes.map((node) => node.getBoundingClientRect());
+        const frame = svg.getBoundingClientRect();
+        const k = svg.getScreenCTM().a;
+        const end = line.getPointAtLength(line.getTotalLength()).matrixTransform(line.getScreenCTM());
+        const box = rects[2];
+        return card.svg === svg && nodes[0].getAttribute("transform") === root &&
+          line.getAttribute("d") !== original && line.hasAttribute(settings.marks.attribute + "line") &&
+          end.x >= box.left - 1 && end.x <= box.right + 1 && end.y >= box.top - 1 && end.y <= box.bottom + 1 &&
+          rects.every((a, i) => a.left >= frame.left && a.right <= frame.right &&
+            a.top >= frame.top && a.bottom <= frame.bottom && rects.slice(0, i).every((b) =>
+              Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom) >=
+                k * (spec.gap - spec.epsilon)));
+      };
+      placed.push({ kind: fixture.name, mode, passed: await until(free, gate.chartObservationMs) });
+    }
     for (const fixture of fixtures.filter(({ name }) => /^(sequence-foot|kanban-wide)/.test(name))) {
       body.replaceChildren();
       const card = mount(gate.widths[0], gate.modes[0], true);
