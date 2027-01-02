@@ -14,19 +14,22 @@ let
     in if ceiling.enable or false then physicalMiB * ceiling.userShare / 100 else physicalMiB;
   plannedMiB = lib.foldl' (sum: unit: sum + unit.memoryHighMiB) 0 (lib.attrValues policy.units);
   fits = userCapacityMiB != null && plannedMiB + policy.unallocatedMiB <= userCapacityMiB;
-  dropIn = unit: lim: lib.nameValuePair "systemd/user/${unit}.d/${policy.dropIn}" {
-    text = lib.generators.toINI { } {
-      Service = {
-        CPUQuota = "${toString lim.cpuQuotaPercent}%";
-        CPUWeight = toString policy.cpuWeight;
-        IOWeight = toString policy.ioWeight;
-        MemoryHigh = "${toString lim.memoryHighMiB}M";
-      };
-    };
+  # Weight alone reserves no memory and does not depend on the old servers fitting.
+  weighted = { CPUWeight = toString policy.cpuWeight; };
+  limits = _: lim: weighted // {
+    CPUQuota = "${toString lim.cpuQuotaPercent}%";
+    IOWeight = toString policy.ioWeight;
+    MemoryHigh = "${toString lim.memoryHighMiB}M";
+  };
+  dropIn = unit: settings: lib.nameValuePair "systemd/user/${unit}.d/${policy.dropIn}" {
+    text = lib.generators.toINI { } { Service = settings; };
   };
 in
 {
-  config = lib.mkIf ((config.criomosHome.flowAgentStack.enable or false) && portable && !builder && !largeAi && fits) {
-    xdg.configFile = lib.mapAttrs' dropIn policy.units;
+  config = lib.mkIf ((config.criomosHome.flowAgentStack.enable or false) && portable && !builder && !largeAi) {
+    xdg.configFile = lib.mapAttrs' dropIn (
+      lib.genAttrs policy.cpuWeightOnly (_: weighted)
+      // lib.optionalAttrs fits (lib.mapAttrs limits policy.units)
+    );
   };
 }

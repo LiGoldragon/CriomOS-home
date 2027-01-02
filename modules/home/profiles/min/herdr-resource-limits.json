@@ -3,6 +3,7 @@
   "cpuWeight": 25,
   "ioWeight": 25,
   "unallocatedMiB": 8192,
+  "cpuWeightOnly": [ "flow-candidate-herdr.service" ],
   "units": {
     "herdr-default-server.service": {
       "cpuQuotaPercent": 350,
