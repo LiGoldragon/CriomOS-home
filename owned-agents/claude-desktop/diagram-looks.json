@@ -12,5 +12,131 @@
     "stroke-dasharray": "4 3",
     "color": { "light": "#191919", "dark": "#E5E5E5" },
     "line": { "light": "#15813d", "dark": "#6fd097" }
+  },
+  "sol": {
+    "fill": {
+      "light": "#ffa552",
+      "dark": "#98561a"
+    },
+    "stroke": {
+      "light": "#7a3600",
+      "dark": "#d9a779"
+    },
+    "color": {
+      "light": "#000000",
+      "dark": "#f1ede6"
+    },
+    "line": {
+      "light": "#d96a00",
+      "dark": "#ff9200"
+    }
+  },
+  "luna": {
+    "fill": {
+      "light": "#62b6ff",
+      "dark": "#236d9b"
+    },
+    "stroke": {
+      "light": "#06305c",
+      "dark": "#93c4dd"
+    },
+    "color": {
+      "light": "#000000",
+      "dark": "#f1ede6"
+    },
+    "line": {
+      "light": "#0a7be0",
+      "dark": "#22b8ff"
+    }
+  },
+  "mars": {
+    "fill": {
+      "light": "#b3000f",
+      "dark": "#741c2a"
+    },
+    "stroke": {
+      "light": "#3d0006",
+      "dark": "#cf8f94"
+    },
+    "color": {
+      "light": "#ffffff",
+      "dark": "#f1ede6"
+    },
+    "line": {
+      "light": "#c20012",
+      "dark": "#ff2f3c"
+    }
+  },
+  "mercury": {
+    "fill": {
+      "light": "#4bd463",
+      "dark": "#1f6b43"
+    },
+    "stroke": {
+      "light": "#05521a",
+      "dark": "#86c29f"
+    },
+    "color": {
+      "light": "#000000",
+      "dark": "#f1ede6"
+    },
+    "line": {
+      "light": "#12923a",
+      "dark": "#2bd94f"
+    }
+  },
+  "jupiter": {
+    "fill": {
+      "light": "#ffec1a",
+      "dark": "#bfae60"
+    },
+    "stroke": {
+      "light": "#736300",
+      "dark": "#ece0b0"
+    },
+    "color": {
+      "light": "#000000",
+      "dark": "#14120e"
+    },
+    "line": {
+      "light": "#b08900",
+      "dark": "#fff04a"
+    }
+  },
+  "venus": {
+    "fill": {
+      "light": "#ffa6de",
+      "dark": "#975182"
+    },
+    "stroke": {
+      "light": "#7d0a55",
+      "dark": "#e2b6d0"
+    },
+    "color": {
+      "light": "#000000",
+      "dark": "#f1ede6"
+    },
+    "line": {
+      "light": "#e0359f",
+      "dark": "#ff8ae6"
+    }
+  },
+  "saturn": {
+    "fill": {
+      "light": "#5f14bd",
+      "dark": "#44317c"
+    },
+    "stroke": {
+      "light": "#1f0147",
+      "dark": "#a797db"
+    },
+    "color": {
+      "light": "#ffffff",
+      "dark": "#f1ede6"
+    },
+    "line": {
+      "light": "#6a1bd6",
+      "dark": "#8f63ff"
+    }
   }
 }

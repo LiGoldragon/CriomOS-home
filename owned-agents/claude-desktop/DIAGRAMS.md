@@ -1,6 +1,6 @@
 # Flowcharts in Claude Desktop
 
-Claude draws first. Once a plain Mermaid flowchart is visible and has stopped
+Claude draws first. Once a plain Mermaid flowchart or state diagram is visible and has stopped
 changing, CriomOS can replace it with ELK. The native drawing stays visible
 until the replacement has passed its checks. A layout can look different or
 push the text below it down. Scroll position affects which chart is drawn
@@ -19,6 +19,21 @@ No chart markup or stylesheet is passed back to chat. Only a checked tree of
 plain SVG shapes and text is reconstructed, with local references and a
 restricted set of paint and typography properties. Effects such as filters
 are not copied.
+
+State diagrams use ELK too. Each transition keeps its arrow, even when
+it has no label. The words and counts of states and transitions must agree
+with the original drawing. The script cuts lines around transition labels.
+
+A state card fits its measured words, each row centred. The state settings
+give ELK the space to reserve at each corner and the width at which to wrap a
+transition. A composite retains the space ELK reserves for the transitions
+as well as for the children. A note is measured once, not again as the title
+of an invisible group. The title strip, the ground and notes have their own
+light and dark colours under `states.theme`.
+
+In sequences the script interrupts lifelines where the words stand and extends
+the view to include the last name. On a kanban board it widens the card and
+its column together, moving the columns to the right along with them.
 
 No word is cut. A label turns at its spaces, and its box grows to its longest
 word, in every kind of diagram that Mermaid wraps this way: in Claude's own
@@ -84,8 +99,11 @@ a kind not named there, as the event model, takes no class. Where Claude's Merma
 comes to draw a kind another way, that kind is plain and nothing else changes. Of a
 line the look sets the colour; whether it is solid, dotted or thick stays its own, and
 a thin one is drawn wide enough for its colour to show. A frame, a column and a field
-of a chart take the colour faintly and its border in full, since what stands in them
+of a chart take the fill faintly and the stroke in full, since what stands in them
 has words of its own. Words that stand on no box, as in a tree, are given one.
+
+A frame border and the body of a stick figure take `stroke`, not `line`.
+The built-in looks include sol, luna, mars, mercury, jupiter, venus and saturn.
 
 The looks stand above a `classDef` or `style` of the same box. They are not in an image
 copied from the expanded view. What bears no class is not touched.
@@ -102,6 +120,20 @@ flowchart LR
   click a "../spiritual/draft-0.1.0.md"
   click b "https://mermaid.js.org/"
 ```
+
+In a state chart, Mermaid needs `href` or a second quoted string for the
+tooltip. Use the state **identifier**, not the words shown in its place:
+
+```mermaid
+stateDiagram-v2
+  state "the draft" as A
+  A --> B: read
+  click A href "../spiritual/draft-0.1.0.md"
+  click B "https://mermaid.js.org/" "open"
+```
+
+Both forms go through the same check and opener as a flowchart. A file
+that the app cannot open here keeps the ordinary name, without a link.
 
 A web address goes to the browser, as any link of a chat. A file is written from the
 file the chart stands in, or, in a chat, from the folder the session works in. It
@@ -124,7 +156,7 @@ written in `~/.config/claude-diagrams/links.txt`, with the time and this version
 Where words stand on a line, the line is cut out. A drawing that would lose an
 outline to a limit is left to Claude.
 
-The [diagram settings 0.7.0](diagram-settings.json) hold the light/dark theme,
+The [diagram settings 0.8.1](diagram-settings.json) hold the light/dark theme,
 the quiet interval and deadline, eligible chart kinds, and limits on characters,
 nodes, edges and the returned drawing. Other diagrams, charts with
 chart-level configuration, and over-limit charts stay native.

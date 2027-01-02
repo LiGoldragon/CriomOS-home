@@ -1,0 +1,9 @@
+stateDiagram-v2
+    state Work {
+        Draft --> Review: it is ready
+        state Review {
+            Read --> Check: read again
+        }
+        Review --> Done: it is accepted
+    }
+    note right of Done: a note on the result

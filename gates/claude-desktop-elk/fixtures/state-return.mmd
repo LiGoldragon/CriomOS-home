@@ -1,0 +1,6 @@
+stateDiagram-v2
+    direction LR
+    [*] --> Ready
+    Ready --> Running: the work begins
+    Running --> Ready: another request
+    Running --> [*]: complete

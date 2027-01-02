@@ -1,5 +1,5 @@
 {
-  "version": "0.7.0",
+  "version": "0.8.1",
   "preload": ".vite/build/mainView.js",
   "origins": [
     "https://claude.ai"
@@ -17,7 +17,35 @@
   "fiberDepth": 6,
   "quietMs": 120,
   "limitMs": 3500,
-  "sourceStart": "^\\s*(?:(?:%%[^\\r\\n]*)(?:\\r?\\n|$)\\s*)*(?:graph|flowchart(?:-elk)?)\\b",
+  "sourceStart": "^\\s*(?:(?:%%[^\\r\\n]*)(?:\\r?\\n|$)\\s*)*(?:stateDiagram(?:-v2)?|graph|flowchart(?:-elk)?)\\b",
+  "states": {
+    "config": { "minNodeWidth": 0, "wrappingWidth": 146 },
+    "noteGroup": "noteGroup",
+    "minimum": "nodeSize.minimum",
+    "layout": {
+      "spacing.baseValue": 24,
+      "spacing.nodeNode": 26,
+      "elk.layered.spacing.nodeNodeBetweenLayers": 28,
+      "elk.spacing.portsSurrounding": "[top=4,left=4,bottom=4,right=4]",
+      "elk.layered.spacing.edgeNodeBetweenLayers": 16,
+      "elk.spacing.edgeEdge": 18,
+      "elk.layered.spacing.edgeEdgeBetweenLayers": 18
+    },
+    "theme": {
+      "light": { "ground": "#FFFFFF", "card": "#F0F0F0", "note": "#F0F0F0", "edge": "#D8D8D8", "ink": "#191919" },
+      "dark": { "ground": "#1F1F1F", "card": "#2D2D2D", "note": "#2D2D2D", "edge": "#A1A1A1", "ink": "#E5E5E5" }
+    },
+    "frame": ".statediagram-cluster rect.inner, .statediagram-cluster rect.divider",
+    "band": ".statediagram-cluster rect.outer, .statediagram-cluster .cluster-label rect",
+    "label": "g.node.statediagram-state > g.label text",
+    "row": "tspan.row"
+  },
+  "stateRole": "stateDiagram",
+  "stateSource": "^\\s*(?:%%[^\\n]*\\n\\s*)*stateDiagram(?:-v2)?\\b",
+  "nativeLayout": {
+    "sequence": { "line": "line.actor-line", "words": "text", "gap": 3, "foot": 8 },
+    "kanban": { "column": "g.sections > g.cluster", "card": "g.items > g.node", "face": ":scope > rect", "inset": 10 }
+  },
   "leaveSource": [
     "@\\{",
     "%%\\s*\\{"
@@ -45,6 +73,7 @@
       "traced": ["{traced}"],
       "band": ["{band}"],
       "stop": ["{stop}"],
+      "body": ["{body}"],
       "line": ["{line}"],
       "rim": ["{rim}"],
       "head": ["{head}"]
@@ -61,7 +90,7 @@
       },
       "stroke": {
         "value": "^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|transparent)$",
-        "sets": [["box", "stroke", ":not([stroke=\"none\"])"], ["frame", "stroke"]]
+        "sets": [["box", "stroke", ":not([stroke=\"none\"])"], ["frame", "stroke"], ["body", "stroke"]]
       },
       "stroke-width": { "value": "^[0-9]+(?:\\.[0-9]+)?(?:px)?$", "sets": [["box", "stroke-width"]] },
       "stroke-dasharray": { "value": "^(?:none|[0-9.]+(?: [0-9.]+)*)$", "sets": [["box", "stroke-dasharray"], ["frame", "stroke-dasharray"], ["line", "stroke-dasharray"]] },
@@ -71,7 +100,7 @@
       },
       "line": {
         "value": "^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|transparent)$",
-        "sets": [["line", "stroke"], ["frame", "stroke"], ["frame", "stroke-width", "", "2px"], ["rim", "stroke"], ["head", "fill"]]
+        "sets": [["line", "stroke"], ["frame", "stroke-width", "", "2px"], ["rim", "stroke"], ["head", "fill"]]
       }
     }
   },
@@ -118,7 +147,7 @@
         "each": "g.actor-man",
         "names": [{ "from": "name", "take": "^(.+)$" }],
         "label": [{ "in": "text" }],
-        "parts": { "shape": [{ "in": "circle" }], "line": [{ "in": "line" }] }
+        "parts": { "shape": [{ "in": "circle" }], "body": [{ "in": "line" }] }
       },
       "note": {
         "each": "g[data-et=\"note\"]",

@@ -10,10 +10,45 @@
   let violations = 0;
   document.addEventListener("securitypolicyviolation", () => { violations++; });
 
-  const configure = (mode) => engine.initialize({
-    ...settings.config,
-    themeVariables: { ...settings.modes[mode].themeVariables, fontFamily: settings.config.fontFamily },
-  });
+  const states = settings.states;
+  const stateSource = new RegExp(settings.stateSource);
+  function prepareGraph(group) {
+    if (!group.children) return;
+    // A note group is invisible. Its title repeats the entire note, on
+    // one line. Only the visible, wrapped note needs room in the layout.
+    if (group.shape === states.noteGroup) {
+      group.labels = [];
+      delete group.labelData;
+      delete group.layoutOptions[states.minimum];
+    }
+    Object.assign(group.layoutOptions, states.layout);
+    for (const child of group.children) prepareGraph(child);
+  }
+  function configure(mode, state) {
+    const palette = states.theme[mode];
+    globalThis.criomosStateGraph = state ? { arrange: prepareGraph, width: states.config.wrappingWidth } : undefined;
+    engine.initialize({
+      ...settings.config,
+      ...(state && { state: states.config }),
+      themeVariables: { ...settings.modes[mode].themeVariables, fontFamily: settings.config.fontFamily,
+        ...(state && { compositeBackground: palette.ground, compositeTitleBackground: palette.card,
+          primaryColor: palette.card, tertiaryColor: palette.ground, noteBkgColor: palette.note,
+          noteBorderColor: palette.edge, noteTextColor: palette.ink, stateLabelColor: palette.ink }) },
+    });
+  }
+  function finishStates(svg, mode) {
+    const paint = states.theme[mode];
+    for (const [selector, color] of [[states.frame, paint.ground], [states.band, paint.card]]) {
+      for (const rect of svg.querySelectorAll(selector)) rect.style.setProperty("fill", color, "important");
+    }
+    // Mermaid places plain SVG rows at the left of the widest measured
+    // row. Keep that measured box and share the difference on both sides.
+    for (const text of svg.querySelectorAll(states.label)) {
+      const rows = [...text.querySelectorAll(states.row)];
+      const width = text.getBBox().width;
+      for (const row of rows) row.setAttribute("x", (width - row.getComputedTextLength()) / 2);
+    }
+  }
   // A cross is drawn for a thin line. On a thick one it gets a larger one.
   function clearCrosses(svg) {
     const { thick, ends, cross, grown } = settings.lines;
@@ -36,10 +71,12 @@
     const staging = document.createElement("div");
     document.body.replaceChildren(staging);
     try {
-      configure(mode);
+      configure(mode, stateSource.test(source));
       const diagram = await engine.mermaidAPI.getDiagramFromText(source);
-      const nodes = diagram.db.getVertices().size;
-      const edges = diagram.db.getEdges().length;
+      const db = diagram.db;
+      const graph = db.getVertices ? { nodes: db.getVertices(), edges: db.getEdges() } : db.getData();
+      const nodes = graph.nodes.size ?? graph.nodes.length;
+      const edges = graph.edges.length;
       if (!Number.isInteger(nodes) || nodes > settings.maxNodes || edges > settings.config.maxEdges) {
         return { kind: "size" };
       }
@@ -49,6 +86,15 @@
       if (next.localName !== "svg") return { kind: "drawing differs" };
       const mounted = document.importNode(next, true);
       staging.replaceChildren(mounted);
+      // SVG ids are replaced at the boundary. Keep the state name for
+      // declarations such as "class Waiting luna" after that replacement.
+      if (mounted.getAttribute("aria-roledescription") === settings.stateRole) {
+        finishStates(mounted, mode);
+        for (const node of mounted.querySelectorAll(settings.marks.items.node.each)) {
+          const name = new RegExp(settings.marks.items.node.names[0].take).exec(node.id)?.[1];
+          if (name) node.setAttribute("data-id", name);
+        }
+      }
       clearCrosses(mounted);
       const value = drawing.encode(mounted, id);
       if (new TextEncoder().encode(JSON.stringify(value)).length > settings.maxOutputBytes) return { kind: "size" };
