@@ -59,7 +59,7 @@
     curriculum-source.url = "github:LiGoldragon/Curriculum";
 
     # Stable Flow's private Curriculum; pinned independently of the shared service.
-    curriculum-main.url = "github:LiGoldragon/Curriculum/8ba1f1eeef5e08457bcac579ee9caa02c703def8";
+    curriculum-main.url = "github:LiGoldragon/Curriculum/00e6fb4dbe6d3005636d5ada84672ab945319a27";
 
     # Field monitoring script source (modules/home/profiles/min/field-monitoring.nix).
     field-luna-research-source = {
